@@ -1,0 +1,26 @@
+# The kernel side of rakitra-ebpf. Not part of the main workspace: it is built for the kernel,
+# with a nightly compiler and bpf-linker. See README.md in this folder.
+[package]
+name = "rakitra-probe"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+aya-ebpf = "0.3"
+
+[[bin]]
+name = "rakitra-probe"
+path = "src/main.rs"
+test = false
+doctest = false
+bench = false
+
+[profile.release]
+debug = 2
+lto = true
+panic = "abort"
+codegen-units = 1
+
+[workspace]

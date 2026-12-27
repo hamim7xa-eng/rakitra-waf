@@ -1,0 +1,53 @@
+[Unit]
+Description=Rakitra WAF
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rakitra-waf
+Group=rakitra-waf
+# Installs an update that was prepared, if any. As root (`+`), after checking its signature.
+ExecStartPre=+/usr/bin/rakitra-waf update install-staged
+ExecStartPre=/usr/bin/rakitra-waf config check
+ExecStart=/usr/bin/rakitra-waf run
+ExecReload=/usr/bin/rakitra-waf reload
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=1048576
+
+ConfigurationDirectory=rakitra-waf
+ConfigurationDirectoryMode=0750
+# For `config apply` and `config rollback`. The folder also has to belong to rakitra-waf.
+ReadWritePaths=/etc/rakitra-waf
+LogsDirectory=rakitra-waf
+RuntimeDirectory=rakitra-waf
+RuntimeDirectoryMode=0750
+StateDirectory=rakitra-waf
+StateDirectoryMode=0750
+
+# Allows ports 80 and 443 without running as root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+LockPersonality=true
+# WASM plugins (M7) compile code at run time and will need this to change.
+MemoryDenyWriteExecute=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

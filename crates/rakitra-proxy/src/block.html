@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{title}}</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f7fa; --fg: #1f2024; --card: #fff; --line: #d9dce3 }
+@media (prefers-color-scheme: dark) { :root { --bg: #15161a; --fg: #f4f5f8; --card: #1f2024; --line: #3a3c43 } }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif }
+main { margin: 16px; padding: 32px; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: 16px }
+img { display: block; margin-bottom: 16px }
+h1 { margin: 0 0 8px; font-size: 24px }
+.message { white-space: pre-line }
+a { color: inherit }
+button { margin-left: 8px; font: inherit; font-size: 14px }
+code { font: 14px ui-monospace, monospace; user-select: all }
+</style>
+</head>
+<body>
+<main>
+{{logo}}
+<h1>{{title}}</h1>
+<p class="message">{{message}}</p>
+<p>ID: <code>{{id}}</code><button id="copy" hidden>Copy</button></p>
+{{contact}}
+</main>
+<script>
+// Browsers only offer this over HTTPS.
+if (navigator.clipboard) {
+  var copy = document.getElementById('copy');
+  copy.hidden = false;
+  copy.onclick = function () {
+    navigator.clipboard.writeText(document.querySelector('code').textContent).then(function () {
+      copy.textContent = 'Copied';
+    });
+  };
+}
+</script>
+</body>
+</html>

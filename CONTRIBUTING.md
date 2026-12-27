@@ -1,0 +1,100 @@
+# Contributing
+
+These rules apply to every change, including changes by maintainers. They are checked by Git hooks on your machine and by CI on every pull request.
+
+## Set up
+
+```sh
+git clone https://github.com/rakitra-apps/rakitra-waf.git
+cd rakitra-waf
+git config core.hooksPath .githooks
+git switch develop
+```
+
+The second command turns on the hooks. Do it once per clone.
+
+## Branches
+
+We use gitflow.
+
+| Branch | Purpose | Starts from | Merges into |
+|---|---|---|---|
+| `main` | Released code. Every commit here is releasable | | |
+| `develop` | The next release | `main` | |
+| `feature/<name>` | New work | `develop` | `develop` |
+| `bugfix/<name>` | A fix for something not yet released | `develop` | `develop` |
+| `release/<version>` | Preparing a release: version, changelog, last fixes | `develop` | `main`, then `main` back into `develop` |
+| `hotfix/<version>` | An urgent fix for a released version | `main` | `main`, then `main` back into `develop` |
+
+Names use lowercase letters, digits, dots, and hyphens, for example `feature/geoip-upload` or `release/0.2.0`.
+
+```
+main     ●───────────────────────●──────────●──►
+          \                     /          / \
+           \          release/0.2.0       /   \ hotfix/0.2.1
+            \                 /          /     \
+develop      ●──●──●──●──●───●──────────●───────●──►
+                 \       /
+                  feature/geoip-upload
+```
+
+- Nobody pushes directly to `main` or `develop`. Every change arrives through a pull request.
+- Merge pull requests with a merge commit. Do not squash or rebase on merge, so the branches keep a shared history.
+- Never force push to `main` or `develop`.
+- Delete a branch after it is merged.
+
+## Commits
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+type(scope): short summary
+
+Optional body that explains why.
+
+Signed-off-by: Your Name <you@example.com>
+```
+
+- **Types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- **Scope** is optional, for example `proxy`, `engine`, `web`, `tui`.
+- The first line is at most 72 characters and does not end with a period.
+- A breaking change has `!` after the type or scope: `feat(rules)!: rename threshold`.
+
+## Developer Certificate of Origin
+
+Sign off every commit with `git commit --signoff` (or `-s`). By doing so you state the [DCO 1.1](https://developercertificate.org/): you have the right to submit the contribution under this project's license.
+
+## Pull requests
+
+1. Branch from the right place (see the table), and keep the change focused on one thing.
+2. Run the checks below.
+3. Open a pull request into the right branch and fill in the template.
+4. At least one other person reviews it. All CI checks must pass.
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo xtask release-check
+cd web && pnpm check && pnpm test && pnpm build
+```
+
+Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
+
+## Code and documentation
+
+- Code, comments, documentation, and interface text are in English. Use short, plain sentences.
+- Every source file starts with `SPDX-License-Identifier: AGPL-3.0-only`.
+- A change in behavior comes with a test. Update `xtask/features.toml` when a feature's status changes, and add a line to `CHANGELOG.md` when users will notice the change.
+- Code from other projects may only be used if its license is compatible with AGPL-3.0.
+- After changing the API, run `UPDATE_OPENAPI=1 cargo test -p rakitra-control`, then `pnpm api` in `web/`.
+
+## Repository settings for maintainers
+
+Git hooks can be skipped, so the rules are also enforced on GitHub. Set this up once under **Settings › Branches** (or **Rules**) for both `main` and `develop`:
+
+- Require a pull request with at least one approval.
+- Require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `web`, `dependencies`, `packages`, and `release-check` (matrix jobs appear once per system).
+- Block force pushes and deletions.
+
+Under **Settings › General**, allow merge commits only, and set `develop` as the default branch.

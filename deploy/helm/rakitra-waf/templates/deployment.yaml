@@ -1,0 +1,94 @@
+{{- if not (has .Values.mode (list "gateway" "sidecar")) }}
+{{- fail "mode must be gateway or sidecar" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rakitra-waf.name" . }}
+  labels: {{- include "rakitra-waf.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  {{- if .Values.persistence.enabled }}
+  # Only one pod can use the volume.
+  strategy: { type: Recreate }
+  {{- end }}
+  selector:
+    matchLabels: {{- include "rakitra-waf.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "rakitra-waf.selector" . | nindent 8 }}
+      annotations:
+        # Pods are recreated when the configuration changes.
+        checksum/config: {{ include "rakitra-waf.config" . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.ingressController.enabled }}
+      serviceAccountName: {{ include "rakitra-waf.name" . }}
+      {{- else }}
+      automountServiceAccountToken: false
+      {{- end }}
+      securityContext:
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: rakitra-waf
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: https, containerPort: 8443 }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          livenessProbe:
+            exec: { command: [/usr/bin/rakitra-waf, status] }
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            exec: { command: [/usr/bin/rakitra-waf, status] }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/rakitra-waf/rakitra-waf.yaml, subPath: rakitra-waf.yaml, readOnly: true }
+            - { name: data, mountPath: /var/lib/rakitra-waf }
+            - { name: run, mountPath: /run/rakitra-waf }
+            {{- if .Values.existingSecret }}
+            - { name: secrets, mountPath: /etc/rakitra-waf/secrets, readOnly: true }
+            {{- end }}
+        {{- if eq .Values.mode "sidecar" }}
+        {{- toYaml (required "set sidecar.containers" .Values.sidecar.containers) | nindent 8 }}
+        {{- end }}
+      volumes:
+        - name: config
+          configMap: { name: {{ include "rakitra-waf.name" . }} }
+        - name: run
+          emptyDir: {}
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (include "rakitra-waf.name" .) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- if .Values.existingSecret }}
+        - name: secrets
+          secret: { secretName: {{ .Values.existingSecret }}, defaultMode: 0440 }
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}

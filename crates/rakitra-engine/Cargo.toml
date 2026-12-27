@@ -1,0 +1,17 @@
+[package]
+name = "rakitra-engine"
+description = "Request evaluation without any I/O"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+flate2.workspace = true
+ipnet.workspace = true
+memchr.workspace = true
+thiserror.workspace = true

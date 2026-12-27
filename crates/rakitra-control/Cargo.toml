@@ -1,0 +1,50 @@
+[package]
+name = "rakitra-control"
+description = "Management API and embedded web panel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rakitra-api.workspace = true
+anthropic.workspace = true
+rakitra-cluster.workspace = true
+rakitra-ebpf.workspace = true
+arc-swap.workspace = true
+argon2.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+flate2.workspace = true
+base64.workspace = true
+semver.workspace = true
+getrandom.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["server"] }
+hyper-util = { workspace = true, features = ["server", "service"] }
+ipnet.workspace = true
+openssl.workspace = true
+openssl-probe.workspace = true
+qrcode.workspace = true
+rakitra-client.workspace = true
+rakitra-engine.workspace = true
+rakitra-proxy.workspace = true
+rakitra-rules.workspace = true
+rust-embed.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+similar.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-openssl.workspace = true
+totp-rs.workspace = true
+tower.workspace = true
+tracing.workspace = true
+utoipa.workspace = true

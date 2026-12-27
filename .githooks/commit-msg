@@ -1,0 +1,30 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# Checks the commit message: Conventional Commits and a DCO sign-off. See CONTRIBUTING.md.
+# CI runs this same file on every commit of a pull request.
+set -eu
+
+message=$(sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1")
+subject=$(printf '%s\n' "$message" | sed -n '/./{p;q;}')
+
+fail() {
+    echo "Commit message rejected: $1" >&2
+    echo "  $subject" >&2
+    echo "See the Commits section of CONTRIBUTING.md." >&2
+    exit 1
+}
+
+case "$subject" in
+    "Merge "* | "Revert \""*) exit 0 ;;
+    "fixup! "* | "squash! "*) exit 0 ;;
+esac
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+printf '%s\n' "$subject" | grep -Eq "^($types)(\([a-z0-9._-]+\))?!?: .+" ||
+    fail "use 'type(scope): summary', with a type from: $types"
+[ "${#subject}" -le 72 ] || fail "the first line is longer than 72 characters"
+case "$subject" in
+    *.) fail "the first line ends with a period" ;;
+esac
+printf '%s\n' "$message" | grep -Eq '^Signed-off-by: .+ <.+@.+>$' ||
+    fail "no sign-off. Commit with --signoff"

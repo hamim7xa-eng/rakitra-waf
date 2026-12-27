@@ -1,0 +1,32 @@
+# Put rakitra-waf.yaml next to this file, then run: docker compose up --detach
+# Inside the container, an upstream of 127.0.0.1 means this container: use the service
+# name or the address of the application server.
+#
+# The web panel only accepts local connections, so a container port does not expose it.
+# To open it, set admin.remote and add port 9443. Docker can hide the source address,
+# so check that admin.remote.allow works here first.
+# Status: docker compose exec rakitra-waf rakitra-waf status
+services:
+  rakitra-waf:
+    image: rakitra-waf
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    restart: unless-stopped
+    ports: ["80:8080", "443:8443"]
+    volumes:
+      # Read-only: edit this file, then run `rakitra-waf reload`. `config apply` and
+      # `config rollback` cannot write it.
+      - ./rakitra-waf.yaml:/etc/rakitra-waf/rakitra-waf.yaml:ro
+      # Certificates, ACME account, events, and configuration history.
+      - data:/var/lib/rakitra-waf
+    read_only: true
+    tmpfs: ["/run/rakitra-waf:uid=65532,gid=65532,mode=0750"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/usr/bin/rakitra-waf", "status"]
+      interval: 30s
+
+volumes:
+  data:

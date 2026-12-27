@@ -1,0 +1,48 @@
+# Needs a nightly toolchain and cargo-fuzz, so it is not part of the workspace:
+#   cargo +nightly fuzz run body
+[package]
+name = "rakitra-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rakitra-detect = { path = "../crates/rakitra-detect" }
+rakitra-engine = { path = "../crates/rakitra-engine" }
+rakitra-rules = { path = "../crates/rakitra-rules" }
+rakitra-seclang = { path = "../crates/rakitra-seclang" }
+
+[[bin]]
+name = "body"
+path = "fuzz_targets/body.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decode"
+path = "fuzz_targets/decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config"
+path = "fuzz_targets/config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crs"
+path = "fuzz_targets/crs.rs"
+test = false
+doc = false
+bench = false

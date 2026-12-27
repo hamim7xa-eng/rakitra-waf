@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Branch names, pull request targets, and commit messages. See CONTRIBUTING.md.
+  gitflow:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Branch name and target
+        # Passed through the environment: a branch name must never become shell code.
+        env:
+          HEAD: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
+        run: sh .github/scripts/check-branch.sh "$HEAD" "$BASE"
+      - name: Commit messages
+        env:
+          FROM: ${{ github.event.pull_request.base.sha }}
+          TO: ${{ github.event.pull_request.head.sha }}
+        run: |
+          status=0
+          for commit in $(git rev-list --no-merges "$FROM..$TO"); do
+            git log -1 --format=%B "$commit" >message.txt
+            sh .githooks/commit-msg message.txt || status=1
+          done
+          exit "$status"
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install Pebble, the test server of Let's Encrypt
+        run: |
+          go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3
+          go install github.com/letsencrypt/pebble/v2/cmd/pebble-challtestsrv@v2.10.3
+          echo "RAKITRA_WAF_TEST_PEBBLE=$(go env GOPATH)/bin" >> "$GITHUB_ENV"
+      - run: cargo test --workspace --locked -- --include-ignored
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: web }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - name: API types match openapi.json
+        run: pnpm api && git diff --exit-code src/lib/api/schema.d.ts
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+  packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Build the .deb and .rpm packages
+        run: docker build -f deploy/docker/Dockerfile --target packages --output dist .
+      - name: Build the image
+        run: docker build -f deploy/docker/Dockerfile -t rakitra-waf .
+      - name: Install, run and remove the packages
+        run: |
+          for image in debian:bookworm-slim ubuntu:24.04 fedora:latest; do
+            docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/deploy/package:/test:ro" \
+              "$image" sh /test/test.sh
+          done
+      - name: Build the offline package
+        run: docker build -f deploy/docker/Dockerfile --target offline --output dist/offline .
+      - name: Install it without a network, on an older C library
+        run: |
+          docker run --rm --network none -v "$PWD/dist/offline:/dist:ro" \
+            -v "$PWD/deploy/package:/test:ro" almalinux:9 sh /test/test.sh offline
+
+  release-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: cargo xtask release-check
+      - name: The tag matches the version and passes the release gate
+        if: github.ref_type == 'tag'
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep --quiet --line-regexp --fixed-strings "version = \"$version\"" Cargo.toml
+          cargo xtask release-check --as-version "$version"

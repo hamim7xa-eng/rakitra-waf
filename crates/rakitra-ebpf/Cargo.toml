@@ -1,0 +1,18 @@
+[package]
+name = "rakitra-ebpf"
+description = "Optional eBPF observability, Linux only"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+# Loading eBPF programs works on Linux only.
+[target.'cfg(target_os = "linux")'.dependencies]
+aya = "0.16"

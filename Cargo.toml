@@ -1,0 +1,108 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+version = "0.1.0-alpha.0"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+rakitra-cli = { path = "crates/rakitra-cli" }
+rakitra-client = { path = "crates/rakitra-client" }
+rakitra-control = { path = "crates/rakitra-control" }
+rakitra-detect = { path = "crates/rakitra-detect" }
+rakitra-bot = { path = "crates/rakitra-bot" }
+rakitra-engine = { path = "crates/rakitra-engine" }
+rakitra-proxy = { path = "crates/rakitra-proxy" }
+rakitra-rules = { path = "crates/rakitra-rules" }
+rakitra-seclang = { path = "crates/rakitra-seclang" }
+rakitra-api = { path = "crates/rakitra-api" }
+rakitra-cluster = { path = "crates/rakitra-cluster" }
+rakitra-ebpf = { path = "crates/rakitra-ebpf" }
+rakitra-plugin = { path = "crates/rakitra-plugin" }
+rakitra-tui = { path = "crates/rakitra-tui" }
+
+# Official Claude client, for the rule suggestions (EZ-13). `native-tls` is the vendored OpenSSL.
+anthropic = { version = "0.5", default-features = false, features = ["native-tls", "rt-tokio"] }
+anyhow = "1"
+argon2 = "0.6"
+arc-swap = "1.9"
+async-trait = "0.1"
+axum = "0.8"
+base64 = "0.23"
+bytes = "1"
+clap = { version = "4.6", features = ["derive", "env"] }
+clap_complete = "4.6"
+# The version that ratatui uses. `event-stream` waits for keys next to answers of the server.
+crossterm = { version = "0.29", features = ["event-stream"] }
+flate2 = "1"
+futures-util = { version = "0.3", default-features = false }
+getrandom = "0.4"
+# Already used by serde-saphyr. Tells where a setting is in the text.
+granit-parser = "3.1"
+http = "1"
+http-body-util = "0.1"
+instant-acme = { version = "0.8.6", default-features = false, features = ["hyper-rustls", "ring"] }
+ipnet = { version = "2", features = ["serde"] }
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+maxminddb = { version = "0.34", default-features = false }
+memchr = "2.8"
+openssl-probe = "0.2"
+# Vendored so that static musl binaries do not depend on the host's OpenSSL.
+openssl = { version = "0.10", features = ["vendored"] }
+# 0.9.1 fixes a panic with Tokio 1.54+; do not go below it (BRD 11.1).
+prost = "0.14"
+pingora = { version = "0.9.1", default-features = false, features = ["proxy", "lb", "openssl"] }
+qrcode = { version = "0.15", default-features = false }
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+regex = "1.13"
+rpassword = "8"
+rust-embed = { version = "8.14", features = ["include-exclude"] }
+semver = "1"
+sha2 = "0.11"
+# Only for the name of this computer.
+rustix = { version = "1.1", features = ["system"] }
+serde = { version = "1", features = ["derive"] }
+serde-saphyr = "3.2"
+serde_json = "1"
+similar = { version = "3.3", default-features = false, features = ["std", "text"] }
+# Version 0.9 also has the PostgreSQL driver that Standard mode (M7) needs.
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "any", "tls-native-tls"] }
+thiserror = "2"
+tokio = { version = "1.55", features = ["net", "rt", "sync", "time", "macros"] }
+tokio-openssl = "0.6.5"
+toml = "1"
+tonic = { version = "0.14", default-features = false, features = ["channel", "codegen", "server", "router", "tls-ring"] }
+tonic-prost = "0.14"
+tonic-build = "0.14"
+totp-rs = { version = "6", default-features = false, features = ["std"] }
+tower = { version = "0.5", features = ["util"] }
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+utoipa = "6"
+wasmtime = { version = "52", default-features = false, features = ["cranelift", "runtime", "std", "wat"] }
+# Reads what the TUI draws, in tests.
+vt100 = "0.16"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "symbols"
+# The engine relies on unwinding to turn a panic into a rejected request.
+panic = "unwind"

@@ -1,0 +1,72 @@
+[package]
+name = "rakitra-waf"
+description = "Rakitra WAF: self-hosted web application firewall"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Packages are built on Linux by deploy/docker/Dockerfile (target `packages`).
+[package.metadata.deb]
+name = "rakitra-waf"
+maintainer = "Rakitra WAF"
+section = "net"
+priority = "optional"
+extended-description = "A self-hosted web application firewall: reverse proxy, web panel, CLI, and TUI in one program."
+depends = "$auto"
+maintainer-scripts = "../../deploy/package/"
+assets = [
+    ["target/release/rakitra-waf", "usr/bin/", "755"],
+    ["../../deploy/systemd/rakitra-waf.service", "usr/lib/systemd/system/", "644"],
+    ["../../deploy/systemd/rakitra-waf.sysusers.conf", "usr/lib/sysusers.d/rakitra-waf.conf", "644"],
+    ["../../deploy/package/rakitra-waf.yaml", "usr/share/rakitra-waf/", "644"],
+    ["../../examples/rakitra-waf.yaml", "usr/share/doc/rakitra-waf/example.yaml", "644"],
+    ["../../LICENSE", "usr/share/doc/rakitra-waf/copyright", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "rakitra-waf"
+summary = "Self-hosted web application firewall"
+post_install_script = "deploy/package/postinst"
+pre_uninstall_script = "deploy/package/prerm"
+post_uninstall_script = "deploy/package/postrm"
+assets = [
+    { source = "target/release/rakitra-waf", dest = "/usr/bin/rakitra-waf", mode = "755" },
+    { source = "deploy/systemd/rakitra-waf.service", dest = "/usr/lib/systemd/system/rakitra-waf.service", mode = "644" },
+    { source = "deploy/systemd/rakitra-waf.sysusers.conf", dest = "/usr/lib/sysusers.d/rakitra-waf.conf", mode = "644" },
+    { source = "deploy/package/rakitra-waf.yaml", dest = "/usr/share/rakitra-waf/rakitra-waf.yaml", mode = "644" },
+    { source = "examples/rakitra-waf.yaml", dest = "/usr/share/doc/rakitra-waf/example.yaml", mode = "644", doc = true },
+    { source = "LICENSE", dest = "/usr/share/licenses/rakitra-waf/LICENSE", mode = "644" },
+]
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+clap.workspace = true
+pingora.workspace = true
+rakitra-cli.workspace = true
+rakitra-client.workspace = true
+rakitra-control.workspace = true
+rakitra-engine.workspace = true
+rakitra-proxy.workspace = true
+rakitra-rules.workspace = true
+serde_json.workspace = true
+rakitra-tui.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+openssl.workspace = true
+serde_json.workspace = true
+totp-rs.workspace = true
+vt100.workspace = true
+
+[[test]]
+name = "integration"
+path = "../../tests/integration/main.rs"

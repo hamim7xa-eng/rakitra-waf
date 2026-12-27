@@ -1,0 +1,69 @@
+# From the repository root:
+#   Image   : docker build -f deploy/docker/Dockerfile -t rakitra-waf .
+#   Packages: docker build -f deploy/docker/Dockerfile --target packages --output dist .
+#   Offline: docker build -f deploy/docker/Dockerfile --target offline --output dist/offline .
+# For a release, add --build-arg RAKITRA_WAF_RELEASE_KEY="$(cat release.pub)".
+
+FROM node:24-trixie-slim AS web
+WORKDIR /src/web
+RUN npm install --global pnpm@12.11.2
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web ./
+RUN pnpm build
+RUN pnpm sbom --sbom-format cyclonedx --sbom-type application --out /src/sbom-web.cdx.json
+
+# Bookworm, so that the program runs on glibc 2.36 and newer (Debian 12, Ubuntu 24.04).
+FROM rust:1.100.0-bookworm AS build
+# cmake builds zlib-ng for Pingora, perl builds OpenSSL.
+RUN apt-get update && apt-get install --yes --no-install-recommends cmake perl
+WORKDIR /src
+COPY . .
+COPY --from=web /src/web/dist web/dist
+# Public key used to check updates. Without it, updates are refused.
+ARG RAKITRA_WAF_RELEASE_KEY=""
+# Empty means all cores. Lower it if the build runs out of memory.
+ARG JOBS=""
+RUN cargo build --release --locked --package rakitra-waf ${JOBS:+--jobs "$JOBS"}
+RUN mkdir -p /out/run/rakitra-waf /out/var/lib/rakitra-waf
+
+FROM build AS package
+RUN cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1
+# The release profile already strips symbols, so this is not done again.
+# RPM rejects "-" in a version. "~" keeps a pre-release older than its release, as in .deb.
+RUN version="$(cargo pkgid --package rakitra-waf | sed 's/.*[#@]//' | tr - '~')" \
+    && cargo deb --package rakitra-waf --no-build --no-strip --output /dist/ \
+    && cargo generate-rpm --package crates/rakitra-waf --set-metadata "version = \"$version\"" --output /dist/ \
+    && cd /dist && sha256sum *.deb *.rpm > SHA256SUMS
+
+FROM scratch AS packages
+COPY --from=package /dist/ /
+
+# Static (musl) program for almost any Linux, packed as an offline package.
+FROM rust:1.100.0-alpine AS musl
+RUN apk add --no-cache build-base cmake perl linux-headers
+RUN cargo install --locked cargo-cyclonedx@0.5.10
+WORKDIR /src
+COPY . .
+COPY --from=web /src/web/dist web/dist
+ARG RAKITRA_WAF_RELEASE_KEY=""
+ARG JOBS=""
+RUN cargo build --release --locked --package rakitra-waf ${JOBS:+--jobs "$JOBS"}
+COPY --from=web /src/sbom-web.cdx.json /tmp/sbom-web.cdx.json
+RUN sh deploy/package/tarball.sh /dist /tmp/sbom-web.cdx.json
+
+FROM scratch AS offline
+COPY --from=musl /dist/ /
+
+# Must stay last: this is what gets built without --target.
+FROM gcr.io/distroless/cc-debian13:nonroot
+LABEL org.opencontainers.image.title="Rakitra WAF" \
+      org.opencontainers.image.description="Self-hosted web application firewall" \
+      org.opencontainers.image.licenses="AGPL-3.0-only"
+COPY --from=build /src/target/release/rakitra-waf /usr/bin/rakitra-waf
+COPY --from=build --chown=nonroot:nonroot /out/run/rakitra-waf /run/rakitra-waf
+COPY --from=build --chown=nonroot:nonroot /out/var/lib/rakitra-waf /var/lib/rakitra-waf
+VOLUME /var/lib/rakitra-waf
+EXPOSE 8080 8443
+ENTRYPOINT ["/usr/bin/rakitra-waf"]
+CMD ["run"]

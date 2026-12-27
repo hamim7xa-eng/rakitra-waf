@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+import App from '../src/App.svelte';
+import { router } from '../src/lib/router.svelte';
+import { serve } from './server';
+
+beforeAll(() => {
+  // jsdom does not have these.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }));
+});
+
+afterEach(() => {
+  cleanup();
+  router.go('/');
+  localStorage.clear();
+});
+
+const me = {
+  body: {
+    name: 'a',
+    role: 'admin',
+    scopes: ['config:read', 'config:write', 'events:read'],
+    recovery_codes: 9,
+  },
+};
+const status = { last_sent: null, error: null };
+const integrations = {
+  metrics: null,
+  notifications: {
+    telegram: { chat_id: '-100', status },
+    discord: null,
+    webhook: null,
+    block_spikes: true,
+    upstreams: true,
+    certificates: true,
+    every_block: false,
+    pause_minutes: 15,
+  },
+  syslog: null,
+};
+const plan = { applied: false, version: null as number | null, diff: '+ x', loosened: [], warnings: [] };
+const applied = { ...plan, applied: true, version: 4 };
+const press = async (name: string) =>
+  fireEvent.click(await screen.findByRole('button', { name }));
+const change = async (label: string, value: string) =>
+  fireEvent.input(await screen.findByLabelText(label), { target: { value } });
+const bodies = (sent: { path: string; body: unknown }[], path: string) =>
+  sent.filter((request) => request.path === path).map(({ body }) => body);
+
+test('a channel keeps its secret unless there is a new one', async () => {
+  let answer = plan;
+  const sent = serve({
+    'GET /auth/me': me,
+    'GET /alerts': { body: [] },
+    'GET /integrations': { body: integrations },
+    'POST /integrations/notifications': () => ({ body: answer }),
+    'POST /integrations/test': { status: 422, body: { error: 'Telegram: refused' } },
+  });
+  router.go('/settings/notifications');
+  render(App);
+  await change('Telegram chat', '-200');
+  await fireEvent.click(await screen.findByLabelText('Discord'));
+  await change('Discord URL', 'https://discord.test/secret');
+  await press('Save notifications');
+  await screen.findByRole('button', { name: 'Apply' });
+  answer = applied;
+  await press('Apply');
+  expect(await screen.findByText(/Version 4 is active/)).toBeTruthy();
+  const last = bodies(sent, '/integrations/notifications').at(-1);
+  expect(last).toMatchObject({
+    telegram: { chat_id: '-200', token: null },
+    discord: { url: 'https://discord.test/secret' },
+    webhook: null,
+    pause_minutes: 15,
+    dry_run: false,
+  });
+  // It is not kept in the page either.
+  const field: HTMLInputElement = screen.getByLabelText('Discord URL');
+  expect(field.value).toBe('');
+  await press('Send a test to Telegram');
+  expect(await screen.findByText('Telegram: refused.')).toBeTruthy();
+  expect(bodies(sent, '/integrations/test')).toEqual([{ target: 'telegram' }]);
+});
+
+test('a new token for metrics is shown once', async () => {
+  let answer = { plan, token: null as string | null };
+  const sent = serve({
+    'GET /auth/me': me,
+    'GET /alerts': { body: [] },
+    'GET /integrations': { body: integrations },
+    'POST /integrations/metrics': () => ({ body: answer }),
+  });
+  router.go('/server/metrics');
+  render(App);
+  await fireEvent.click(await screen.findByLabelText('Open the /metrics endpoint'));
+  await fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'new' } });
+  await press('Save');
+  await screen.findByRole('button', { name: 'Apply' });
+  answer = { plan: applied, token: 'rwm_once' };
+  await press('Apply');
+  expect(await screen.findByText('rwm_once')).toBeTruthy();
+  expect(bodies(sent, '/integrations/metrics').at(-1)).toMatchObject({
+    enabled: true,
+    listen: '127.0.0.1:9100',
+    token: 'new',
+  });
+});
+
+test('the bell counts what is new', async () => {
+  const alert = { time: 5, kind: 'upstream', app: 'shop', text: 'Upstream x of shop is down' };
+  serve({ 'GET /auth/me': me, 'GET /alerts': { body: [alert] } });
+  router.go('/api-schema');
+  render(App);
+  await press('Notifications, 1 new');
+  expect(await screen.findByText('Upstream x of shop is down')).toBeTruthy();
+  await press('Close');
+  expect(await screen.findByRole('button', { name: 'Notifications' })).toBeTruthy();
+});

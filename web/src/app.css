@@ -1,0 +1,140 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Tokens follow docs/WIREFRAMES.md section 1. */
+@import 'tailwindcss';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --primary: #ff9100;
+  --primary-foreground: #1f2024;
+  --brand: #a64b00;
+  --background: #f6f7fa;
+  --foreground: #1f2024;
+  --success: #176540;
+  --warning: #725900;
+  --danger: #9d262d;
+  --info: #23579b;
+  /* Derived tokens, waiting for approval by the design team. */
+  --card: #ffffff;
+  --border: #d9dce3;
+  --muted-foreground: #565b69;
+  /* Lines of charts. Checked for color blindness, in this order. */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+}
+
+.dark {
+  color-scheme: dark;
+  --brand: #ff9100;
+  --background: #15161a;
+  --foreground: #f4f5f8;
+  --success: #86e3ac;
+  --warning: #f8d975;
+  --danger: #ffa2a7;
+  --info: #a5c9ff;
+  --card: #1f2024;
+  --border: #3a3c43;
+  --muted-foreground: #b4b8c4;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-brand: var(--brand);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-muted-foreground: var(--muted-foreground);
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --text-page-title: 32px;
+  --text-page-title--line-height: 40px;
+  --text-section-title: 22px;
+  --text-section-title--line-height: 28px;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    @apply bg-background text-sm/5 text-foreground font-sans;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .link {
+    @apply text-brand underline;
+  }
+  .field {
+    @apply min-h-10 w-full rounded-control border border-muted-foreground bg-card px-3 disabled:opacity-50;
+  }
+  .field[type='file'] {
+    @apply py-2;
+  }
+  .progress {
+    @apply h-2 appearance-none overflow-hidden rounded-full bg-border;
+    &::-webkit-progress-bar {
+      @apply bg-border;
+    }
+    &::-webkit-progress-value {
+      @apply bg-primary;
+    }
+    &::-moz-progress-bar {
+      @apply bg-primary;
+    }
+  }
+  /* Tables become a list of cards on phones. Cells name their column with data-label. */
+  .table {
+    @apply w-full rounded-card border bg-card text-left;
+    th {
+      @apply px-4 py-3 font-semibold text-muted-foreground;
+    }
+    td {
+      @apply border-t px-4 py-3 align-top wrap-anywhere;
+    }
+  }
+  @media (width < 48rem) {
+    .table {
+      &,
+      tbody,
+      tr,
+      td {
+        @apply block;
+      }
+      thead {
+        @apply sr-only;
+      }
+      tr {
+        @apply border-t py-2 first:border-t-0;
+      }
+      td {
+        @apply border-0 py-1;
+      }
+      td[data-label]::before {
+        content: attr(data-label) ': ';
+        @apply text-muted-foreground;
+      }
+    }
+  }
+}

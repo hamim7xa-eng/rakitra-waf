@@ -1,0 +1,44 @@
+# Build output, can be rebuilt
+/target
+/ebpf/target
+/dist
+/web/dist
+node_modules/
+*.tsbuildinfo
+
+# Test output
+/web/test-results
+/web/coverage
+*.profraw
+lcov.info
+
+# Data from running the program on your own machine
+/dev-run
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Secrets and keys, never push these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Personal settings: editors, tools, and operating systems
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+.claude/
+CLAUDE.local.md
+.DS_Store
+Thumbs.db
+
+# Fuzzing output
+/fuzz/target
+/fuzz/artifacts
+/fuzz/corpus

@@ -1,0 +1,58 @@
+{{- if .Values.ingressController.enabled }}
+{{- $name := include "rakitra-waf.name" . }}
+{{- $scoped := .Values.ingressController.namespace }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rakitra-waf.labels" . | nindent 4 }}
+---
+# The controller only reads. Secrets are read for TLS certificates: limit the namespace if you can.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: {{ if $scoped }}Role{{ else }}ClusterRole{{ end }}
+metadata:
+  name: {{ $name }}
+  {{- if $scoped }}
+  namespace: {{ $scoped }}
+  {{- end }}
+  labels: {{- include "rakitra-waf.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list]
+  {{- if .Values.ingressController.gatewayApi }}
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gateways, httproutes]
+    verbs: [get, list]
+  {{- end }}
+  - apiGroups: [""]
+    resources: [services, secrets]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: {{ if $scoped }}RoleBinding{{ else }}ClusterRoleBinding{{ end }}
+metadata:
+  name: {{ $name }}
+  {{- if $scoped }}
+  namespace: {{ $scoped }}
+  {{- end }}
+  labels: {{- include "rakitra-waf.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: {{ if $scoped }}Role{{ else }}ClusterRole{{ end }}
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+{{- if .Values.ingressController.createIngressClass }}
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: {{ .Values.ingressController.class }}
+  labels: {{- include "rakitra-waf.labels" . | nindent 4 }}
+spec:
+  controller: rakitra.io/waf
+{{- end }}
+{{- end }}

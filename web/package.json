@@ -1,0 +1,36 @@
+{
+  "name": "rakitra-waf-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.11.2",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/check-size.js",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "api": "openapi-typescript openapi.json -o src/lib/api/schema.d.ts"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/svelte": "^5.4.2",
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "openapi-typescript": "^7.13.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource/inter": "^6.0.0",
+    "@lucide/svelte": "^1.96.0",
+    "clsx": "^2.1.1",
+    "openapi-fetch": "^0.17.0",
+    "tailwind-merge": "^3.7.3"
+  }
+}

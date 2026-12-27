@@ -1,0 +1,25 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# Stops direct pushes to main and develop, and branch names outside gitflow.
+set -eu
+
+while read -r _local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+    branch=${remote_ref#refs/heads/}
+    case "$local_sha" in *[!0]*) ;; *) deleting=yes ;; esac
+    case "$remote_sha" in *[!0]*) exists=yes ;; *) exists=no ;; esac
+
+    case "$branch" in
+        main | develop)
+            # The very first push creates the branch. After that, only pull requests.
+            if [ "$exists" = yes ]; then
+                echo "Push rejected: $branch changes only through a pull request." >&2
+                exit 1
+            fi
+            ;;
+        *)
+            [ "${deleting:-no}" = yes ] || sh "$(dirname "$0")/../.github/scripts/check-branch.sh" "$branch"
+            ;;
+    esac
+    deleting=no
+done

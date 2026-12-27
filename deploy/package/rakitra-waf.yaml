@@ -1,0 +1,35 @@
+# Rakitra WAF configuration. Copied to /etc/rakitra-waf/ when the package is first installed.
+# The easiest way to add an application is the panel or `rakitra-waf app add`.
+# Full example: /usr/share/doc/rakitra-waf/example.yaml
+# Check: rakitra-waf config check
+version: 1
+
+proxy:
+  listen: ["0.0.0.0:80"]
+  listen_tls: ["0.0.0.0:443"]
+
+admin:
+  socket: /run/rakitra-waf/admin.sock
+  # The web panel can only be opened from this server. See admin.remote in the example.
+  listen: 127.0.0.1:9180
+
+# Attack detectors. Without this list, no attack is recognized.
+# An application in detect mode only records, block mode rejects.
+rules:
+  - { id: sqli-001, name: SQL and NoSQL injection, detector: sql_injection, mode: block }
+  - { id: xss-001, name: Cross-site scripting, detector: xss, mode: block }
+  - { id: rce-001, name: Command and code execution, detector: command_injection, mode: block }
+  - { id: traversal-001, name: Path traversal, detector: path_traversal, mode: block }
+  - { id: ssrf-001, name: Server-side request forgery, detector: ssrf, mode: block }
+  - { id: xxe-001, name: XML external entity, detector: xxe, mode: block }
+  - { id: ldap-001, name: LDAP injection, detector: ldap_injection, mode: block }
+  - { id: xpath-001, name: XPath injection, detector: xpath_injection, mode: block }
+  - { id: crlf-001, name: CRLF injection, detector: crlf, mode: block }
+  - { id: webshell-001, name: Webshells and backdoors, detector: webshell, mode: block }
+  - id: upload-001
+    name: Dangerous uploads
+    detector: upload
+    mode: block
+    # upload: { max_bytes: 5242880, allow_extensions: [jpg, png, pdf], deny_extensions: [svg] }
+  # Bodies that break their own format. Record first, some clients really send these.
+  - { id: body-001, name: Broken body, detector: malformed_body, mode: detect }

@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+import App from '../src/App.svelte';
+import { router } from '../src/lib/router.svelte';
+import { serve } from './server';
+
+beforeAll(() => {
+  // jsdom does not have these.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }));
+});
+
+afterEach(() => {
+  cleanup();
+  router.go('/');
+});
+
+const settings = {
+  name: 'shop',
+  domains: ['shop.test'],
+  upstreams: [{ address: '127.0.0.1:1', weight: 1, backup: false }],
+  balance: 'round_robin',
+  upstream_http2: false,
+  upstream_tls: { verify: true, server_name: null, ca: null },
+  health_check: null,
+  timeouts: { connect_seconds: 5, read_seconds: 60 },
+  client_ip: { trusted_proxies: [], header: 'x-forwarded-for' },
+  websocket: true,
+  tls: null,
+  mode: 'block',
+  threshold: 5,
+  on_engine_error: 'reject',
+  limits: {
+    url_bytes: 1,
+    headers: 1,
+    header_bytes: 1,
+    parameters: 1,
+    depth: 32,
+    body_bytes: 1,
+    text_bytes: 1,
+    response_bytes: 1,
+    inspection_ms: 1,
+  },
+  access: {},
+  endpoints: [],
+  block_page: {
+    status: 403,
+    title: null,
+    message: null,
+    contact: null,
+    logo: '/data/block/shop-1.png' as string | null,
+    html: null,
+    json: null,
+  },
+};
+const plan = { applied: false, version: null, diff: '-a\n+b\n', loosened: [], warnings: [] };
+const app = {
+  name: 'shop',
+  domains: ['shop.test'],
+  mode: 'block',
+  upstreams: [{ address: '127.0.0.1:1', backup: false, healthy: true, active: 0 }],
+};
+const everything = ['apps:read', 'apps:mode', 'config:read', 'config:write', 'replay'];
+const options = {
+  profiles: [
+    { id: 'wordpress', title: 'WordPress', rules: ['Secret files', 'XML-RPC'] },
+    { id: 'general', title: 'General site', rules: ['Secret files'] },
+  ],
+  http: true,
+  https: true,
+  acme: false,
+};
+const extras = { profile: null, acme: null, certificate: null, logo: null };
+const routes = (scopes: string[]) => ({
+  'GET /auth/me': { body: { name: 'a', role: 'admin', scopes, recovery_codes: 9 } },
+  'GET /apps': { body: [app] },
+  'GET /apps/shop': { body: { settings, revision: 'r1', rules: [] } },
+  'GET /readiness': { body: [] },
+  'GET /app-options': { body: options },
+});
+const change = async (label: string, value: string) =>
+  fireEvent.input(await screen.findByLabelText(label), { target: { value } });
+const press = async (name: string) =>
+  fireEvent.click(await screen.findByRole('button', { name }));
+
+test('changes settings only after they were shown', async () => {
+  const loosened = ['application shop: threshold 5 becomes 9'];
+  const sent = serve({
+    ...routes(everything),
+    'POST /apps/shop': (body) => {
+      const { dry_run } = body as { dry_run: boolean };
+      return { body: { ...plan, loosened, version: dry_run ? null : 2, applied: !dry_run } };
+    },
+  });
+  router.go('/apps/shop/detection');
+  render(App);
+  await change('Score threshold', '9');
+  await press('Review changes');
+  const apply: HTMLButtonElement = await screen.findByRole('button', { name: 'Apply' });
+  expect(apply.disabled).toBe(true);
+  await fireEvent.click(screen.getByLabelText('I accept this weaker protection'));
+  await fireEvent.click(apply);
+  expect(await screen.findByText('Version 2 is active.')).toBeTruthy();
+  const bodies = sent.filter(({ method }) => method === 'POST').map(({ body }) => body);
+  const wanted = { ...extras, settings: { ...settings, threshold: 9 }, revision: 'r1', note: '',
+    secrets: { captcha_secret: null, gate_password: null, gate_secret: null } };
+  expect(bodies).toEqual([
+    { ...wanted, dry_run: true, accept_loosening: false },
+    { ...wanted, dry_run: false, accept_loosening: true },
+  ]);
+});
+
+test('keeps changes while looking at another part', async () => {
+  serve(routes(everything));
+  router.go('/apps/shop/proxy');
+  render(App);
+  await change('Domain', 'shop.test\nwww.shop.test');
+  await fireEvent.click(screen.getByRole('link', { name: 'TLS' }));
+  expect(await screen.findByText(/Without TLS, anyone/)).toBeTruthy();
+  await fireEvent.click(screen.getByRole('link', { name: 'Proxy' }));
+  const domains: HTMLTextAreaElement = await screen.findByLabelText('Domain');
+  expect(domains.value).toBe('shop.test\nwww.shop.test');
+  await press('Discard');
+  const restored: HTMLTextAreaElement = await screen.findByLabelText('Domain');
+  expect(restored.value).toBe('shop.test');
+});
+
+test('an operator can turn protection off for a while, with a reason', async () => {
+  const sent = serve({
+    ...routes(['apps:read', 'apps:mode', 'config:read']),
+    'POST /apps/shop/mode': { body: plan },
+  });
+  router.go('/apps/shop');
+  render(App);
+  await fireEvent.click(await screen.findByRole('radio', { name: /Off/ }));
+  await change('Reason', 'repair');
+  await press('Review changes');
+  expect(await screen.findByText('Change the mode of shop')).toBeTruthy();
+  expect(sent.at(-1)?.body).toEqual({
+    mode: 'off',
+    reason: 'repair',
+    hours: 1,
+    dry_run: true,
+    accept_loosening: false,
+  });
+  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+});
+
+test('the wizard tests the upstream, and adds an application that it then checks', async () => {
+  const sent = serve({
+    ...routes([...everything, 'events:read']),
+    'POST /upstream-test': (body) => ({
+      body:
+        (body as { address: string }).address === '127.0.0.1:3000'
+          ? { status: 200, milliseconds: 12, problem: null }
+          : { status: null, milliseconds: null, problem: 'refused the connection' },
+    }),
+    'POST /apps': (body) => {
+      const { dry_run } = body as { dry_run: boolean };
+      return { body: { ...plan, version: dry_run ? null : 2, applied: !dry_run } };
+    },
+    'POST /apps/blog/check': {
+      body: {
+        domains: [{ domain: 'blog.test', addresses: [], here: false }],
+        visit: { passed: true, message: 'The application answered (HTTP 200)', status: 200, milliseconds: 3 },
+        attack: { passed: true, message: 'The sample attack was blocked', event: 'RKT-1' },
+      },
+    },
+  });
+  router.go('/apps');
+  render(App);
+  await press('+ Add application');
+  await change('Name', 'blog');
+  await change('Domain', 'blog.test');
+  await change('Upstream address 1', '127.0.0.1:1');
+  await press('Test upstream connection 1');
+  expect(await screen.findByText(/refused the connection/)).toBeTruthy();
+  await change('Upstream address 1', '127.0.0.1:3000');
+  // The answer was about another address.
+  expect(screen.queryByText(/refused the connection/)).toBeNull();
+  await press('Test upstream connection 1');
+  expect(await screen.findByText('✓ 12 ms')).toBeTruthy();
+
+  await press('Next');
+  await fireEvent.click(await screen.findByRole('radio', { name: /WordPress/ }));
+  await press('Next');
+  await fireEvent.click(await screen.findByRole('radio', { name: /Let's Encrypt/ }));
+  await change('Email', 'a@blog.test');
+  const terms: HTMLInputElement = screen.getByRole('checkbox', { name: /terms of service/ });
+  expect(terms.required).toBe(true);
+  await fireEvent.click(terms);
+  await press('Next');
+  expect(await screen.findByText(/2 rules of the WordPress profile/)).toBeTruthy();
+  await press('Review changes');
+  await press('Apply');
+  expect(await screen.findByText('Version 2 is active.')).toBeTruthy();
+  expect(screen.getByText('Point your DNS')).toBeTruthy();
+
+  const [first, second] = sent.filter(
+    ({ method, path }) => method === 'POST' && path === '/apps',
+  );
+  expect(first?.body).toEqual({
+    settings: {
+      name: 'blog',
+      domains: ['blog.test'],
+      upstreams: [{ address: '127.0.0.1:3000', weight: 1, backup: false }],
+      upstream_http2: false,
+      client_ip: { header: 'x-forwarded-for', trusted_proxies: [] },
+      tls: {
+        acme: true,
+        certificate: null,
+        key: null,
+        min_version: '1.2',
+        redirect: true,
+        hsts: false,
+      },
+      mode: 'block',
+    },
+    profile: 'wordpress',
+    acme: { email: 'a@blog.test', accept_terms: true },
+    secrets: { captcha_secret: null, gate_password: null, gate_secret: null },
+    certificate: null,
+    logo: null,
+    revision: null,
+    note: '',
+    dry_run: true,
+    accept_loosening: false,
+  });
+  expect(second?.body).toMatchObject({ dry_run: false });
+
+  await press('Test now');
+  expect(await screen.findByText(/Not found/)).toBeTruthy();
+  expect(screen.getByText(/The sample attack was blocked/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'View event' })).toBeTruthy();
+});
+
+test('certificates are only offered when the proxy accepts HTTPS', async () => {
+  serve({ ...routes(everything), 'GET /app-options': { body: { ...options, https: false } } });
+  router.go('/apps/shop/tls');
+  render(App);
+  for (const name of [/Let's Encrypt/, 'Upload a certificate', 'Files on the server']) {
+    expect((await screen.findByRole<HTMLInputElement>('radio', { name })).disabled).toBe(true);
+  }
+  expect(screen.getByText(/The proxy does not accept HTTPS yet/)).toBeTruthy();
+});
+
+test('uploads a certificate, and forgets the key afterwards', async () => {
+  const sent = serve({
+    ...routes(everything),
+    'POST /apps/shop': (body) => {
+      const { dry_run } = body as { dry_run: boolean };
+      return { body: { ...plan, version: dry_run ? null : 3, applied: !dry_run } };
+    },
+  });
+  router.go('/apps/shop/tls');
+  render(App);
+  await fireEvent.click(await screen.findByRole('radio', { name: 'Upload a certificate' }));
+  for (const [label, text] of [
+    ['Certificate', 'certificate contents'],
+    ['Private key', 'key contents'],
+  ] as const) {
+    const input = await screen.findByLabelText(label, { selector: 'input[type=file]' });
+    const file = new File([text], 'a.pem');
+    file.text = async () => text;
+    await fireEvent.change(input, { target: { files: [file] } });
+  }
+  expect((await screen.findAllByText('✓ Loaded.')).length).toBe(2);
+  await press('Review changes');
+  expect(sent.at(-1)?.body).toMatchObject({
+    settings: { tls: { acme: false, certificate: null, key: null } },
+    certificate: { certificate: 'certificate contents', key: 'key contents' },
+    acme: null,
+  });
+  await press('Apply');
+  expect(await screen.findByText('Version 3 is active.')).toBeTruthy();
+  expect(screen.queryByText('✓ Loaded.')).toBeNull();
+});
+
+test('the block page is previewed by the server, with the changes that are not applied yet', async () => {
+  const previews: unknown[] = [];
+  HTMLFormElement.prototype.submit = function () {
+    expect(document.querySelector(`iframe[name="${this.target}"]`)).toBeTruthy();
+    previews.push(JSON.parse(String(new FormData(this).get('preview'))));
+  };
+  const sent = serve({ ...routes(everything), 'POST /apps/shop': { body: plan } });
+  router.go('/apps/shop/blocking');
+  render(App);
+  await change('Title', 'Sorry');
+  await press('Remove logo');
+  await fireEvent.click(await screen.findByLabelText('Use custom JSON'));
+  const wanted = {
+    ...settings.block_page,
+    title: 'Sorry',
+    logo: null,
+    json: '{"error": "request_rejected", "id": "{{id}}"}',
+  };
+  await vi.waitFor(() => expect(previews.at(-1)).toEqual({ settings: wanted, logo: null }), 2000);
+  await press('Review changes');
+  await screen.findByText('Apply');
+  expect(sent.at(-1)?.body).toMatchObject({ settings: { block_page: wanted }, logo: null });
+});

@@ -1,0 +1,680 @@
+# Status of every item in the BRD. Checked by `cargo xtask release-check`.
+#
+# status   : planned | in_progress | done
+# evidence : a test file or report that proves the item, optionally followed by "#name".
+#
+# An item may be "done" when:
+# 1. It works through the API, web panel, CLI, and TUI (BRD 6.7), as far as it has
+#    administration functions.
+# 2. Changes through all four are written to the audit log and follow role permissions.
+# 3. There is an automated test or a measurement report, listed in evidence.
+# 4. It is documented for users.
+# 5. It meets BR-01 through BR-05.
+# Release 1.0.0 requires every item to be "done".
+
+[items.G1]
+title = "Quick to install: from install to the first protected application in under 15 minutes"
+milestone = "M4"
+status = "planned"
+evidence = []
+
+[items.G2]
+title = "Accurate: false positives below 0.1% on a public test set"
+milestone = "M2"
+status = "planned"
+evidence = []
+
+[items.G3]
+title = "Effective: detection rate of at least 70% on the same public test set"
+milestone = "M2"
+status = "planned"
+evidence = []
+
+[items.G4]
+title = "Light: added p99 latency below 5 ms on the reference test machine"
+milestone = "M4"
+status = "planned"
+evidence = []
+
+[items.G5]
+title = "Trustworthy: anyone can reproduce the test results"
+milestone = "M2"
+status = "planned"
+evidence = []
+
+[items.PX-01]
+title = "Reverse proxy for HTTP/1.1 and HTTP/2"
+milestone = "M1"
+status = "in_progress"
+evidence = ["tests/integration/main.rs", "tests/integration/tls.rs"]
+
+[items.PX-02]
+title = "Many applications and domains without license limits"
+milestone = "M1"
+status = "in_progress"
+evidence = ["tests/integration/tls.rs", "tests/integration/apps.rs#applications_are_changed_while_running_and_comments_stay"]
+
+[items.PX-03]
+title = "TLS, certificate upload, Let's Encrypt (ACME)"
+milestone = "M1"
+status = "in_progress"
+evidence = ["tests/integration/tls.rs", "tests/integration/acme.rs"]
+
+[items.PX-04]
+title = "Upstream health checks"
+milestone = "M1"
+status = "in_progress"
+evidence = ["tests/integration/upstreams.rs"]
+
+[items.PX-05]
+title = "Real client IP handling with a trusted proxy list"
+milestone = "M1"
+status = "in_progress"
+evidence = ["tests/integration/upstreams.rs"]
+
+[items.PX-06]
+title = "WebSocket proxy"
+milestone = "M1"
+status = "in_progress"
+evidence = ["tests/integration/upstreams.rs"]
+
+[items.PX-07]
+title = "Load balancing"
+milestone = "M1"
+status = "in_progress"
+evidence = ["tests/integration/upstreams.rs"]
+
+[items.PX-08]
+title = "gRPC proxy and inspection"
+milestone = "M6"
+status = "in_progress"
+evidence = []
+
+[items.PX-09]
+title = "WebSocket message inspection"
+milestone = "M6"
+status = "in_progress"
+evidence = []
+
+[items.DT-01]
+title = "Input normalization and decoding (URL, Unicode, layered encoding)"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.DT-02]
+title = "Query, form, JSON, and multipart parsers"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.DT-03]
+title = "Detection of SQLi, XSS, RCE, path traversal, SSRF"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.DT-04]
+title = "Detection of XXE, LDAP, XPath, CRLF injection"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.DT-05]
+title = "Custom rules (conditions, operators, actions)"
+milestone = "M2"
+status = "in_progress"
+evidence = ["tests/integration/rules.rs#a_virtual_patch_from_test_to_removal"]
+
+[items.DT-06]
+title = "Anomaly score with a threshold per application"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.DT-07]
+title = "Manual virtual patching"
+milestone = "M2"
+status = "in_progress"
+evidence = ["tests/integration/rules.rs#a_virtual_patch_from_test_to_removal"]
+
+[items.DT-08]
+title = "IP and CIDR allow and deny lists"
+milestone = "M2"
+status = "in_progress"
+evidence = ["tests/integration/access.rs#addresses_are_refused_until_someone_changes_that"]
+
+[items.DT-09]
+title = "Size limits for headers, body, parameter count, and JSON depth"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.DT-10]
+title = "File upload checks (type, size, extension)"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.DT-11]
+title = "Response inspection (data leaks, stack traces)"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.DT-12]
+title = "Country and ASN blocking"
+milestone = "M2"
+status = "in_progress"
+evidence = ["tests/integration/access.rs#countries_and_networks_need_a_database"]
+
+[items.DT-13]
+title = "Import of ModSecurity rules (SecRule)"
+milestone = "M6"
+status = "in_progress"
+evidence = []
+
+[items.DT-14]
+title = "Signed CVE virtual patch packages"
+milestone = "M6"
+status = "in_progress"
+evidence = []
+
+[items.DT-15]
+title = "Threat intelligence feeds"
+milestone = "M6"
+status = "in_progress"
+evidence = []
+
+[items.DT-16]
+title = "OWASP CRS compatibility"
+milestone = "M6"
+status = "in_progress"
+evidence = []
+
+[items.DT-17]
+title = "WASM-based rule plugins"
+milestone = "M7"
+status = "in_progress"
+evidence = []
+
+[items.DT-18]
+title = "Backdoor and webshell detection"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.AB-01]
+title = "Rate limiting per IP, path, and header"
+milestone = "M5"
+status = "in_progress"
+evidence = []
+
+[items.AB-02]
+title = "Brute force protection for login endpoints"
+milestone = "M5"
+status = "in_progress"
+evidence = []
+
+[items.AB-03]
+title = "Anti-bot challenge (proof of work)"
+milestone = "M5"
+status = "in_progress"
+evidence = []
+
+[items.AB-04]
+title = "CAPTCHA with a choice of providers"
+milestone = "M5"
+status = "in_progress"
+evidence = []
+
+[items.AB-05]
+title = "Behavior detection (scanning, error spikes)"
+milestone = "M5"
+status = "in_progress"
+evidence = []
+
+[items.AB-06]
+title = "Waiting room"
+milestone = "M5"
+status = "in_progress"
+evidence = []
+
+[items.AB-07]
+title = "Authentication in front of applications (OIDC, LDAP)"
+milestone = "M5"
+status = "in_progress"
+evidence = []
+
+[items.AB-08]
+title = "Simple password in front of an application"
+milestone = "M5"
+status = "in_progress"
+evidence = []
+
+[items.AB-09]
+title = "Dynamic protection (HTML/JS differs on every visit), per application"
+milestone = "M5"
+status = "in_progress"
+evidence = []
+
+[items.AB-10]
+title = "Anti-replay"
+milestone = "M5"
+status = "in_progress"
+evidence = []
+
+[items.EZ-01]
+title = "rakitra-waf doctor: finds an exposed origin, fake IP headers, weak TLS"
+milestone = "M3"
+status = "in_progress"
+evidence = ["tests/integration/safety.rs#finds_false_positives_and_ways_around"]
+
+[items.EZ-02]
+title = "Detect mode per rule and per endpoint"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.EZ-03]
+title = "Rule replay against recorded traffic"
+milestone = "M3"
+status = "in_progress"
+evidence = ["tests/integration/safety.rs#a_change_is_tried_applied_and_rolled_back_without_restart"]
+
+[items.EZ-04]
+title = "Explanation of why a request was blocked"
+milestone = "M3"
+status = "in_progress"
+evidence = ["tests/integration/safety.rs#exceptions_are_narrow_and_survive_a_restart"]
+
+[items.EZ-05]
+title = "Block ID on the error page"
+milestone = "M2"
+status = "in_progress"
+evidence = ["tests/integration/apps.rs#blocked_visitors_see_the_page_of_the_application"]
+
+[items.EZ-06]
+title = "False positive inbox"
+milestone = "M3"
+status = "in_progress"
+evidence = [
+  "tests/integration/safety.rs#finds_false_positives_and_ways_around",
+  "tests/integration/safety.rs#exceptions_are_narrow_and_survive_a_restart",
+]
+
+[items.EZ-07]
+title = "Configuration history, diff, and rollback"
+milestone = "M3"
+status = "in_progress"
+evidence = [
+    "tests/integration/safety.rs#a_change_is_tried_applied_and_rolled_back_without_restart",
+    "tests/integration/tui.rs#loosening_needs_the_name",
+]
+
+[items.EZ-08]
+title = "Setup wizard and application profiles (WordPress, Laravel, API)"
+milestone = "M4"
+status = "in_progress"
+evidence = [
+    "tests/integration/apps.rs#an_application_is_tested_added_and_checked",
+    "tests/integration/tui.rs#adds_an_application_and_rules",
+]
+
+[items.EZ-09]
+title = "'Ready to block' recommendation"
+milestone = "M3"
+status = "in_progress"
+evidence = ["tests/integration/safety.rs#finds_false_positives_and_ways_around"]
+
+[items.EZ-10]
+title = "API schema learning and OpenAPI export"
+milestone = "M6"
+status = "in_progress"
+evidence = []
+
+[items.EZ-11]
+title = "Request validation against OpenAPI"
+milestone = "M6"
+status = "in_progress"
+evidence = []
+
+[items.EZ-12]
+title = "GraphQL protection (depth, complexity)"
+milestone = "M6"
+status = "in_progress"
+evidence = []
+
+[items.EZ-13]
+title = "AI rule suggestions"
+milestone = "M7"
+status = "in_progress"
+evidence = []
+
+[items.OP-01]
+title = "One command install (binary or Docker Compose)"
+milestone = "M4"
+status = "planned"
+evidence = []
+
+[items.OP-15]
+title = "Single binary with no other service dependencies (Lite mode, SQLite)"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.OP-16]
+title = "systemd service, .deb and .rpm packages"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.OP-17]
+title = "OCI image for Docker and Podman (rootless included)"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.OP-18]
+title = "Kubernetes Helm chart (gateway and sidecar)"
+milestone = "M7"
+status = "in_progress"
+evidence = []
+
+[items.OP-19]
+title = "Kubernetes Ingress and Gateway API controller"
+milestone = "M7"
+status = "in_progress"
+evidence = []
+
+[items.OP-20]
+title = "Offline (air-gapped) install"
+milestone = "M4"
+status = "planned"
+evidence = []
+
+[items.OP-02]
+title = "YAML configuration with validation"
+milestone = "M1"
+status = "in_progress"
+evidence = ["tests/integration/reload.rs"]
+
+[items.OP-03]
+title = "Full CLI for every administration task, with JSON output for automation"
+milestone = "M4"
+status = "in_progress"
+evidence = ["tests/integration/apps.rs#applications_are_changed_while_running_and_comments_stay"]
+
+[items.OP-21]
+title = "TUI (interactive terminal interface): applications, live events, rules, exceptions, false positives, cluster"
+milestone = "M4"
+status = "in_progress"
+evidence = [
+    "tests/integration/tui.rs#follows_events_and_blocks_an_address",
+    "tests/integration/tui.rs#changes_an_application_as_a_draft",
+    "tests/integration/tui.rs#adds_an_application_and_rules",
+]
+
+[items.OP-22]
+title = "The web UI is optional and can be turned off completely"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.OP-23]
+title = "Signed backup, restore, and updates (online and offline)"
+milestone = "M4"
+status = "in_progress"
+evidence = ["crates/rakitra-control/src/backup/archive.rs#notices_changes_and_missing_ends", "tests/integration/backup.rs#a_restore_is_applied_at_the_next_start", "tests/integration/backup.rs#a_backup_file_brings_back_a_lost_server", "tests/integration/update.rs#an_uploaded_package_is_installed_at_the_next_start", "tests/integration/update.rs#a_release_is_found_and_downloaded"]
+
+[items.OP-04]
+title = "Dashboard: applications, events, rules, exceptions"
+milestone = "M4"
+status = "in_progress"
+evidence = ["tests/integration/apps.rs#applications_are_changed_while_running_and_comments_stay", "web/tests/home.test.ts#shows the state, the numbers and the applications"]
+
+[items.OP-05]
+title = "Management API with scoped tokens"
+milestone = "M4"
+status = "in_progress"
+evidence = [
+    "crates/rakitra-control/src/accounts/tests.rs#tokens_only_do_what_they_were_made_for",
+    "tests/integration/remote.rs#programs_need_the_right_certificate_and_a_token",
+]
+
+[items.OP-06]
+title = "Attack log, search, JSON export"
+milestone = "M4"
+status = "in_progress"
+evidence = ["tests/integration/data.rs#an_export_has_everything_that_matches"]
+
+[items.OP-07]
+title = "Configurable log retention"
+milestone = "M4"
+status = "in_progress"
+evidence = ["crates/rakitra-control/src/store/tests.rs#deletes_what_is_too_old", "tests/integration/data.rs#retention_and_masking_change_without_a_restart"]
+
+[items.OP-08]
+title = "Custom block page"
+milestone = "M4"
+status = "in_progress"
+evidence = ["tests/integration/apps.rs#blocked_visitors_see_the_page_of_the_application"]
+
+[items.OP-09]
+title = "Prometheus metrics"
+milestone = "M4"
+status = "in_progress"
+evidence = ["tests/integration/integrations.rs#prometheus_reads_the_metrics", "tests/integration/integrations.rs#metrics_are_not_opened_to_others_by_accident", "tests/integration/integrations.rs#slow_scrapers_do_not_block_others"]
+
+[items.OP-10]
+title = "Webhook, Telegram, and Discord notifications"
+milestone = "M4"
+status = "in_progress"
+evidence = ["tests/integration/integrations.rs#people_are_told_about_blocked_requests_and_upstreams", "tests/integration/integrations.rs#channels_are_set_and_tried"]
+
+[items.OP-11]
+title = "Advanced statistics and a live dashboard"
+milestone = "M4"
+status = "in_progress"
+evidence = ["tests/integration/statistics.rs#every_request_is_counted_and_the_numbers_stay", "tests/integration/statistics.rs#live_numbers_do_not_keep_the_server_from_stopping"]
+
+[items.OP-12]
+title = "SIEM integration (syslog)"
+milestone = "M4"
+status = "in_progress"
+evidence = ["tests/integration/integrations.rs#events_and_the_audit_log_reach_a_siem_over_tls", "tests/integration/integrations.rs#an_unknown_syslog_server_gets_nothing", "tests/integration/integrations.rs#syslog_reconnects_and_works_without_a_database", "tests/integration/integrations.rs#syslog_over_udp"]
+
+[items.OP-13]
+title = "Cluster synchronization"
+milestone = "M7"
+status = "in_progress"
+evidence = []
+
+[items.OP-14]
+title = "eBPF observability"
+milestone = "M7"
+status = "in_progress"
+evidence = []
+
+[items.SC-01]
+title = "No default password"
+milestone = "M4"
+status = "in_progress"
+evidence = ["crates/rakitra-control/src/accounts/tests.rs#the_first_account_needs_the_setup_token"]
+
+[items.SC-02]
+title = "MFA (TOTP) for administrators"
+milestone = "M4"
+status = "in_progress"
+evidence = [
+    "crates/rakitra-control/src/accounts/tests.rs#logging_in_needs_both_steps",
+    "tests/integration/remote.rs#a_person_logs_in_with_a_code",
+]
+
+[items.SC-03]
+title = "The admin panel is not exposed publicly by default"
+milestone = "M4"
+status = "in_progress"
+evidence = [
+    "tests/integration/accounts.rs#the_panel_needs_an_account_that_the_server_allowed",
+    "tests/integration/remote.rs#browsers_get_the_panel_only_over_tls_and_by_its_name",
+]
+
+[items.SC-04]
+title = "Passwords, tokens, and cookies are masked in logs and replay recordings"
+milestone = "M1"
+status = "in_progress"
+evidence = [
+  "tests/integration/main.rs#logs_do_not_contain_secrets",
+  "tests/integration/safety.rs#secrets_never_reach_the_database",
+]
+
+[items.SC-05]
+title = "Audit log of administrator changes"
+milestone = "M4"
+status = "in_progress"
+evidence = ["crates/rakitra-control/src/accounts/tests.rs#the_audit_log_is_complete_and_has_no_secrets"]
+
+[items.SC-06]
+title = "Signed releases and rule packages"
+milestone = "M4"
+status = "planned"
+evidence = []
+
+[items.SC-07]
+title = "Role-based access control"
+milestone = "M4"
+status = "in_progress"
+evidence = ["crates/rakitra-control/src/accounts/tests.rs#roles_limit_what_people_can_do"]
+
+[items.UI-01]
+title = "Colors, typography, spacing, and radius follow the Rakitra design foundation"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.UI-02]
+title = "Light, dark, and follow-system themes"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.UI-03]
+title = "Status always uses a label, never color alone"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.UI-04]
+title = "Text on orange buttons is dark, for readable contrast"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.UI-05]
+title = "Initial JavaScript under 200 KB (gzip), other pages load when opened (target)"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.UI-06]
+title = "Fonts and assets ship inside the binary, without a CDN"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.UI-07]
+title = "The web UI works with a keyboard and on phone screens"
+milestone = "M4"
+status = "in_progress"
+evidence = []
+
+[items.UI-08]
+title = "The TUI works on an 80x24 terminal and supports NO_COLOR"
+milestone = "M4"
+status = "in_progress"
+evidence = ["tests/integration/tui.rs#works_without_colors_and_gives_the_terminal_back"]
+
+[items.BR-01]
+title = "Automation may suggest and tighten; loosening needs a person's approval"
+milestone = "M8"
+status = "in_progress"
+evidence = ["tests/integration/safety.rs#a_change_is_tried_applied_and_rolled_back_without_restart"]
+
+[items.BR-02]
+title = "Every exception has a scope, owner, reason, and expiry"
+milestone = "M8"
+status = "in_progress"
+evidence = ["tests/integration/safety.rs#exceptions_are_narrow_and_survive_a_restart"]
+
+[items.BR-03]
+title = "All security features are free"
+milestone = "M8"
+status = "planned"
+evidence = []
+
+[items.BR-04]
+title = "No telemetry without the user's consent"
+milestone = "M8"
+status = "planned"
+evidence = []
+
+[items.BR-05]
+title = "Code from other projects is used only when its license is compatible"
+milestone = "M8"
+status = "planned"
+evidence = []
+
+[items.NF-01]
+title = "The data plane keeps serving with the last configuration when the control plane or database is down"
+milestone = "M1"
+status = "in_progress"
+evidence = []
+
+[items.NF-02]
+title = "Rule changes apply without a restart"
+milestone = "M1"
+status = "in_progress"
+evidence = ["tests/integration/reload.rs"]
+
+[items.NF-03]
+title = "Rule evaluation has time and memory limits"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.NF-04]
+title = "Writing logs does not hold up requests"
+milestone = "M1"
+status = "in_progress"
+evidence = []
+
+[items.NF-05]
+title = "On WAF engine errors: fail closed by default, configurable per application"
+milestone = "M2"
+status = "in_progress"
+evidence = []
+
+[items.NF-06]
+title = "Supports Linux x86_64 and arm64"
+milestone = "M4"
+status = "planned"
+evidence = []
+
+[items.NF-07]
+title = "Security features are the same in every install method"
+milestone = "M4"
+status = "planned"
+evidence = []
+
+[items.NF-08]
+title = "The Lite data plane uses under 256 MB of RAM at 1,000 RPS (target)"
+milestone = "M4"
+status = "planned"
+evidence = []
+
+[items.NF-09]
+title = "Average inspection CPU under 0.5 ms per small GET request (target)"
+milestone = "M2"
+status = "in_progress"
+evidence = []

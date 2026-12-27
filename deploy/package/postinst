@@ -1,0 +1,39 @@
+#!/bin/sh
+# Used by the .deb (arguments: configure [old version]) and .rpm (1 install, 2 upgrade) packages.
+set -e
+
+case "$1" in
+    configure) if [ -z "$2" ]; then first=yes; else first=no; fi ;;
+    1) first=yes ;;
+    2) first=no ;;
+    *) exit 0 ;;
+esac
+
+if ! getent passwd rakitra-waf >/dev/null; then
+    if command -v systemd-sysusers >/dev/null; then
+        systemd-sysusers /usr/lib/sysusers.d/rakitra-waf.conf
+    else
+        useradd --system --user-group --no-create-home --home-dir /var/lib/rakitra-waf \
+            --shell /usr/sbin/nologin rakitra-waf
+    fi
+fi
+
+# The service writes its own configuration when changed from the panel or CLI.
+if [ ! -e /etc/rakitra-waf/rakitra-waf.yaml ]; then
+    install -d -m 0750 /etc/rakitra-waf
+    install -m 0640 /usr/share/rakitra-waf/rakitra-waf.yaml /etc/rakitra-waf/rakitra-waf.yaml
+    chown rakitra-waf:rakitra-waf /etc/rakitra-waf /etc/rakitra-waf/rakitra-waf.yaml
+fi
+
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    if [ "$first" = no ]; then
+        systemctl try-restart rakitra-waf.service
+    fi
+fi
+
+# Not started automatically, because ports 80 and 443 may be in use.
+if [ "$first" = yes ]; then
+    echo "Rakitra WAF is installed. Run: sudo systemctl enable --now rakitra-waf"
+    echo "Then create the first account: sudo rakitra-waf init"
+fi

@@ -1,0 +1,586 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//! Management API and embedded web panel.
+//!
+//! The Unix socket and the panel serve the same routes. They only differ in how they find out who
+//! is asking: the socket can only be opened by its owner, the panel needs a session or a token.
+
+mod access;
+mod backup;
+mod backup_api;
+
+pub use backup::{Restored, apply_pending, passphrase, restore};
+pub use update::{
+    Index as ReleaseIndex, install as install_update, install_staged, pack as pack_update,
+    previous as previous_program, roll_back,
+};
+mod account_api;
+mod accounts;
+mod alerts;
+mod api;
+mod doctor;
+mod export;
+mod feeds;
+mod identify;
+mod integrations_api;
+mod live;
+mod manager;
+mod outgoing;
+mod panel;
+mod remote;
+mod replay;
+mod secrets;
+mod socket;
+mod store;
+mod syslog;
+mod update;
+mod update_api;
+mod upload;
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Instant;
+
+use axum::middleware::{from_fn, from_fn_with_state};
+use axum::routing::{MethodRouter, get, post};
+use axum::{Extension, Json, Router};
+use tokio::net::{TcpListener, UnixListener};
+use tokio::sync::{Semaphore, watch};
+use utoipa::OpenApi;
+
+use access::{Caller, Scope};
+use accounts::Accounts;
+use api::{Answer, Problem};
+pub use feeds::{load_feeds, sign_patches};
+pub use manager::{DataPlane, Manager, Refusal, Saved, saved_bundle};
+use rakitra_rules::{Config, RemoteConfig};
+pub use socket::{SocketError, bind_socket};
+use store::Audit;
+pub use store::{Recorder, Store, StoreError};
+
+#[derive(OpenApi)]
+#[openapi(
+    info(title = "Rakitra WAF", description = "Management API"),
+    paths(
+        api::health,
+        api::cluster,
+        api::suggestions,
+        api::suggest,
+        api::approve_suggestion,
+        api::remove_suggestion,
+        api::version,
+        api::locks,
+        api::unlock,
+        api::feeds,
+        api::check_patches,
+        api::set_patch,
+        api::rule_sets,
+        api::schema,
+        api::save_schema,
+        account_api::setup,
+        account_api::open_invitation,
+        account_api::enroll,
+        account_api::confirm,
+        account_api::login,
+        account_api::verify,
+        account_api::me,
+        account_api::logout,
+        account_api::change_password,
+        account_api::users,
+        account_api::invite,
+        account_api::set_role,
+        account_api::disable,
+        account_api::enable,
+        account_api::reset,
+        account_api::tokens,
+        account_api::add_token,
+        account_api::revoke_token,
+        account_api::audit,
+        api::apps,
+        api::app,
+        api::add_app,
+        api::set_app,
+        api::remove_app,
+        api::app_options,
+        api::test_upstream,
+        api::check_app,
+        api::set_mode,
+        api::rules,
+        api::rule,
+        api::add_rule,
+        api::set_rule,
+        api::remove_rule,
+        api::rule_text,
+        api::try_rule,
+        api::access,
+        api::add_access,
+        api::remove_access,
+        api::install_database,
+        api::reload,
+        api::events,
+        api::event,
+        api::judge,
+        api::false_positives,
+        api::exceptions,
+        api::add_exception,
+        api::extend_exception,
+        api::revoke_exception,
+        live::statistics,
+        live::live,
+        api::replay_recordings,
+        api::replay_progress,
+        api::preview_block_page,
+        api::versions,
+        api::stored_version,
+        api::apply,
+        api::rollback,
+        api::readiness,
+        api::examine,
+        integrations_api::metrics,
+        integrations_api::alerts,
+        integrations_api::integrations,
+        integrations_api::set_metrics,
+        integrations_api::set_notifications,
+        integrations_api::set_syslog,
+        integrations_api::test_integration,
+        export::data,
+        export::set_data,
+        export::export_events,
+        export::export_audit,
+        backup_api::backups,
+        backup_api::create_backup,
+        backup_api::set_backup,
+        backup_api::download_backup,
+        backup_api::remove_backup,
+        backup_api::restore_backup,
+        backup_api::cancel_restore,
+        update_api::updates,
+        update_api::check_update,
+        update_api::download_update,
+        update_api::upload_update,
+        update_api::cancel_update,
+    )
+)]
+struct ApiDoc;
+
+struct Status {
+    version: &'static str,
+    started: Instant,
+    manager: Arc<Manager>,
+    accounts: Accounts,
+    /// Places for live statistics.
+    streams: Arc<Semaphore>,
+    exports: Arc<Semaphore>,
+}
+
+impl Status {
+    /// Adds an entry to the audit log (SC-05). When that fails, the entry is in the ordinary log.
+    async fn record(
+        &self,
+        caller: &Caller,
+        action: &str,
+        object: &str,
+        result: &str,
+        detail: &str,
+    ) {
+        let short = |text: &str| text.chars().take(500).collect::<String>();
+        let entry = Audit {
+            time: store::now(),
+            actor: caller.name.clone(),
+            interface: caller.interface.into(),
+            action: action.into(),
+            object: short(object),
+            address: caller.address.clone(),
+            result: result.into(),
+            detail: short(detail),
+            ..Audit::default()
+        };
+        if let Err(error) = self.manager.add_audit(&entry).await {
+            tracing::error!(%error, actor = entry.actor, interface = entry.interface, action,
+                object = entry.object, address = entry.address, result, "audit entry not stored");
+        }
+    }
+
+    /// Does something, and records whether it worked.
+    async fn audited<T>(
+        &self,
+        caller: &Caller,
+        action: &str,
+        object: &str,
+        change: impl Future<Output = Result<T, Refusal>>,
+    ) -> Answer<T> {
+        self.audited_with(caller, action, object, change, |_| String::new())
+            .await
+    }
+
+    async fn audited_with<T>(
+        &self,
+        caller: &Caller,
+        action: &str,
+        object: &str,
+        change: impl Future<Output = Result<T, Refusal>>,
+        describe: impl FnOnce(&T) -> String,
+    ) -> Answer<T> {
+        let outcome = change.await;
+        let (result, detail) = match &outcome {
+            Ok(done) => ("ok", describe(done)),
+            // The message may quote the configuration.
+            Err(Refusal::Invalid(_)) => ("refused", "invalid".into()),
+            Err(Refusal::NeedsConsent(_)) => ("refused", "weaker protection not accepted".into()),
+            Err(error) => ("refused", error.to_string()),
+        };
+        self.record(caller, action, object, result, &detail).await;
+        outcome.map(Json).map_err(Problem)
+    }
+}
+
+/// Routers that share one state.
+pub struct Api {
+    status: Arc<Status>,
+}
+
+/// Description of the API as OpenAPI JSON.
+pub fn openapi() -> Result<String, serde_json::Error> {
+    ApiDoc::openapi().to_pretty_json()
+}
+
+impl Api {
+    pub fn new(version: &'static str, manager: Arc<Manager>) -> Self {
+        Self {
+            status: Arc::new(Status {
+                version,
+                started: Instant::now(),
+                accounts: Accounts::new(manager.clone()),
+                manager,
+                streams: Arc::new(Semaphore::new(live::STREAMS)),
+                exports: Arc::new(Semaphore::new(export::EXPORTS)),
+            }),
+        }
+    }
+
+    /// For the Unix socket.
+    pub fn local(&self) -> Router {
+        self.routes().layer(from_fn(identify::local))
+    }
+
+    /// For a loopback address, with the web panel.
+    pub fn panel(&self) -> Router {
+        let router = panel::add_to(self.identified(false));
+        panel::guarded(router, panel::Hosts::Loopback)
+    }
+
+    /// For other computers, over TLS. With the pages of the web panel unless it is switched off.
+    fn remote(&self, remote: &RemoteConfig, web_ui: bool) -> Router {
+        let mut router = self.identified(true);
+        if web_ui {
+            router = panel::add_to(router);
+        }
+        panel::guarded(router, panel::Hosts::Named(remote.names.clone()))
+    }
+
+    fn identified(&self, tls: bool) -> Router {
+        let identify = from_fn_with_state((self.status.clone(), tls), identify::remote);
+        self.routes().layer(identify)
+    }
+
+    fn routes(&self) -> Router {
+        // Needs a scope.
+        let only = |scope, route: MethodRouter<Arc<Status>>| {
+            route.layer(from_fn_with_state(
+                (self.status.clone(), scope),
+                identify::permit,
+            ))
+        };
+        // For everyone who can connect.
+        let public = Router::new()
+            .route("/health", get(api::health))
+            .route("/version", get(api::version))
+            .route("/openapi.json", get(async || Json(ApiDoc::openapi())))
+            .route("/auth/setup", get(account_api::setup))
+            .route("/auth/invitation", post(account_api::open_invitation))
+            .route("/auth/enroll", post(account_api::enroll))
+            .route("/auth/confirm", post(account_api::confirm))
+            .route("/auth/login", post(account_api::login))
+            .route("/auth/verify", post(account_api::verify))
+            .route("/auth/me", get(account_api::me))
+            .route("/auth/logout", post(account_api::logout))
+            .route("/auth/password", post(account_api::change_password));
+        let accounts = Router::new()
+            .route("/users", get(account_api::users))
+            .route("/users/invite", post(account_api::invite))
+            .route("/users/{id}/role", post(account_api::set_role))
+            .route("/users/{id}/disable", post(account_api::disable))
+            .route("/users/{id}/enable", post(account_api::enable))
+            .route("/users/{id}/reset", post(account_api::reset))
+            .route(
+                "/tokens",
+                get(account_api::tokens).post(account_api::add_token),
+            )
+            .route("/tokens/{id}/revoke", post(account_api::revoke_token))
+            .route_layer(from_fn_with_state(
+                (self.status.clone(), Scope::AccountsWrite),
+                identify::permit,
+            ));
+        let audit = only(Scope::AuditRead, post(account_api::audit));
+        let exceptions = only(Scope::ExceptionsRead, get(api::exceptions))
+            .merge(only(Scope::ExceptionsWrite, post(api::add_exception)));
+        let write_exceptions = |route| only(Scope::ExceptionsWrite, route);
+        let read_config = |route| only(Scope::ConfigRead, route);
+        let write_config = |route| only(Scope::ConfigWrite, route);
+        let apps = only(Scope::AppsRead, get(api::apps)).merge(write_config(post(api::add_app)));
+        let app = read_config(get(api::app)).merge(write_config(post(api::set_app)));
+        let rules =
+            only(Scope::RulesRead, get(api::rules)).merge(write_config(post(api::add_rule)));
+        let rule = read_config(get(api::rule)).merge(write_config(post(api::set_rule)));
+        let access = only(Scope::AccessRead, get(api::access))
+            .merge(only(Scope::AccessWrite, post(api::add_access)));
+        let protected = Router::new()
+            .route("/rules", rules)
+            .route("/rule-text", read_config(post(api::rule_text)))
+            .route("/rule-test", read_config(post(api::try_rule)))
+            .route("/rules/{id}", rule)
+            .route("/rules/{id}/remove", write_config(post(api::remove_rule)))
+            .route("/access", access)
+            .route(
+                "/access/remove",
+                only(Scope::AccessWrite, post(api::remove_access)),
+            )
+            .route("/geoip/{kind}", write_config(post(api::install_database)))
+            .route("/audit/search", audit)
+            .route("/apps", apps)
+            .route("/apps/{name}", app)
+            .route("/apps/{name}/locks", only(Scope::AppsRead, get(api::locks)))
+            .route(
+                "/apps/{name}/locks/{id}/unlock",
+                only(Scope::AppsMode, post(api::unlock)),
+            )
+            .route(
+                "/apps/{name}/schema",
+                only(Scope::AppsRead, get(api::schema)),
+            )
+            .route(
+                "/apps/{name}/schema/approve",
+                write_config(post(api::save_schema)),
+            )
+            .route("/feeds", read_config(get(api::feeds)))
+            .route(
+                "/feeds/patches/check",
+                write_config(post(api::check_patches)),
+            )
+            .route("/feeds/patches/{id}", write_config(post(api::set_patch)))
+            .route("/rule-sets", read_config(get(api::rule_sets)))
+            .route("/cluster", read_config(get(api::cluster)))
+            .route(
+                "/suggestions",
+                read_config(get(api::suggestions)).merge(write_config(post(api::suggest))),
+            )
+            .route(
+                "/suggestions/{id}/approve",
+                write_config(post(api::approve_suggestion)),
+            )
+            .route(
+                "/suggestions/{id}/remove",
+                write_config(post(api::remove_suggestion)),
+            )
+            .route("/app-options", read_config(get(api::app_options)))
+            .route("/upstream-test", write_config(post(api::test_upstream)))
+            .route("/apps/{name}/check", write_config(post(api::check_app)))
+            .route("/apps/{name}/remove", write_config(post(api::remove_app)))
+            .route(
+                "/apps/{name}/mode",
+                only(Scope::AppsMode, post(api::set_mode)),
+            )
+            .route("/readiness", only(Scope::AppsRead, get(api::readiness)))
+            .route("/events/search", only(Scope::EventsRead, post(api::events)))
+            .route("/events/{id}", only(Scope::EventsRead, get(api::event)))
+            .route(
+                "/events/{id}/judge",
+                only(Scope::EventsWrite, post(api::judge)),
+            )
+            .route(
+                "/statistics",
+                only(Scope::EventsRead, get(live::statistics)),
+            )
+            .route("/statistics/live", only(Scope::EventsRead, get(live::live)))
+            .route(
+                "/false-positives",
+                only(Scope::EventsRead, get(api::false_positives)),
+            )
+            .route("/exceptions", exceptions)
+            .route(
+                "/exceptions/{id}/extend",
+                write_exceptions(post(api::extend_exception)),
+            )
+            .route(
+                "/exceptions/{id}/revoke",
+                write_exceptions(post(api::revoke_exception)),
+            )
+            .route("/replay", only(Scope::Replay, post(api::replay_recordings)))
+            .route(
+                "/replay/{id}",
+                only(Scope::Replay, get(api::replay_progress)),
+            )
+            .route(
+                "/block-page-preview",
+                write_config(post(api::preview_block_page)),
+            )
+            .route("/config/versions", read_config(get(api::versions)))
+            .route(
+                "/config/versions/{id}",
+                read_config(get(api::stored_version)),
+            )
+            .route("/config/reload", write_config(post(api::reload)))
+            .route("/config/apply", write_config(post(api::apply)))
+            .route("/config/rollback", write_config(post(api::rollback)))
+            .route("/doctor", only(Scope::DoctorRead, get(api::examine)))
+            .route(
+                "/data",
+                read_config(get(export::data)).merge(write_config(post(export::set_data))),
+            )
+            .route(
+                "/backups",
+                only(Scope::Backup, get(backup_api::backups))
+                    .merge(only(Scope::Backup, post(backup_api::create_backup))),
+            )
+            .route(
+                "/backups/settings",
+                only(Scope::Backup, post(backup_api::set_backup)),
+            )
+            .route(
+                "/backups/cancel-restore",
+                only(Scope::Backup, post(backup_api::cancel_restore)),
+            )
+            .route(
+                "/backups/{name}/download",
+                only(Scope::Backup, get(backup_api::download_backup)),
+            )
+            .route(
+                "/backups/{name}/remove",
+                only(Scope::Backup, post(backup_api::remove_backup)),
+            )
+            .route(
+                "/backups/{name}/restore",
+                only(Scope::Backup, post(backup_api::restore_backup)),
+            )
+            .route("/updates", only(Scope::Update, get(update_api::updates)))
+            .route(
+                "/updates/check",
+                only(Scope::Update, post(update_api::check_update)),
+            )
+            .route(
+                "/updates/download",
+                only(Scope::Update, post(update_api::download_update)),
+            )
+            .route(
+                "/updates/upload",
+                only(Scope::Update, post(update_api::upload_update))
+                    .layer(axum::extract::DefaultBodyLimit::max(update::MAX_PACKAGE)),
+            )
+            .route(
+                "/updates/cancel",
+                only(Scope::Update, post(update_api::cancel_update)),
+            )
+            .route(
+                "/events/export",
+                only(Scope::EventsRead, get(export::export_events)),
+            )
+            .route(
+                "/audit/export",
+                only(Scope::AuditRead, get(export::export_audit)),
+            )
+            .route(
+                "/metrics",
+                only(Scope::EventsRead, get(integrations_api::metrics)),
+            )
+            .route(
+                "/alerts",
+                only(Scope::EventsRead, get(integrations_api::alerts)),
+            )
+            .route(
+                "/integrations",
+                read_config(get(integrations_api::integrations)),
+            )
+            .route(
+                "/integrations/metrics",
+                write_config(post(integrations_api::set_metrics)),
+            )
+            .route(
+                "/integrations/notifications",
+                write_config(post(integrations_api::set_notifications)),
+            )
+            .route(
+                "/integrations/syslog",
+                write_config(post(integrations_api::set_syslog)),
+            )
+            .route(
+                "/integrations/test",
+                write_config(post(integrations_api::test_integration)),
+            );
+        let all = public.merge(accounts).merge(protected);
+        Router::new().nest("/api/v1", all.with_state(self.status.clone()))
+    }
+}
+
+/// Serves the management socket until `shutdown` becomes true.
+pub async fn serve_local(
+    listener: UnixListener,
+    router: Router,
+    shutdown: watch::Receiver<bool>,
+) -> std::io::Result<()> {
+    let router = router.layer(Extension(shutdown.clone()));
+    let service = router.into_make_service_with_connect_info::<identify::Peer>();
+    axum::serve(listener, service)
+        .with_graceful_shutdown(stopped(shutdown))
+        .await
+}
+
+/// Serves the web panel until `shutdown` becomes true.
+pub async fn serve_panel(
+    address: SocketAddr,
+    router: Router,
+    shutdown: watch::Receiver<bool>,
+) -> std::io::Result<()> {
+    let listener = TcpListener::bind(address).await?;
+    let router = router.layer(Extension(shutdown.clone()));
+    let service = router.into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, service)
+        .with_graceful_shutdown(stopped(shutdown))
+        .await
+}
+
+/// Serves the API and the panel to other computers until `shutdown` becomes true. Returns at once
+/// when the configuration does not ask for it.
+pub async fn serve_remote(
+    config: &Config,
+    api: &Api,
+    shutdown: watch::Receiver<bool>,
+) -> Result<(), String> {
+    let Some(remote) = &config.admin.remote else {
+        return Ok(());
+    };
+    let router = api.remote(remote, config.admin.web_ui);
+    let router = router.layer(Extension(shutdown.clone()));
+    remote::serve(config, remote, router, shutdown).await
+}
+
+async fn stopped(mut shutdown: watch::Receiver<bool>) {
+    let _ = shutdown.wait_for(|stop| *stop).await;
+}
+
+#[cfg(test)]
+mod tests {
+    /// `web/openapi.json` is the source of the panel's generated API types.
+    #[test]
+    fn committed_openapi_is_current() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/openapi.json");
+        let current = super::openapi().unwrap() + "\n";
+        if std::env::var_os("UPDATE_OPENAPI").is_some() {
+            std::fs::write(path, &current).unwrap();
+        }
+        let committed = std::fs::read_to_string(path).unwrap_or_default();
+        assert!(
+            committed == current,
+            "web/openapi.json is outdated: run `UPDATE_OPENAPI=1 cargo test -p rakitra-control` \
+             and then `pnpm api` in web/"
+        );
+    }
+}

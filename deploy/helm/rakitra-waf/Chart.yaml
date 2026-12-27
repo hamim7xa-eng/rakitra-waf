@@ -1,0 +1,7 @@
+apiVersion: v2
+name: rakitra-waf
+description: Self-hosted web application firewall, as a gateway or a sidecar
+type: application
+version: 0.1.0
+appVersion: "0.1.0-alpha.0"
+kubeVersion: ">=1.27.0-0"

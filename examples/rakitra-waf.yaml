@@ -1,0 +1,337 @@
+# Rakitra WAF example configuration.
+# Check : rakitra-waf config check --config examples/rakitra-waf.yaml
+# Apply : rakitra-waf reload (existing connections are kept)
+version: 1
+
+proxy:
+  # HTTP. Also needed for the redirect to HTTPS and for ACME domain validation.
+  listen: ["0.0.0.0:8080"]
+  # HTTPS. Turn it on together with the tls section of an application.
+  # listen_tls: ["0.0.0.0:8443"]
+  # The HTTPS port visitors see, if it differs from listen_tls. Default: 443.
+  # https_port: 443
+
+admin:
+  # Used by the CLI and TUI on the same server.
+  socket: /run/rakitra-waf/admin.sock
+  # false turns the web panel off completely.
+  web_ui: true
+  # Only loopback addresses are accepted.
+  listen: 127.0.0.1:9180
+  # Panel, CLI, and TUI from other computers, always over TLS. Closed without this section.
+  # remote:
+  #   listen: 0.0.0.0:9443
+  #   # Domain or IP used to open it. Other names are refused.
+  #   names: [waf.example.com]
+  #   # Recommended: only these addresses can connect.
+  #   allow: [203.0.113.0/24]
+  #   # Without both of these, the server makes its own certificate. `doctor` shows its
+  #   # fingerprint.
+  #   certificate: /etc/rakitra-waf/tls/panel.pem
+  #   key: /etc/rakitra-waf/tls/panel.key
+
+logging:
+  # One line per request.
+  access: true
+  # Extra field names whose values are masked. Passwords, tokens, and the like are included.
+  mask: [national_id]
+
+# Prometheus metrics at /metrics. Closed without this section.
+# metrics:
+#   listen: 127.0.0.1:9100
+#   # Required when other computers can reach the address.
+#   token_file: /etc/rakitra-waf/secrets/metrics
+
+# Secrets live in their own files, so they never end up in the configuration history.
+# notifications:
+#   telegram: { chat_id: "-1001234567890", token_file: /etc/rakitra-waf/secrets/telegram }
+#   discord: { url_file: /etc/rakitra-waf/secrets/discord }
+#   webhook: { url_file: /etc/rakitra-waf/secrets/webhook }
+#   block_spikes: true
+#   upstreams: true
+#   certificates: true
+#   # Contains visitor IP addresses. Grouped during the pause.
+#   every_block: false
+#   pause_minutes: 15
+
+# Events and the audit log for a SIEM.
+# syslog:
+#   address: siem.example.com:6514
+#   # tls | tcp | udp. Only tls is encrypted.
+#   protocol: tls
+#   # json | cef
+#   format: json
+#   # When the SIEM certificate is signed by your own CA.
+#   ca: /etc/rakitra-waf/tls/siem-ca.pem
+
+# Automatic certificates, for applications with tls.acme: true.
+# acme:
+#   # Accept the terms of service of the certificate issuer (default: Let's Encrypt).
+#   accept_terms: true
+#   email: admin@example.com
+#   storage: /var/lib/rakitra-waf/acme
+
+# Events, recordings for replay, exceptions, and configuration history.
+storage:
+  path: /var/lib/rakitra-waf/rakitra-waf.db
+  # The oldest recordings are deleted first when this limit is reached.
+  max_mb: 1024
+  event_days: 30
+  # Who changed what. At least 30 days.
+  audit_days: 365
+  recording:
+    # Blocked and flagged requests are always recorded. Only a share of the rest is.
+    # Passwords, tokens, and cookies are masked before they are stored.
+    sample_percent: 10
+    days: 7
+
+# Encrypted backups of the configuration, database, and key files. Easier to set up from the
+# panel or with `rakitra-waf backup settings --passphrase --schedule daily`.
+# backup:
+#   schedule: daily          # off, daily, or weekly
+#   keep: 7                  # automatic backups to keep
+#   passphrase_file: /var/lib/rakitra-waf/secrets/backup
+#   directory: /var/lib/rakitra-waf/backups
+
+# A folder on a web server that holds releases. Only contacted on request, and only packages
+# signed with the built-in release key are installed.
+# update:
+#   url: https://releases.example.com/rakitra-waf
+
+apps:
+  - name: shop
+    domains: [shop.example.com]
+    # host:port, http://host, or https://host.
+    upstreams:
+      - 127.0.0.1:3000
+      # - { address: "10.0.0.12:3000", weight: 5 }
+      # - { address: "10.0.0.13:3000", backup: true }
+
+    # round_robin | least_connections | ip_hash
+    balance: round_robin
+    # health_check: { path: /health, interval_seconds: 10, timeout_seconds: 2, failures: 3 }
+
+    # Request limits per visitor. Anything over gets a 429. `mode: detect` only records who
+    # would be refused. An application in detect mode never refuses.
+    # key: ip, or header:name (the client chooses its value, so also keep a limit per IP).
+    # Addresses in access.allow are not limited.
+    # rate_limits:
+    #   - { name: general, requests: 300, seconds: 60, mode: detect }
+    #   - { name: login, path: /login, methods: [POST], requests: 10, seconds: 60, mode: block }
+
+    # Locks out visitors who fail to sign in too often. A failure is recognized by the
+    # application's response status, so an application that answers 200 to a wrong password is
+    # not detected. With username_field (form or JSON) the count is per address and account,
+    # without it per address. Also set rate_limits to stop someone trying many accounts.
+    # login_protection:
+    #   - name: login
+    #     path: /login
+    #     username_field: email
+    #     failure_status: [401, 403]
+    #     attempts: 5
+    #     seconds: 600
+    #     lock_seconds: 900
+    #     mode: block
+
+    # Holds back bots and limits who may get in. All of it is off unless written here.
+    # Tokens, locks, and the queue live in memory, so they are lost when the service restarts.
+    # Addresses in access.allow skip the bot checks but still have to pass the gate.
+    #
+    # The browser does a short calculation (proof of work). `when: suspicious` only challenges
+    # visitors flagged by a rule, a rate limit, or behavior. Clients without JavaScript fail.
+    # challenge: { mode: detect, when: suspicious, difficulty: medium, path: /*, valid_seconds: 3600 }
+    #   captcha: { provider: turnstile, site_key: ..., secret_file: /etc/rakitra-waf/captcha }
+    #
+    # behavior: { mode: detect, not_found: 30, errors: 50, seconds: 60, block_seconds: 600, action: block }
+    # waiting_room: { max_visitors: 500, session_seconds: 600 }
+    #
+    # Requests to this path need a one-time token that came with the previous response
+    # (a cookie). Try it in detect mode first.
+    # anti_replay: { mode: detect, path: /pay, methods: [POST], valid_seconds: 300 }
+    #
+    # kind: password (an Argon2 password_hash, set in the panel, TUI, or with
+    # `app set NAME gate.kind=password --gate-password-file FILE`), oidc, or ldap.
+    # gate: { kind: oidc, issuer: https://id.example.com, client_id: shop, secret_file: ..., email_domains: [example.com] }
+    # gate: { kind: ldap, ldap_url: ldaps://ldap.example.com, bind_dn: 'uid={username},ou=people,dc=example,dc=com' }
+    #
+    # dynamic: { path: /*, html: true, js: false }
+
+    # If a CDN or proxy sits in front of Rakitra WAF, list its addresses. Without this the
+    # client IP header is ignored, because anyone can fake it.
+    # client_ip: { trusted_proxies: ["10.0.0.0/8"], header: x-forwarded-for }
+
+    # tls:
+    #   acme: true
+    #   # or: certificate: /etc/rakitra-waf/tls/shop.pem
+    #   #     key: /etc/rakitra-waf/tls/shop.key
+    #   min_version: "1.2"
+    #   redirect: true
+    #   # Turn on once HTTPS has proven stable: browsers remember it for a year.
+    #   hsts: false
+
+    # block | detect | off. Default: detect.
+    mode: block
+    # A request is blocked when its total score reaches this number.
+    threshold: 5
+    # reject | pass. What happens when the inspection engine fails. Default: reject.
+    on_engine_error: reject
+
+    # Limits per request. Anything beyond them is not inspected, so block mode rejects it.
+    # limits:
+    #   body_bytes: 8388608     # The whole body, files included. Raise it for large uploads.
+    #   text_bytes: 1048576     # The body without files.
+    #   url_bytes: 32768
+    #   headers: 100
+    #   header_bytes: 16384
+    #   parameters: 1000
+    #   depth: 32               # JSON and XML depth.
+    #   response_bytes: 262144  # Start of the response that is inspected.
+    #   inspection_ms: 250      # Past this, on_engine_error applies.
+
+    # A different mode for some paths. The first match wins.
+    # endpoints:
+    #   - path: /admin/articles/*
+    #     methods: [POST]
+    #     rules: { xss-001: detect }
+
+    # What a visitor sees when a request is blocked. The block ID is always shown.
+    # block_page:
+    #   title: Access denied
+    #   message: Your request was not processed.
+    #   contact: support@example.com
+    #   logo: /var/lib/rakitra-waf/block/logo.png   # PNG, JPEG, WebP, or SVG, at most 32 KB
+    #   status: 403             # 400, 403, 404, 406, 410, or 429
+    #   # A custom page must contain {{id}}. It may also use {{title}}, {{message}}, {{logo}},
+    #   # and {{contact}}. json is for clients that ask for JSON.
+    #   html: "<h1>Sorry</h1><p>{{id}}</p>"
+    #   json: '{"error": "request_rejected", "id": "{{id}}"}'
+
+    # allow always wins over the deny lists, but rules still inspect. Countries and ASNs need
+    # the geoip section. The panel and `rakitra-waf access` keep their lists in the database.
+    # access:
+    #   default: allow          # deny: only addresses in allow may get in.
+    #   allow: [203.0.113.7]
+    #   deny: [198.51.100.0/24]
+    #   only_countries: [ID]    # or deny_countries: [XX]
+    #   deny_asns: [64496]
+
+# Your own MaxMind-format (.mmdb) database. Not included because of its license.
+# geoip:
+#   country: /etc/rakitra-waf/geoip/country.mmdb
+#   asn: /etc/rakitra-waf/geoip/asn.mmdb
+
+# action: score (default, adds to the score) | block (block right away) | allow (skip the
+# rules after it). Default score: 5. Default mode: detect. apps limits a rule to some
+# applications.
+rules:
+  - { id: sqli-001, name: SQL and NoSQL injection, detector: sql_injection, mode: block }
+  - { id: xss-001, name: Cross-site scripting, detector: xss, mode: block }
+  - { id: rce-001, name: Command and code execution, detector: command_injection, mode: block }
+  - { id: traversal-001, name: Path traversal, detector: path_traversal, mode: block }
+  - { id: ssrf-001, name: Server-side request forgery, detector: ssrf, mode: block }
+  - { id: xxe-001, name: XML external entity, detector: xxe, mode: block }
+  - { id: ldap-001, name: LDAP injection, detector: ldap_injection, mode: block }
+  - { id: xpath-001, name: XPath injection, detector: xpath_injection, mode: block }
+  - { id: crlf-001, name: CRLF injection, detector: crlf, mode: block }
+  - { id: webshell-001, name: Webshells and backdoors, detector: webshell, mode: block }
+  - id: upload-001
+    name: Dangerous uploads
+    detector: upload
+    mode: block
+    # upload: { max_bytes: 5242880, allow_extensions: [jpg, png, pdf], deny_extensions: [svg] }
+  # Bodies that break their own format. Record first, some clients really send these.
+  - { id: body-001, name: Broken body, detector: malformed_body, mode: detect }
+
+  # Response inspection holds the start of a response and asks the application not to
+  # compress it.
+  # - { id: leak-001, name: Keys and credentials, detector: data_leak, mode: block }
+  # - { id: leak-002, name: Stack traces and database errors, detector: error_leak, mode: block }
+
+  # Your own rules, for example a virtual patch for one vulnerable parameter.
+  # field: method, ip, country, asn, path, args, query, body, filename, header:name,
+  #        cookie:name, param:name
+  # operator: equals, contains, starts_with, ends_with, regex, in, greater_than, less_than, exists
+  # - id: patch-001
+  #   name: Format parameter on /report
+  #   mode: block
+  #   action: block
+  #   apps: [shop]
+  #   note: CVE-2026-0001         # Reason or ticket number.
+  #   expires: 2027-01-31         # Last day it applies, in UTC.
+  #   when:
+  #     all:
+  #       - { field: path, equals: /report }
+  #       - { field: "param:format", regex: "[^a-z]" }
+
+# OWASP CRS or ModSecurity rules. Unsupported lines are reported:
+# `rakitra-waf rule-set check /etc/rakitra-waf/crs`.
+# rule_sets:
+#   - { id: crs, path: /etc/rakitra-waf/crs, mode: detect, paranoia: 1, threshold: 5 }
+
+# Signed virtual patch packages and threat address feeds.
+# feeds:
+#   patches: { url: "https://feeds.example.com/patch.json", public_key: /etc/rakitra-waf/patch.pem }
+#   threat:
+#     - { name: botnet, url: "https://feeds.example.com/ip.txt", mode: detect, interval_hours: 24 }
+
+# Per application, under `apps`:
+#   api:
+#     graphql: { path: /graphql, max_depth: 10, max_complexity: 1000, mode: detect }
+#     grpc: { descriptor: /etc/rakitra-waf/service.protoset, mode: detect }
+#     websocket: { max_message_bytes: 65536 }
+#     schema: { learn: true, mode: detect }   # file: filled in after `schema approve`
+
+# ---- Several servers (Standard mode) ----
+# Events and configuration in PostgreSQL instead of SQLite. The file holds
+# postgres://user:password@host/db. Back it up with pg_dump.
+# storage:
+#   postgres_file: /etc/rakitra-waf/secrets/postgres
+#
+# One controller holds the configuration and the nodes run it. Certificates are made with
+# `rakitra-waf cluster init` and `cluster add-node`.
+# cluster:
+#   role: controller            # or node
+#   ca_file: /etc/rakitra-waf/cluster/ca.crt
+#   certificate_file: /etc/rakitra-waf/cluster/server.crt
+#   key_file: /etc/rakitra-waf/cluster/server.key
+#   listen: 0.0.0.0:7443        # controller
+#   nodes: [web1, web2]         # controller: names of the nodes that may connect
+#   # controller: https://waf-controller:7443   # node
+#   # interval_seconds: 5                       # node
+#
+# Rate limits counted together. The file holds redis://:password@host:6379 (no TLS: use a
+# private network). While Redis is down, each node counts on its own.
+# shared_limits:
+#   redis_file: /etc/rakitra-waf/secrets/redis
+
+# ---- WebAssembly rule plugins ----
+# plugins:
+#   - name: marker
+#     file: /etc/rakitra-waf/plugins/marker.wat    # example: examples/plugins/
+#     mode: detect
+#     action: block
+#     apps: []                   # empty: every application
+#     settings: {}               # passed to the plugin
+#     memory_mb: 16
+#     fuel_millions: 10          # instruction limit per request
+
+# ---- AI rule suggestions (off by default) ----
+# Nothing takes effect until it has been tried on recorded requests and approved.
+# ai:
+#   enabled: true
+#   provider: local              # a model on your own server
+#   endpoint: http://127.0.0.1:11434/v1/chat/completions
+#   model: model-name
+#   # provider: claude           # masked data is sent to Anthropic
+#   # api_key_file: /etc/rakitra-waf/secrets/anthropic
+
+# ---- eBPF (Linux only, see ebpf/README.md) ----
+# ebpf:
+#   enabled: true
+#   program: /usr/local/lib/rakitra-waf/rakitra-probe
+
+# ---- Kubernetes Ingress and Gateway API (see deploy/helm) ----
+# kubernetes:
+#   class: rakitra
+#   gateway_api: false
+#   interval_seconds: 10

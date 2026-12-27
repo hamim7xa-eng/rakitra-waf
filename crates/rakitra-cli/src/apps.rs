@@ -1,0 +1,633 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//! `app`: shows and changes applications.
+
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
+use clap::{Args, Subcommand, ValueEnum};
+use rakitra_client::{
+    AcmeConsent, App, AppChange, AppRemoval, AppSecrets, CertificateUpload, ModeChange,
+    RequestCheck, UpstreamTest,
+};
+use rakitra_rules::Profile;
+use serde_json::{Map, Value, json};
+
+use crate::manage::{Consent, Loosening, change, date, hours, one_line};
+use crate::{Server, ask, print};
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum Mode {
+    /// Block attacks
+    Block,
+    /// Record only
+    Detect,
+    /// No protection, temporarily
+    Off,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum Kind {
+    Wordpress,
+    Laravel,
+    Api,
+    /// Any other site
+    General,
+}
+
+impl From<Kind> for Profile {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Wordpress => Self::Wordpress,
+            Kind::Laravel => Self::Laravel,
+            Kind::Api => Self::Api,
+            Kind::General => Self::General,
+        }
+    }
+}
+
+/// Where the certificate comes from.
+#[derive(Debug, Args)]
+pub struct Tls {
+    /// Automatic certificate from Let's Encrypt
+    #[arg(long, conflicts_with = "certificate")]
+    acme: bool,
+    /// Accept the Let's Encrypt terms of service. Needed once per server
+    #[arg(long, requires = "acme")]
+    accept_terms: bool,
+    /// Email for Let's Encrypt
+    #[arg(long, requires = "accept_terms", default_value = "")]
+    email: String,
+    /// PEM file with the certificate and its intermediates, copied to the server
+    #[arg(long, requires = "key")]
+    certificate: Option<PathBuf>,
+    /// PEM file with its private key
+    #[arg(long, requires = "certificate")]
+    key: Option<PathBuf>,
+}
+
+impl Tls {
+    fn consent(&self) -> Option<AcmeConsent> {
+        self.accept_terms.then(|| AcmeConsent {
+            email: self.email.clone(),
+            accept_terms: true,
+        })
+    }
+
+    fn upload(&self) -> Result<Option<CertificateUpload>> {
+        let (Some(certificate), Some(key)) = (&self.certificate, &self.key) else {
+            return Ok(None);
+        };
+        Ok(Some(CertificateUpload {
+            certificate: read(certificate)?,
+            key: read(key)?,
+        }))
+    }
+
+    /// Changes the settings where that is all there is to do.
+    fn choose(&self, settings: &mut Value) {
+        if !self.acme {
+            return;
+        }
+        let tls = &mut settings["tls"];
+        if tls.is_null() {
+            *tls = json!({});
+        }
+        tls["acme"] = true.into();
+        tls["certificate"] = Value::Null;
+        tls["key"] = Value::Null;
+    }
+}
+
+/// Secrets are read from files, so that they stay out of the history of the shell.
+#[derive(Debug, Args)]
+pub struct Secrets {
+    /// File containing the shared password for the access gate
+    #[arg(long, value_name = "FILE")]
+    gate_password_file: Option<PathBuf>,
+    /// File that holds the OIDC client secret
+    #[arg(long, value_name = "FILE")]
+    gate_secret_file: Option<PathBuf>,
+    /// File containing the CAPTCHA provider's secret key
+    #[arg(long, value_name = "FILE")]
+    captcha_secret_file: Option<PathBuf>,
+}
+
+impl Secrets {
+    fn read(&self) -> Result<AppSecrets> {
+        let line = |path: &Option<PathBuf>| {
+            let text = path.as_deref().map(read).transpose()?;
+            anyhow::Ok(text.map(|text| text.trim_end_matches(['\r', '\n']).to_owned()))
+        };
+        Ok(AppSecrets {
+            gate_password: line(&self.gate_password_file)?,
+            gate_secret: line(&self.gate_secret_file)?,
+            captcha_secret: line(&self.captcha_secret_file)?,
+        })
+    }
+}
+
+/// Files for the block page. Its other settings are `block_page.title=...` and so on.
+#[derive(Debug, Args)]
+pub struct BlockPage {
+    /// Your own block page. Must contain {{id}}, and may contain {{title}}, {{message}}, {{logo}},
+    /// {{contact}}
+    #[arg(long, value_name = "FILE")]
+    block_html: Option<PathBuf>,
+    /// Block response for clients that ask for JSON. Must contain {{id}}
+    #[arg(long, value_name = "FILE")]
+    block_json: Option<PathBuf>,
+    /// PNG, JPEG, WebP, or SVG for the block page, up to 32 KB
+    #[arg(long, value_name = "FILE")]
+    logo: Option<PathBuf>,
+}
+
+impl BlockPage {
+    fn choose(&self, settings: &mut Value) -> Result<()> {
+        for (key, path) in [("html", &self.block_html), ("json", &self.block_json)] {
+            if let Some(path) = path {
+                settings["block_page"][key] = read(path)?.into();
+            }
+        }
+        Ok(())
+    }
+
+    fn upload(&self) -> Result<Option<String>> {
+        let Some(path) = &self.logo else {
+            return Ok(None);
+        };
+        let image =
+            std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+        Ok(Some(BASE64_STANDARD.encode(image)))
+    }
+}
+
+fn read(path: &Path) -> Result<String> {
+    std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AppCommand {
+    /// Show applications with the state of their upstreams and certificates
+    List {
+        #[command(flatten)]
+        server: Server,
+    },
+    /// Show all settings of one application, using the names `app set` accepts
+    Show {
+        name: String,
+        #[command(flatten)]
+        server: Server,
+    },
+    /// Add an application, starting in detect mode
+    Add {
+        name: String,
+        /// May be repeated
+        #[arg(long, required = true)]
+        domain: Vec<String>,
+        /// host:port, http://host, or https://host. May be repeated
+        #[arg(long, required = true)]
+        upstream: Vec<String>,
+        /// Add rules for this kind of application, starting in detect mode
+        #[arg(long)]
+        profile: Option<Kind>,
+        #[command(flatten)]
+        tls: Tls,
+        #[command(flatten)]
+        secrets: Secrets,
+        /// Other settings, as in `app set`
+        #[arg(value_parser = assignment)]
+        settings: Vec<Assignment>,
+        #[arg(long, default_value = "")]
+        note: String,
+        #[command(flatten)]
+        consent: Consent,
+        #[command(flatten)]
+        server: Server,
+    },
+    /// Change settings, e.g. threshold=7 limits.depth=16 domains='["a.example.com"]'
+    Set {
+        name: String,
+        #[arg(
+            value_parser = assignment,
+            required_unless_present_any = [
+                "acme", "certificate", "block_html", "block_json", "logo",
+                "gate_password_file", "gate_secret_file", "captcha_secret_file"
+            ]
+        )]
+        settings: Vec<Assignment>,
+        #[command(flatten)]
+        tls: Tls,
+        #[command(flatten)]
+        secrets: Secrets,
+        #[command(flatten)]
+        page: BlockPage,
+        /// Note for the history
+        #[arg(long, default_value = "")]
+        note: String,
+        #[command(flatten)]
+        loosening: Loosening,
+        #[command(flatten)]
+        consent: Consent,
+        #[command(flatten)]
+        server: Server,
+    },
+    /// Change the mode. Off needs --reason and --for, then the previous mode returns by itself
+    Mode {
+        name: String,
+        mode: Mode,
+        #[arg(long, required_if_eq("mode", "off"), default_value = "")]
+        reason: String,
+        /// How long protection stays off, e.g. 2h
+        #[arg(long = "for", required_if_eq("mode", "off"), value_parser = hours)]
+        duration: Option<u32>,
+        #[command(flatten)]
+        loosening: Loosening,
+        #[command(flatten)]
+        consent: Consent,
+        #[command(flatten)]
+        server: Server,
+    },
+    /// Test the connection to an upstream, before or after using it
+    Probe {
+        /// host:port, http://host, or https://host
+        upstream: String,
+        /// Use this application's connection settings
+        #[arg(long)]
+        app: Option<String>,
+        #[command(flatten)]
+        server: Server,
+    },
+    /// Who is locked out right now after repeated failed logins
+    Locks {
+        name: String,
+        #[command(flatten)]
+        server: Server,
+    },
+    /// Release one lock. Its number comes from `app locks`
+    Unlock {
+        name: String,
+        id: String,
+        #[command(flatten)]
+        server: Server,
+    },
+    /// Check DNS, then open the application through the proxy, once with a harmless
+    /// sample attack
+    Check {
+        name: String,
+        #[command(flatten)]
+        server: Server,
+    },
+    /// Delete an application and its own rules. Its visitors are refused from then on
+    Remove {
+        name: String,
+        #[command(flatten)]
+        consent: Consent,
+        #[command(flatten)]
+        server: Server,
+    },
+}
+
+/// `limits.depth=16`
+#[derive(Debug, Clone)]
+pub struct Assignment {
+    path: Vec<String>,
+    value: String,
+}
+
+pub(crate) fn assignment(text: &str) -> Result<Assignment, String> {
+    let (path, value) = text
+        .split_once('=')
+        .filter(|(path, _)| !path.split('.').any(str::is_empty))
+        .ok_or("write name=value, e.g. threshold=7")?;
+    Ok(Assignment {
+        path: path.split('.').map(Into::into).collect(),
+        value: value.into(),
+    })
+}
+
+pub fn execute(command: &AppCommand) -> Result<bool> {
+    match command {
+        AppCommand::List { server } => list(server)?,
+        AppCommand::Show { name, server } => {
+            let detail = ask(server, async |client| client.app(name).await)?;
+            let settings = serde_json::to_value(&detail.settings)?;
+            print(server, &detail, |out| show(out, "", &settings))?;
+        }
+        AppCommand::Locks { name, server } => {
+            let locks = ask(server, async |client| client.locks(name).await)?;
+            print(server, &locks, |out| {
+                if locks.is_empty() {
+                    writeln!(out, "Nothing is locked out.")?;
+                }
+                for lock in &locks {
+                    writeln!(
+                        out,
+                        "{}  {}  {}  account {}  {} s left",
+                        lock.id, lock.rule, lock.address, lock.account, lock.seconds_left
+                    )?;
+                }
+                Ok(())
+            })?;
+        }
+        AppCommand::Unlock { name, id, server } => {
+            let done = ask(server, async |client| client.unlock(name, id).await)?;
+            print(server, &done, |out| Ok(writeln!(out, "{}", done.message)?))?;
+        }
+        AppCommand::Add {
+            name,
+            domain,
+            upstream,
+            profile,
+            tls,
+            secrets,
+            settings,
+            note,
+            consent,
+            server,
+        } => {
+            let secrets = secrets.read()?;
+            let upstreams: Vec<_> = upstream
+                .iter()
+                .map(|address| json!({ "address": address }))
+                .collect();
+            let mut new = json!({ "name": name, "domains": domain, "upstreams": upstreams });
+            tls.choose(&mut new);
+            assign(&mut new, settings)?;
+            let upload = tls.upload()?;
+            return change(server, consent, &Loosening::none(), async |client, step| {
+                let request = AppChange {
+                    settings: new.clone(),
+                    revision: None,
+                    note: note.clone(),
+                    profile: profile.map(Into::into),
+                    acme: tls.consent(),
+                    certificate: upload.clone(),
+                    logo: None,
+                    secrets: secrets.clone(),
+                    dry_run: step.dry_run,
+                    accept_loosening: step.accept_loosening,
+                };
+                client.add_app(&request).await
+            });
+        }
+        AppCommand::Set {
+            name,
+            settings,
+            tls,
+            secrets,
+            page,
+            note,
+            loosening,
+            consent,
+            server,
+        } => {
+            let secrets = secrets.read()?;
+            let detail = ask(server, async |client| client.app(name).await)?;
+            let mut new = serde_json::to_value(&detail.settings)?;
+            tls.choose(&mut new);
+            page.choose(&mut new)?;
+            assign(&mut new, settings)?;
+            let logo = page.upload()?;
+            let upload = tls.upload()?;
+            return change(server, consent, loosening, async |client, step| {
+                let request = AppChange {
+                    settings: new.clone(),
+                    revision: Some(detail.revision.clone()),
+                    note: note.clone(),
+                    profile: None,
+                    acme: tls.consent(),
+                    certificate: upload.clone(),
+                    logo: logo.clone(),
+                    secrets: secrets.clone(),
+                    dry_run: step.dry_run,
+                    accept_loosening: step.accept_loosening,
+                };
+                client.set_app(name, &request).await
+            });
+        }
+        AppCommand::Mode {
+            name,
+            mode,
+            reason,
+            duration,
+            loosening,
+            consent,
+            server,
+        } => {
+            let mode = match mode {
+                Mode::Block => "block",
+                Mode::Detect => "detect",
+                Mode::Off => "off",
+            };
+            return change(server, consent, loosening, async |client, step| {
+                let request = ModeChange {
+                    mode: mode.into(),
+                    reason: reason.clone(),
+                    hours: *duration,
+                    dry_run: step.dry_run,
+                    accept_loosening: step.accept_loosening,
+                };
+                client.set_mode(name, &request).await
+            });
+        }
+        AppCommand::Probe {
+            upstream,
+            app,
+            server,
+        } => {
+            let settings = match app {
+                Some(name) => {
+                    let detail = ask(server, async |client| client.app(name).await)?;
+                    serde_json::to_value(&detail.settings)?
+                }
+                None => json!({ "name": "test", "domains": [], "upstreams": [upstream] }),
+            };
+            let request = UpstreamTest {
+                settings,
+                address: upstream.clone(),
+            };
+            let answer = ask(server, async |client| client.test_upstream(&request).await)?;
+            print(server, &answer, |out| {
+                if let (Some(status), Some(time)) = (answer.status, answer.milliseconds) {
+                    writeln!(out, "Answered in {time} ms with HTTP {status}")?;
+                }
+                match &answer.problem {
+                    Some(problem) => writeln!(out, "✕ {problem}"),
+                    None => writeln!(out, "✓ Connected"),
+                }
+            })?;
+            return Ok(answer.problem.is_none());
+        }
+        AppCommand::Check { name, server } => {
+            let check = ask(server, async |client| client.check_app(name).await)?;
+            print(server, &check, |out| {
+                for item in &check.domains {
+                    let (domain, found) = (&item.domain, item.addresses.join(", "));
+                    if item.addresses.is_empty() {
+                        writeln!(out, "✕ DNS {domain}: not found")?;
+                    } else if item.here {
+                        writeln!(out, "✓ DNS {domain}: {found}, this server")?;
+                    } else {
+                        writeln!(
+                            out,
+                            "? DNS {domain}: {found}. Make sure this is this server's public address"
+                        )?;
+                    }
+                }
+                describe_check(out, "Visit", &check.visit)?;
+                describe_check(out, "Attack", &check.attack)
+            })?;
+            return Ok(check.visit.passed && check.attack.passed);
+        }
+        AppCommand::Remove {
+            name,
+            consent,
+            server,
+        } => {
+            return change(server, consent, &Loosening::none(), async |client, step| {
+                let request = AppRemoval {
+                    dry_run: step.dry_run,
+                    accept_loosening: step.accept_loosening,
+                };
+                client.remove_app(name, &request).await
+            });
+        }
+    }
+    Ok(true)
+}
+
+pub(crate) fn assign(settings: &mut Value, assignments: &[Assignment]) -> Result<()> {
+    for Assignment { path, value } in assignments {
+        let name = path.join(".");
+        let mut place = &mut *settings;
+        for part in path {
+            // For example `tls`, before the application has it.
+            if place.is_null() {
+                *place = Map::new().into();
+            }
+            let group = place
+                .as_object_mut()
+                .with_context(|| format!("{name}: the part before .{part} is not a group"))?;
+            place = group.entry(part).or_insert(Value::Null);
+        }
+        // Text does not need quotes, also when it looks like a number: `tls.min_version=1.3`.
+        *place = match serde_json::from_str(value) {
+            Ok(new @ (Value::Null | Value::Object(_) | Value::Array(_))) => new,
+            Ok(new) if !place.is_string() && name != "tls.min_version" => new,
+            Ok(Value::String(text)) => text.into(),
+            _ if value.starts_with(['[', '{']) => bail!("{name}: invalid JSON"),
+            _ => value.as_str().into(),
+        };
+    }
+    Ok(())
+}
+
+/// One line per setting, as `app set` accepts it.
+pub(crate) fn show(out: &mut dyn Write, prefix: &str, value: &Value) -> io::Result<()> {
+    match value.as_object() {
+        Some(group) if !group.is_empty() => group.iter().try_for_each(|(key, value)| {
+            let name = if prefix.is_empty() {
+                key.clone()
+            } else {
+                format!("{prefix}.{key}")
+            };
+            show(out, &name, value)
+        }),
+        _ => {
+            let text = match value {
+                Value::String(text) => one_line(text),
+                other => other.to_string(),
+            };
+            writeln!(out, "{prefix}={text}")
+        }
+    }
+}
+
+fn describe_check(out: &mut dyn Write, what: &str, check: &RequestCheck) -> io::Result<()> {
+    let symbol = if check.passed { "✓" } else { "✕" };
+    let time = check.milliseconds.map(|time| format!(" ({time} ms)"));
+    let event = check.event.as_ref().map(|code| format!(" [{code}]"));
+    let (time, event) = (time.unwrap_or_default(), event.unwrap_or_default());
+    writeln!(out, "{symbol} {what}: {}{time}{event}", check.message)
+}
+
+fn list(server: &Server) -> Result<()> {
+    let apps = ask(server, async |client| client.apps().await)?;
+    print(server, &apps, |out| {
+        if apps.is_empty() {
+            writeln!(
+                out,
+                "No applications yet. Add one with `rakitra-waf app add`."
+            )?;
+        }
+        apps.iter().try_for_each(|app| describe(out, app))
+    })
+}
+
+fn describe(out: &mut dyn Write, app: &App) -> io::Result<()> {
+    let mode = match app.mode.as_str() {
+        "block" => "● Protect",
+        "detect" => "◐ Detect",
+        _ => "○ Off",
+    };
+    writeln!(out, "{}  {mode}  {}", app.name, app.domains.join(", "))?;
+    writeln!(
+        out,
+        "  traffic      {:.1} requests/s  {} blocked in 24 hours",
+        app.requests_per_second, app.blocked
+    )?;
+    if let Some(time) = app.paused_until {
+        writeln!(out, "  turns on     {}", date(time))?;
+    }
+    for upstream in &app.upstreams {
+        let health = if upstream.healthy {
+            "✓ healthy"
+        } else {
+            "✕ failing"
+        };
+        let backup = if upstream.backup { "  backup" } else { "" };
+        writeln!(out, "  upstream    {}  {health}{backup}", upstream.address)?;
+    }
+    if let Some(certificate) = &app.certificate {
+        match certificate.days_left {
+            Some(days) if days < 0 => writeln!(out, "  certificate  ✕ expired")?,
+            Some(days) => writeln!(out, "  certificate  valid for {days} days")?,
+            None => writeln!(out, "  certificate  ✕ none yet")?,
+        }
+        if let Some(error) = &certificate.error {
+            writeln!(out, "  ACME        ✕ {error}")?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sets_values_at_a_path() {
+        let mut settings = json!({ "balance": "round_robin", "limits": { "depth": 32 }, "tls": null,
+            "domains": ["a"] });
+        let changes = [
+            "balance=ip_hash",
+            "limits.depth=16",
+            "tls.acme=true",
+            "tls.min_version=1.3",
+            "domains=[\"b\"]",
+        ]
+        .map(|text| assignment(text).unwrap());
+        assign(&mut settings, &changes).unwrap();
+        let expected = json!({ "balance": "ip_hash", "limits": { "depth": 16 },
+            "tls": { "acme": true, "min_version": "1.3" }, "domains": ["b"] });
+        assert_eq!(settings, expected);
+
+        assert!(assignment("threshold").is_err() && assignment("a..b=1").is_err());
+        for wrong in ["balance.x=1", "domains=[b]"] {
+            assert!(assign(&mut settings, &[assignment(wrong).unwrap()]).is_err());
+        }
+    }
+}

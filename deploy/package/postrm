@@ -1,0 +1,16 @@
+#!/bin/sh
+# Data and configuration are only deleted by `apt purge`.
+set -e
+
+case "$1" in
+    remove | purge | 0)
+        # Left behind by `rakitra-waf update`.
+        rm -f /usr/bin/rakitra-waf.previous /usr/bin/rakitra-waf.refused
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload
+        fi
+        ;;
+esac
+if [ "$1" = purge ]; then
+    rm -rf /etc/rakitra-waf /var/lib/rakitra-waf /var/log/rakitra-waf
+fi

@@ -1,0 +1,463 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use rakitra_engine::{Client, Limits, Request, Verdict};
+use rakitra_proxy::{Observation, Observer};
+use rakitra_rules::{Config, RecordingConfig};
+
+use super::*;
+
+struct Directory(PathBuf);
+
+impl Directory {
+    fn new() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("rwaf-store-{}-{number}", std::process::id());
+        Self(std::env::temp_dir().join(name))
+    }
+
+    /// SQLite, or with `RAKITRA_WAF_TEST_POSTGRES=postgres://user:password@host:port` a
+    /// database of its own on that server, so that the same tests check both.
+    async fn open(&self) -> Store {
+        let Ok(server) = std::env::var("RAKITRA_WAF_TEST_POSTGRES") else {
+            return Store::open(&self.0.join("waf.db")).await.unwrap();
+        };
+        let name = self
+            .0
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .replace('-', "_");
+        let file = self.0.join("postgres");
+        if !file.exists() {
+            sqlx::any::install_default_drivers();
+            let admin = format!("{server}/postgres");
+            let pool = sqlx::any::AnyPoolOptions::new()
+                .connect(&admin)
+                .await
+                .unwrap();
+            for statement in [
+                format!("DROP DATABASE IF EXISTS {name}"),
+                format!("CREATE DATABASE {name}"),
+            ] {
+                sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+            }
+            std::fs::create_dir_all(&self.0).unwrap();
+            std::fs::write(&file, format!("{server}/{name}")).unwrap();
+        }
+        let storage = StorageConfig {
+            postgres_file: Some(file),
+            ..StorageConfig::default()
+        };
+        Store::connect(&storage).await.unwrap()
+    }
+}
+
+impl Drop for Directory {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn entry(time: i64, client: &str, rule: &str) -> NewEntry {
+    NewEntry {
+        time,
+        app: "shop".into(),
+        client: Some(client.into()),
+        country: None,
+        asn: None,
+        method: "POST".into(),
+        path: "/products/12/ulasan".into(),
+        event: Some(NewEvent {
+            code: format!("RKT-{client}"),
+            blocked: true,
+            status: Some(403),
+            score: 5,
+            threshold: 5,
+            hits: vec![(rule.into(), "body:content".into())],
+            error: None,
+        }),
+        request: Some(Recorded {
+            target: b"/products/12/ulasan".to_vec(),
+            headers: vec![("host".into(), b"shop.test".to_vec())],
+            body: Some(vec![b'a'; 4096]),
+        }),
+    }
+}
+
+async fn add(store: &Store, entries: Vec<NewEntry>) {
+    let nothing = super::Used::default();
+    store
+        .add(entries, HashMap::new(), HashMap::new(), nothing)
+        .await
+        .unwrap();
+}
+
+fn storage(max_mb: u32) -> StorageConfig {
+    StorageConfig {
+        max_mb,
+        event_days: 30,
+        recording: RecordingConfig {
+            days: 7,
+            ..RecordingConfig::default()
+        },
+        ..StorageConfig::default()
+    }
+}
+
+#[tokio::test]
+async fn deletes_what_is_too_old() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let old = |days: i64| entry(now() - days * DAY, "1.1.1.1", "sqli-001");
+    add(&store, vec![old(31), old(8), old(1)]).await;
+    // What is counted before a change is what gets deleted after it.
+    let older = store.older(&storage(1024)).await.unwrap();
+    assert_eq!((older.events, older.recordings), (1, 2));
+    store.clean(&storage(1024)).await.unwrap();
+    let usage = store.usage().await.unwrap();
+    assert_eq!((usage.events, usage.requests), (2, 1));
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM hits")
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 2);
+}
+
+#[tokio::test]
+async fn stays_below_the_size_limit() {
+    // About the SQLite file.
+    if std::env::var_os("RAKITRA_WAF_TEST_POSTGRES").is_some() {
+        return;
+    }
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let entries = (0..1000).map(|_| entry(now(), "1.1.1.1", "sqli-001"));
+    add(&store, entries.collect()).await;
+    assert!(store.bytes().await.unwrap() > 2 * 1024 * 1024);
+    store.clean(&storage(1)).await.unwrap();
+    assert!(store.bytes().await.unwrap() <= 1024 * 1024);
+    let usage = store.usage().await.unwrap();
+    // Recordings go first, and the newest stay.
+    assert_eq!(usage.events, 1000);
+    assert!(usage.requests > 0);
+    let newest = store.recordings(None, 0, i64::MAX, 1).await.unwrap();
+    assert_eq!(newest[0].id, 1000);
+}
+
+#[tokio::test]
+async fn groups_by_what_an_exception_would_cover() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let mut entries: Vec<_> = ["1.1.1.1", "2.2.2.2", "3.3.3.3"]
+        .map(|client| entry(now(), client, "xss-001"))
+        .into();
+    // This client also triggers something else.
+    entries.push(entry(now(), "3.3.3.3", "sqli-001"));
+    add(&store, entries).await;
+    let groups = store.groups(0).await.unwrap();
+    let group = groups.iter().find(|group| group.key.rule == "xss-001");
+    let group = group.unwrap();
+    assert_eq!(group.key.place, "/products/*");
+    assert_eq!(
+        (group.count, group.clients, group.harmless_clients),
+        (3, 3, 2)
+    );
+
+    let event = store.event("RKT-1.1.1.1").await.unwrap().unwrap();
+    store.judge(&event, "attack", "ani").await.unwrap();
+    assert_eq!(
+        store.attacks().await.unwrap(),
+        std::slice::from_ref(&group.key)
+    );
+}
+
+#[tokio::test]
+async fn versions_bring_exceptions_back() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let expires = now() + DAY;
+    let id = store
+        .add_exception(&StoredException {
+            id: 0,
+            app: "shop".into(),
+            path: "/search".into(),
+            methods: Vec::new(),
+            rules: vec!["xss-001".into()],
+            location: Some("query:q".into()),
+            owner: "ani".into(),
+            reason: "test".into(),
+            event: None,
+            created: now(),
+            expires,
+            revoked: None,
+            used: 0,
+            last_used: None,
+        })
+        .await
+        .unwrap();
+    // It has no effect before it is part of a version.
+    assert!(store.additions().await.unwrap().exceptions.is_empty());
+    let first = store
+        .commit(&[(id, expires)], "ani", "", "a")
+        .await
+        .unwrap();
+    assert_eq!(store.additions().await.unwrap().exceptions.len(), 1);
+    store.commit(&[], "ani", "", "a").await.unwrap();
+    assert!(store.additions().await.unwrap().exceptions.is_empty());
+    let version = store.version(first).await.unwrap().unwrap();
+    assert_eq!(version.exceptions, [(id, expires)]);
+}
+
+#[tokio::test]
+async fn refuses_a_newer_schema() {
+    // About the SQLite file.
+    if std::env::var_os("RAKITRA_WAF_TEST_POSTGRES").is_some() {
+        return;
+    }
+    let directory = Directory::new();
+    let store = directory.open().await;
+    sqlx::raw_sql("PRAGMA user_version = 99")
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    store.close().await;
+    let result = Store::open(&directory.0.join("waf.db")).await;
+    assert!(matches!(result, Err(StoreError::Newer(99))));
+}
+
+#[tokio::test]
+async fn the_database_is_private() {
+    // About the SQLite file.
+    if std::env::var_os("RAKITRA_WAF_TEST_POSTGRES").is_some() {
+        return;
+    }
+    use std::os::unix::fs::PermissionsExt;
+    let directory = Directory::new();
+    let store = directory.open().await;
+    add(&store, vec![entry(now(), "1.1.1.1", "x")]).await;
+    for file in std::fs::read_dir(&directory.0).unwrap() {
+        let mode = file.unwrap().metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+}
+
+/// Without anybody reading the queue, requests still do not wait.
+#[test]
+fn a_full_queue_drops_entries() {
+    let config = Config::parse(
+        "version: 1\nproxy: {listen: ['127.0.0.1:80']}\n\
+         apps: [{name: shop, domains: [a.test], upstreams: ['127.0.0.1:81']}]",
+    )
+    .unwrap();
+    let recorder = Recorder::new(&config);
+    let verdict = Verdict {
+        action: rakitra_engine::Action::Block,
+        score: 5,
+        hits: Vec::new(),
+        excepted: Vec::new(),
+        entry: None,
+    };
+    let body = vec![b'a'; 32 * 1024];
+    let request = Request {
+        method: "POST",
+        path: b"/",
+        body: &body,
+        client: Client::default(),
+        ..Request::default()
+    };
+    let (limits, result) = (Limits::default(), Ok(verdict));
+    for _ in 0..5000 {
+        recorder.observe(&Observation {
+            app: "shop",
+            request: &request,
+            limits: &limits,
+            result: &result,
+            id: Some("RKT-0000-0000"),
+            refused: Some(403),
+            threshold: 5,
+            is_response: false,
+        });
+    }
+    // 32 MB hold 1024 of them.
+    assert!(
+        (3976..=3980).contains(&recorder.dropped()),
+        "{}",
+        recorder.dropped()
+    );
+}
+
+#[tokio::test]
+async fn audit_entries_are_final() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let time = now();
+    for time in [time - 400 * DAY, time - 100 * DAY, time] {
+        let entry = Audit {
+            time,
+            action: "login".into(),
+            ..Audit::default()
+        };
+        store.add_audit(&entry).await.unwrap();
+    }
+    for query in ["UPDATE audit SET actor = 'x'", "DELETE FROM audit"] {
+        assert!(sqlx::raw_sql(query).execute(&store.pool).await.is_err());
+    }
+    let count = async || {
+        let filter = AuditFilter {
+            limit: 10,
+            ..AuditFilter::default()
+        };
+        store.audit(&filter).await.unwrap().len()
+    };
+    assert_eq!(count().await, 3);
+    store.clean_accounts(365).await.unwrap();
+    assert_eq!(count().await, 2);
+}
+
+/// A database of M3 only has the first script.
+#[tokio::test]
+async fn upgrades_an_older_database() {
+    // About the SQLite file.
+    if std::env::var_os("RAKITRA_WAF_TEST_POSTGRES").is_some() {
+        return;
+    }
+    let directory = Directory::new();
+    let store = directory.open().await;
+    add(&store, vec![entry(now(), "1.1.1.1", "xss-001")]).await;
+    sqlx::raw_sql(
+        "DROP TABLE users; DROP TABLE recovery_codes; DROP TABLE invitations;
+         DROP TABLE sessions; DROP TABLE tokens; DROP TABLE audit; DROP TABLE pauses;
+         DROP TABLE access_entries; DROP TABLE statistics;
+         PRAGMA user_version = 1",
+    )
+    .execute(&store.pool)
+    .await
+    .unwrap();
+    store.close().await;
+    let store = directory.open().await;
+    assert!(!store.has_users().await.unwrap());
+    assert_eq!(store.usage().await.unwrap().events, 1);
+}
+
+#[tokio::test]
+async fn statistics_add_up_and_forget_what_is_old() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let finished = |refused| rakitra_proxy::Finished {
+        app: "shop",
+        status: Some(if refused { 403 } else { 200 }),
+        refused,
+        found: refused,
+        inspection: Duration::from_micros(100),
+        total: Some(Duration::from_millis(10)),
+    };
+    let mut tally = Tally::default();
+    tally.add(&finished(false));
+    tally.add(&finished(true));
+    let time = now();
+    let old = time - 4 * DAY;
+    let mut change = store.pool.begin().await.unwrap();
+    for (time, app) in [
+        (time, "shop"),
+        (time, "shop"),
+        (time, "blog"),
+        (old, "shop"),
+    ] {
+        statistics::add(&mut change, time, app, &tally)
+            .await
+            .unwrap();
+    }
+    change.commit().await.unwrap();
+
+    let slice = |apps: Option<&str>| Slice {
+        apps: apps.map(str::to_owned),
+        since: 0,
+        until: i64::MAX,
+    };
+    let requests = async |step, apps| {
+        let found = store.tallies(step, &slice(apps)).await.unwrap();
+        let counts = found.iter().map(|(.., tally)| tally.requests);
+        counts.collect::<Vec<_>>()
+    };
+    assert_eq!(requests(MINUTE, None).await, [2, 2, 4]);
+    store.clean(&storage(1024)).await.unwrap();
+    assert_eq!(requests(MINUTE, Some(r#"["shop"]"#)).await, [4]);
+    assert_eq!(requests(HOUR, Some(r#"["shop"]"#)).await, [2, 4]);
+    let hour = store.counted_since(HOUR).await.unwrap().unwrap();
+    assert_eq!(hour, old - old % HOUR);
+    let blocked = store.blocked_since(time - DAY).await.unwrap();
+    assert_eq!((blocked["shop"], blocked["blog"]), (2, 1));
+}
+
+#[tokio::test]
+async fn ranks_events_once_per_category() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let time = now();
+    let mut both = entry(time, "1.1.1.1", "sqli-001");
+    both.country = Some("ID".into());
+    if let Some(event) = &mut both.event {
+        event.hits.push(("sqli-002".into(), "query:id".into()));
+        event.hits.push(("sqli-002".into(), "query:x".into()));
+        event.hits.push(("gone".into(), "path".into()));
+    }
+    let mut flagged = entry(time, "2.2.2.2", "sqli-001");
+    if let Some(event) = &mut flagged.event {
+        event.blocked = false;
+    }
+    let old = entry(time - DAY, "3.3.3.3", "xss-001");
+    add(&store, vec![both, flagged, old]).await;
+    let event = store.event("RKT-2.2.2.2").await.unwrap().unwrap();
+    store.judge(&event, "mistake", "ani").await.unwrap();
+
+    let slice = Slice {
+        apps: Some(r#"["shop"]"#.into()),
+        since: time - HOUR,
+        until: time + 1,
+    };
+    let categories = r#"{"sqli-001": "sql_injection", "sqli-002": "sql_injection"}"#;
+    let tops = store.tops(&slice, categories).await.unwrap();
+    let names = |list: &[rakitra_client::Ranked]| {
+        let list = list.iter();
+        list.map(|item| (item.name.clone(), item.events, item.blocked))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(&tops.categories),
+        [("sql_injection".into(), 2, 1), ("removed".into(), 1, 1)]
+    );
+    assert_eq!(names(&tops.countries), [("ID".into(), 1, 1)]);
+    assert_eq!(tops.clients.len(), 2);
+    assert_eq!((tops.paths[0].events, tops.paths[0].blocked), (2, 1));
+    let rule = &tops.rules[0];
+    assert_eq!(
+        (&rule.id[..], rule.events, rule.mistakes),
+        ("sqli-001", 2, 1)
+    );
+    let other = Slice {
+        apps: Some(r#"["blog"]"#.into()),
+        ..slice
+    };
+    assert!(store.tops(&other, "{}").await.unwrap().rules.is_empty());
+
+    let find = async |others| {
+        let filter = EventFilter {
+            category: Some(Category {
+                rules: r#"["sqli-001", "sqli-002"]"#.into(),
+                others,
+            }),
+            limit: 10,
+            ..EventFilter::default()
+        };
+        store.events(&filter).await.unwrap().len()
+    };
+    assert_eq!((find(false).await, find(true).await), (2, 2));
+}

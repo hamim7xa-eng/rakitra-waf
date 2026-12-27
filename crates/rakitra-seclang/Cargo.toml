@@ -1,0 +1,21 @@
+[package]
+name = "rakitra-seclang"
+description = "SecLang parser and evaluator, OWASP CRS compatibility"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+ipnet.workspace = true
+openssl.workspace = true
+rakitra-detect.workspace = true
+rakitra-engine.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,88 @@
+# gateway: Rakitra WAF runs on its own in front of a service.
+# sidecar: it runs in the same pod as the application (fill in the sidecar section).
+mode: gateway
+
+image:
+  # There is no public image yet: build one with deploy/docker/Dockerfile and push it to
+  # your registry.
+  repository: rakitra-waf
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Each replica has its own data. To share configuration and events, use
+# storage.postgres_file and shared_limits.
+replicas: 1
+
+# Content of rakitra-waf.yaml.
+config:
+  version: 1
+  proxy:
+    listen: ["0.0.0.0:8080"]
+    listen_tls: ["0.0.0.0:8443"]
+  admin:
+    socket: /run/rakitra-waf/admin.sock
+    # The panel is only reachable through: kubectl port-forward deploy/<name> 9180:9180
+    listen: 127.0.0.1:9180
+  apps: []
+  # Applies to every application, including those from Ingress. Without rules, no attack
+  # is recognized.
+  rules:
+    - { id: sqli-001, name: SQL and NoSQL injection, detector: sql_injection, mode: block }
+    - { id: xss-001, name: Cross-site scripting, detector: xss, mode: block }
+    - { id: rce-001, name: Command and code execution, detector: command_injection, mode: block }
+    - { id: traversal-001, name: Path traversal, detector: path_traversal, mode: block }
+    - { id: ssrf-001, name: Server-side request forgery, detector: ssrf, mode: block }
+    - { id: xxe-001, name: XML external entity, detector: xxe, mode: block }
+    - { id: ldap-001, name: LDAP injection, detector: ldap_injection, mode: block }
+    - { id: xpath-001, name: XPath injection, detector: xpath_injection, mode: block }
+    - { id: crlf-001, name: CRLF injection, detector: crlf, mode: block }
+    - { id: webshell-001, name: Webshells and backdoors, detector: webshell, mode: block }
+    - id: upload-001
+      name: Dangerous uploads
+      detector: upload
+      mode: block
+    - { id: body-001, name: Broken body, detector: malformed_body, mode: detect }
+
+# A Secret that holds secret files (postgres, redis, API key). Mounted at
+# /etc/rakitra-waf/secrets.
+existingSecret: ""
+
+persistence:
+  # false: data is lost when the pod is recreated.
+  enabled: false
+  size: 5Gi
+  storageClass: ""
+  existingClaim: ""
+
+service:
+  type: LoadBalancer
+  httpPort: 80
+  httpsPort: 443
+  annotations: {}
+  externalTrafficPolicy: Local
+
+# Turns Ingress (and Gateway API) objects into applications. Gateway mode only.
+ingressController:
+  enabled: false
+  class: rakitra
+  # Empty means all namespaces.
+  namespace: ""
+  # Needs the Gateway API CRDs in the cluster.
+  gatewayApi: false
+  createIngressClass: true
+
+sidecar:
+  # The protected application's containers. Upstream in config.apps: 127.0.0.1:<app port>.
+  containers: []
+  # - name: app
+  #   image: nginx:stable
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { memory: 1Gi }
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
