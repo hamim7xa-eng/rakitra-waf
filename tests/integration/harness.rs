@@ -28,6 +28,7 @@ pub struct Waf {
     pub panel: SocketAddr,
     directory: PathBuf,
     upstream: Upstream,
+    own_database: bool,
 }
 
 impl Waf {
@@ -65,7 +66,8 @@ impl Waf {
         };
         let admin = admin(&setup);
         let apps = apps(&setup);
-        let storage = if apps.contains("storage:") {
+        let own_database = !apps.contains("storage:");
+        let storage = if !own_database {
             String::new()
         } else {
             format!(
@@ -91,6 +93,7 @@ admin: {{socket: '{socket}', listen: '{panel}'{admin}}}
             panel,
             directory,
             upstream,
+            own_database,
         };
         waf.wait_until_ready();
         waf
@@ -102,6 +105,12 @@ admin: {{socket: '{socket}', listen: '{panel}'{admin}}}
             [self.proxy, self.tls, self.panel].iter().all(open) && self.socket().exists()
         });
         assert!(ready, "rakitra-waf did not start: {}", self.logs());
+        // The database is opened after the ports, and commands need it. A test that brings its
+        // own storage may mean it to stay unavailable.
+        if self.own_database {
+            let stored = eventually(|| self.cli(&["config", "history"]).status.success());
+            assert!(stored, "the database did not open: {}", self.logs());
+        }
     }
 
     /// Stops gracefully and starts again with the same files.
