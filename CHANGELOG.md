@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - WebAssembly rule plugins with memory and instruction limits (`plugins`).
 - Rule suggestions from a local model or the Claude API (`ai`, off by default), tried by replay and subject to approval. The `suggest` command and a panel page.
 - TCP observation with eBPF on Linux (`ebpf`).
-- A Helm chart (gateway and sidecar) and an Ingress and Gateway API controller (`kubernetes`).
+- A Helm chart (gateway and sidecar) and an Ingress and Gateway API controller (`kubernetes`). Pods are replaced without losing requests (Kubernetes 1.30 or newer).
 - The `cluster` command and a Cluster page in the panel.
 - OWASP CRS and ModSecurity rules through `rule_sets`, with paranoia level, score threshold, and a report of unsupported lines. An exception can target a single rule number, such as `crs:942100`.
 - GraphQL query limits, gRPC and WebSocket message inspection, and rejection of gRPC methods that are not in the descriptor.

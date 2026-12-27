@@ -14,6 +14,10 @@ imagePullSecrets: []
 # storage.postgres_file and shared_limits.
 replicas: 1
 
+# A pod that is stopped keeps serving this long, so that no request is lost. Needs Kubernetes
+# 1.30 or newer. 0 turns it off.
+shutdownDelaySeconds: 5
+
 # Content of rakitra-waf.yaml.
 config:
   version: 1
