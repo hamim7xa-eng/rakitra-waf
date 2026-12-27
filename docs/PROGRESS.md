@@ -15,29 +15,29 @@ The whole project is now in English, and work follows [gitflow](../CONTRIBUTING.
 ## Next
 
 1. Protect the `main` and `develop` branches on GitHub ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)) and check that the first CI run passes.
-2. Run all tests on Linux, the system this program will be installed on.
-3. Measure speed and memory on the reference server (required by stage 4), and the time from install to the first protected website (target under 15 minutes).
-4. Try it on a real Kubernetes cluster (required by stage 7).
+2. Repeat the load test (`tests/load.sh`) on a real reference server (required by stage 4).
+3. Measure the time from install to the first protected website (target under 15 minutes).
+4. Run the Kubernetes test (`tests/k8s/e2e.sh`) on a production-like cluster, with a real load balancer and storage (stage 7).
 5. Try HTTPS certificates from Let's Encrypt, and notifications to a real Telegram, Discord, Prometheus, and SIEM.
 6. Review the status of every feature in `xtask/features.toml`. All are still `planned` or `in_progress`.
 7. An outside security audit (stage 8).
 
 ## Where we are
 
-"Done" means the stage's requirement has been shown by tests on a Mac.
+"Done" means the stage's requirement has been shown by tests on a developer machine.
 
 | Stage | Contents | State |
 |---|---|---|
 | 1 | Forwarding visitors to a website safely (HTTPS) | Done |
 | 2 | Recognizing attacks | Done |
 | 3 | Keeping ordinary visitors from being blocked | Done |
-| 4 | Management screens and server installation | Not done: speed not measured on a server |
+| 4 | Management screens and server installation | Not done: speed measured only in a limited container, not on a server |
 | 5 | Holding back bots and repeated login attempts | Done |
 | 6 | More kinds of applications and rules | Done |
-| 7 | Running on many servers at once | Not done: Kubernetes not tried for real |
+| 7 | Running on many servers at once | Not done: Kubernetes tried only on a local `kind` cluster |
 | 8 | Security audit, then the official release | Not started |
 
-Last test run: 380 passed, 0 failed, 2 skipped (ACME needs Pebble, the scale test needs Redis or Valkey), plus 33 web tests (Mac, December 28, 2026). Tests cannot guarantee that there are no bugs.
+Last test run: 380 passed, 0 failed, 3 skipped (ACME needs Pebble, the scale test needs Redis or Valkey, eBPF needs `CAP_BPF`), plus 33 web tests (Linux, December 28, 2026). Tests cannot guarantee that there are no bugs.
 
 ## Measurements
 
@@ -48,7 +48,9 @@ Last test run: 380 passed, 0 failed, 2 skipped (ACME needs Pebble, the scale tes
 | GoTestWAF | 82.59% blocked, every ordinary request passed | for comparison |
 | OWASP CRS v4.28.0 rule tests | 4766 passed, 54 failed | recorded |
 | Load of 1,000 requests per second (Mac) | all served, 42 MB of memory | memory below 256 MB |
-| Added p99 delay | 4.6 to 10 ms, not conclusive yet | below 5 ms |
+| Added p99 delay at 1,000 requests per second (2 CPUs, see below) | GET 0.10 ms, HTTPS GET 0.05 ms, 10 KB JSON POST 0.53 ms; worst round 0.75 ms | below 5 ms |
+| Memory in that test | 48 MB at most | below 256 MB |
+| Kubernetes test (`kind`, 3 nodes, v1.37.0) | 24 of 24 checks, three runs in a row | all pass |
 | Random input tests (15 minutes per target) | no crashes | longer in stage 8 |
 
 Most failing CRS tests come from stricter XML body inspection, from our own SQL detector (not libinjection), and from tests that depend on the settings of the CRS test tool.
@@ -61,6 +63,8 @@ Attacks that still get through most often: email injection, some NoSQL and shell
 cargo run --release -p xtask -- dataset <BlazeHTTP testcases folder> --list
 cargo run --release -p xtask -- bench
 tests/measure.sh <BlazeHTTP testcases folder> <GoTestWAF folder>
+tests/load.sh <image of rakitra-waf>         # delay and memory at 1,000 requests per second
+tests/k8s/e2e.sh <image repository> <tag>    # on a test cluster, see the top of the file
 cargo xtask crs-regression <CRS folder>      # the report goes to target/
 cargo +nightly fuzz run body                 # also: decode, config, crs
 ```
@@ -70,6 +74,8 @@ cargo +nightly fuzz run body                 # also: decode, config, crs
 - Rules are tuned with only half of the samples (folders `00` to `7f`). The other half is for measuring.
 - No rule may name a host, path, or value from a single sample.
 - Reference server: 2 vCPU x86-64, 4 GB RAM, Ubuntu 24.04. Speed targets only count when measured there.
+- The delay above was measured on a stand-in: an Ubuntu 24.04 container limited to 2 efficiency cores of an Intel Core Ultra 5 245K and 4 GB, with the program from the release image. The application and the load ran on other cores of the same machine, without a real network. Three rounds of 60 seconds for each kind of request, median shown.
+- In one of the Kubernetes runs, every HTTPS request of the test failed while HTTP worked. It did not happen again in the five runs after it that reached those checks, and the cause is not known. The test now checks its copy of the certificate and prints why a request failed.
 
 ## Not built yet, or limited
 

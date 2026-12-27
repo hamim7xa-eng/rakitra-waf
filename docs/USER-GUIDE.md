@@ -99,7 +99,7 @@ The configuration is mounted read-only. Edit the file on the host and run `docke
 
 ### Kubernetes
 
-See the [Helm chart](../deploy/helm/rakitra-waf/README.md). Kubernetes support has not been tried on a real cluster yet.
+See the [Helm chart](../deploy/helm/rakitra-waf/README.md). Kubernetes support has been tried on a local `kind` cluster, not yet on a production cluster.
 
 ### From source
 
