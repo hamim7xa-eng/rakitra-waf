@@ -64,6 +64,9 @@ service:
   httpPort: 80
   httpsPort: 443
   annotations: {}
+  # Local keeps the address of the visitor, which access lists and rate limits need. With a
+  # load balancer that moves an address between nodes (MetalLB in layer 2 mode), replacing the
+  # pod on that node then stops requests for about a second.
   externalTrafficPolicy: Local
 
 # Turns Ingress (and Gateway API) objects into applications. Gateway mode only.
