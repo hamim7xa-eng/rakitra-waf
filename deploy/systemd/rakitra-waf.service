@@ -48,6 +48,9 @@ RestrictRealtime=true
 RestrictSUIDSGID=true
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
+# A refused call fails instead of killing the service, so that an optional part that needs one
+# (eBPF) only turns itself off.
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target
