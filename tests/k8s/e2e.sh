@@ -121,10 +121,14 @@ attack='/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E'
 waf=waf-rakitra-waf.rk-waf.svc.cluster.local
 
 section "Preparing"
-# Fetched first, so that a bad connection stops the test before it starts.
-crds=${GATEWAY_API_CRDS:-$work/gateway-api.yaml}
-[ -n "${GATEWAY_API_CRDS:-}" ] || curl -fsSL --retry 5 --retry-all-errors -o "$crds" \
-    "https://github.com/kubernetes-sigs/gateway-api/releases/download/$gateway_api/standard-install.yaml"
+# A cluster may bring the Gateway API itself. Otherwise it is fetched first, so that a bad
+# connection stops the test before it starts.
+crds=
+if ! kubectl get crd httproutes.gateway.networking.k8s.io >/dev/null 2>&1; then
+    crds=${GATEWAY_API_CRDS:-$work/gateway-api.yaml}
+    [ -n "${GATEWAY_API_CRDS:-}" ] || curl -fsSL --retry 5 --retry-all-errors -o "$crds" \
+        "https://github.com/kubernetes-sigs/gateway-api/releases/download/$gateway_api/standard-install.yaml"
+fi
 for namespace in rk-waf rk-shop rk-other; do
     kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 done
@@ -263,7 +267,7 @@ kubectl delete ingress -n rk-other stray >/dev/null
 helm uninstall waf -n rk-waf >/dev/null
 
 section "Gateway API"
-kubectl apply --server-side -f "$crds" >/dev/null
+[ -z "$crds" ] || kubectl apply --server-side -f "$crds" >/dev/null
 kubectl wait --for=condition=Established crd/httproutes.gateway.networking.k8s.io --timeout=1m >/dev/null
 install_waf --set ingressController.enabled=true --set ingressController.gatewayApi=true
 kubectl apply -f - >/dev/null <<YAML
