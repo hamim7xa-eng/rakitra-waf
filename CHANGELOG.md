@@ -10,8 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - Shared rate limits through Redis or Valkey (`shared_limits`).
 - WebAssembly rule plugins with memory and instruction limits (`plugins`).
 - Rule suggestions from a local model or the Claude API (`ai`, off by default), tried by replay and subject to approval. The `suggest` command and a panel page.
-- TCP observation with eBPF on Linux (`ebpf`).
-- A Helm chart (gateway and sidecar) and an Ingress and Gateway API controller (`kubernetes`). Pods are replaced without losing requests (Kubernetes 1.30 or newer).
+- TCP observation with eBPF on Linux (`ebpf`). The installed service needs `CAP_BPF` and `CAP_PERFMON` for it, and keeps running without it when they are missing.
+- A Helm chart (gateway and sidecar) and an Ingress and Gateway API controller (`kubernetes`). A stopped pod keeps serving while the cluster removes it (Kubernetes 1.30 or newer).
+- `tests/load.sh`, `tests/k8s/e2e.sh`, and `tests/k8s/external.sh` to measure delay and try Kubernetes.
 - The `cluster` command and a Cluster page in the panel.
 - OWASP CRS and ModSecurity rules through `rule_sets`, with paranoia level, score threshold, and a report of unsupported lines. An exception can target a single rule number, such as `crs:942100`.
 - GraphQL query limits, gRPC and WebSocket message inspection, and rejection of gRPC methods that are not in the descriptor.
