@@ -33,8 +33,8 @@ evidence = []
 [items.G4]
 title = "Light: added p99 latency below 5 ms on the reference test machine"
 milestone = "M4"
-status = "planned"
-evidence = []
+status = "done"
+evidence = ["tests/load.sh", "docs/PROGRESS.md"]
 
 [items.G5]
 title = "Trustworthy: anyone can reproduce the test results"
@@ -378,14 +378,14 @@ evidence = []
 [items.OP-18]
 title = "Kubernetes Helm chart (gateway and sidecar)"
 milestone = "M7"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = ["tests/k8s/e2e.sh", "tests/k8s/external.sh"]
 
 [items.OP-19]
 title = "Kubernetes Ingress and Gateway API controller"
 milestone = "M7"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = ["tests/k8s/e2e.sh", "tests/k8s/external.sh"]
 
 [items.OP-20]
 title = "Offline (air-gapped) install"
@@ -670,8 +670,8 @@ evidence = []
 [items.NF-08]
 title = "The Lite data plane uses under 256 MB of RAM at 1,000 RPS (target)"
 milestone = "M4"
-status = "planned"
-evidence = []
+status = "done"
+evidence = ["tests/load.sh", "docs/PROGRESS.md"]
 
 [items.NF-09]
 title = "Average inspection CPU under 0.5 ms per small GET request (target)"

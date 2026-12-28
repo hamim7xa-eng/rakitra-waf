@@ -23,4 +23,16 @@ ebpf:
   program: /usr/local/lib/rakitra-waf/rakitra-probe
 ```
 
-The process needs the `CAP_BPF` and `CAP_PERFMON` capabilities, and kernel 5.8 or newer.
+Kernel 5.8 or newer is needed. The process needs `CAP_BPF` and `CAP_PERFMON`. The installed service
+does not have them, so it logs `eBPF is not used` and runs without it. To give them to it, put this in
+`/etc/systemd/system/rakitra-waf.service.d/ebpf.conf`, then run `sudo systemctl daemon-reload` and
+restart the service:
+
+```ini
+[Service]
+AmbientCapabilities=CAP_BPF CAP_PERFMON
+CapabilityBoundingSet=CAP_BPF CAP_PERFMON
+SystemCallFilter=bpf
+```
+
+These capabilities let the service see into the kernel. Turn eBPF on only if you use the numbers.

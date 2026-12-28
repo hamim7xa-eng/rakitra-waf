@@ -35,7 +35,7 @@ mod linux {
 
     use aya::Ebpf;
     use aya::maps::PerCpuArray;
-    use aya::programs::TracePoint;
+    use aya::programs::RawTracePoint;
 
     use super::{Counters, Error};
 
@@ -49,17 +49,18 @@ mod linux {
         pub fn load(program: &Path) -> Result<Self, Error> {
             let data = std::fs::read(program).map_err(failed)?;
             let mut ebpf = Ebpf::load(&data).map_err(failed)?;
-            for (name, category, event) in [
-                ("state_changed", "sock", "inet_sock_set_state"),
-                ("retransmitted", "tcp", "tcp_retransmit_skb"),
+            // Raw tracepoints, because attaching them does not need `tracefs`.
+            for (name, event) in [
+                ("state_changed", "inet_sock_set_state"),
+                ("retransmitted", "tcp_retransmit_skb"),
             ] {
-                let tracepoint: &mut TracePoint = ebpf
+                let tracepoint: &mut RawTracePoint = ebpf
                     .program_mut(name)
                     .ok_or_else(|| failed(format!("{name} is missing")))?
                     .try_into()
                     .map_err(failed)?;
                 tracepoint.load().map_err(failed)?;
-                tracepoint.attach(category, event).map_err(failed)?;
+                tracepoint.attach(event).map_err(failed)?;
             }
             Ok(Self(ebpf))
         }

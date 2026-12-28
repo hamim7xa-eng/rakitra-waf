@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! Counts events of TCP. The context of a tracepoint is read directly, so no helper that is
-//! reserved for GPL programs is needed.
+//! Counts events of TCP. These are raw tracepoints: attaching them does not read `tracefs`, which
+//! only `root` can. Their arguments are read directly, so no helper that is reserved for GPL
+//! programs is needed.
 
 #![no_std]
 #![no_main]
 
 use aya_ebpf::EbpfContext;
-use aya_ebpf::macros::{map, tracepoint};
+use aya_ebpf::macros::{map, raw_tracepoint};
 use aya_ebpf::maps::PerCpuArray;
-use aya_ebpf::programs::TracePointContext;
+use aya_ebpf::programs::RawTracePointContext;
 
 #[map]
 static COUNTERS: PerCpuArray<u64> = PerCpuArray::with_max_entries(4, 0);
@@ -31,21 +32,22 @@ fn count(index: u32) {
     }
 }
 
-#[tracepoint]
-pub fn retransmitted(_context: TracePointContext) -> u32 {
+#[raw_tracepoint]
+pub fn retransmitted(_context: RawTracePointContext) -> i32 {
     count(RETRANSMITTED);
     0
 }
 
-#[tracepoint]
-pub fn state_changed(context: TracePointContext) -> u32 {
-    // The layout of sock/inet_sock_set_state: oldstate at 16, newstate at 20.
-    // SAFETY: both lie within the record of this tracepoint.
+#[raw_tracepoint]
+pub fn state_changed(context: RawTracePointContext) -> i32 {
+    // The arguments of sock/inet_sock_set_state: the socket, the old state, the new state. Each
+    // takes 8 bytes.
+    // SAFETY: the tracepoint has these three arguments.
     let (old, new) = unsafe {
-        let record = context.as_ptr().cast::<u8>();
+        let arguments = context.as_ptr().cast::<u64>();
         (
-            record.add(16).cast::<i32>().read_volatile(),
-            record.add(20).cast::<i32>().read_volatile(),
+            arguments.add(1).read_volatile() as i32,
+            arguments.add(2).read_volatile() as i32,
         )
     };
     match (old, new) {

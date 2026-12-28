@@ -75,6 +75,16 @@ impl Tty {
         self
     }
 
+    #[track_caller]
+    fn no_longer_sees(&self, unwanted: &str) -> &Self {
+        assert!(
+            eventually(|| !self.text().contains(unwanted)),
+            "\"{unwanted}\" stays in:\n{}",
+            self.text()
+        );
+        self
+    }
+
     /// Presses keys, and waits for what they lead to.
     #[track_caller]
     pub fn press(&mut self, keys: &str, wanted: &str) -> &mut Self {
@@ -202,7 +212,9 @@ fn changes_an_application_as_a_draft() {
     let done = waf.cli(&["app", "set", "shop", "threshold=3", "--yes"]);
     assert!(done.status.success(), "{done:?}");
     tty.press("s", "✕ Refused, nothing changed")
-        .press(ESC, "> Mode");
+        .press(ESC, "> Mode")
+        // Two Esc keys that arrive together are read as one key, so the first has to be done.
+        .no_longer_sees("✕ Refused");
     tty.press(ESC, "Discard changes")
         .press(&format!("{RIGHT}\r"), "UPSTREAM");
     assert_eq!(
