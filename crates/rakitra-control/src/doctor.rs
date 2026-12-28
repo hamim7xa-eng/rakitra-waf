@@ -217,7 +217,7 @@ fn tls(app: &AppConfig, status: Option<&App>) -> Vec<Finding> {
             "No HTTPS",
             "This application has no tls section".into(),
             "Passwords and cookies can be read on the network, unless a proxy in front \
-             mengurus HTTPS.",
+             handles HTTPS.",
             "Add tls with acme: true, or your own certificate.",
         )),
         Some(tls) => {
