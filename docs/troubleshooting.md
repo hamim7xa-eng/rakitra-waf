@@ -148,9 +148,9 @@ After a failure, Rakitra WAF tries again after 5 minutes, and then less and less
 
 ## Ask for help
 
-Open an [issue on GitHub](https://github.com/rakitra-apps/rakitra-waf/issues) with the version from `rakitra-waf --version`, what you did, what you expected, and what happened. Remove domains, IP addresses, and tokens that you do not want to make public.
+Ask in the [Discussions on GitHub](https://github.com/rakitra-apps/rakitra-waf/discussions). For a bug, open an [issue](https://github.com/rakitra-apps/rakitra-waf/issues) with the version from `rakitra-waf --version`, what you did, what you expected, and what happened. Remove domains, IP addresses, and tokens that you do not want to make public.
 
-If you found a security problem, do not open an issue. [SECURITY.md](../SECURITY.md) says how to report it in private.
+If you found a security problem, do not open an issue. [SECURITY.md](../SECURITY.md) says how to report it in private. [SUPPORT.md](../SUPPORT.md) lists all places to get help.
 
 What the program cannot do yet is under [Known limits](development/architecture.md#known-limits).
 

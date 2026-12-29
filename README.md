@@ -14,6 +14,7 @@
 See why a request was flagged, try a change on recorded traffic first, and undo it when needed.
 
 [![CI](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml?query=branch%3Amain)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rakitra-apps/rakitra-waf/badge)](https://scorecard.dev/viewer/?uri=github.com/rakitra-apps/rakitra-waf)
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](xtask/PROGRESS.md)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 [![Rust 1.100](https://img.shields.io/badge/rust-1.100-b7410e?logo=rust&logoColor=white)](rust-toolchain.toml)
@@ -53,6 +54,24 @@ Why
 ```
 
 <sub>Output shortened.</sub>
+
+## See it
+
+The home page shows who visits, what was blocked, and what needs your attention:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-home-dark.png">
+  <img src="docs/images/panel-home-light.png" alt="Home page of the web panel: requests, visitors, and blocked attacks of the last 24 hours, a world map of where traffic comes from, live requests per second, and the latest attacks">
+</picture>
+
+An incident puts the requests of one attacker together, and shows how far the attack went:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-incident-dark.png">
+  <img src="docs/images/panel-incident-light.png" alt="Page of an incident in the web panel: 13 requests of one visitor, the five stages of an attack with the number of blocked requests, buttons to download a report, and a timeline">
+</picture>
+
+<sub>The web panel with made-up data. The command line and the terminal interface work with the same data.</sub>
 
 ## Features
 
@@ -150,6 +169,7 @@ The [documentation](docs/README.md) is in this repository, and you can read it o
 | Solve a problem | [Troubleshooting](docs/troubleshooting.md) |
 | Understand or change the code | [Development](docs/development/README.md) |
 | Know what is new | [Changelog](CHANGELOG.md) |
+| Know what comes next | [Roadmap](ROADMAP.md) |
 | Know what is finished and what is not | [Progress](xtask/PROGRESS.md) |
 
 ## Run from source
@@ -175,9 +195,13 @@ target/release/rakitra-waf events list
 
 Normal requests go to `127.0.0.1:3000`, so start an application there to see them arrive.
 
+## Get help
+
+Ask questions and share ideas in [Discussions](https://github.com/rakitra-apps/rakitra-waf/discussions). [SUPPORT.md](SUPPORT.md) says where to go with what.
+
 ## Contributing
 
-Bug reports, ideas, and pull requests are welcome. Start with an [issue](https://github.com/rakitra-apps/rakitra-waf/issues), and read [CONTRIBUTING.md](CONTRIBUTING.md) before you write code: it explains the branches, the commit messages, and how to run all checks on your own computer.
+Bug reports, ideas, and pull requests are welcome. Start with an [issue](https://github.com/rakitra-apps/rakitra-waf/issues), and read [CONTRIBUTING.md](CONTRIBUTING.md) before you write code: it explains the branches, the commit messages, and how to run all checks on your own computer. [GOVERNANCE.md](GOVERNANCE.md) says who decides, and how to become a maintainer.
 
 Thank you to everyone who has contributed:
 
@@ -187,8 +211,8 @@ Thank you to everyone who has contributed:
 
 ## Security
 
-Did you find a security problem, or a way to get past the detection? Please do not open a public issue. [SECURITY.md](SECURITY.md) says how to report it.
+Did you find a security problem, or a way to get past the detection? Please do not open a public issue. [SECURITY.md](SECURITY.md) says how to report it in private, and what happens next.
 
 ## License
 
-[AGPL-3.0-only](LICENSE). You may use, change, and share Rakitra WAF. If you change it and let people use it over a network, you must offer them your source code.
+[AGPL-3.0-only](LICENSE). You may use, change, and share Rakitra WAF. If you change it and let people use it over a network, you must offer them your source code. The packages contain the [licenses of the parts made by others](docs/license.md#parts-made-by-others).

@@ -31,7 +31,12 @@ Some checks need more than your computer has. The script says at the end what it
 | Packages | Add `--packages`. It builds them with Docker, and installs, runs, and removes them on Debian, Ubuntu, and Fedora |
 | eBPF | Only on Linux. Start CI by hand: `gh workflow run ci.yml --ref <branch>` |
 
-CI on GitHub only runs for releases and hotfixes.
+CI on GitHub only runs for releases and hotfixes. Two more workflows look at security, also once a week:
+
+| Workflow | What it does |
+|---|---|
+| `codeql` | Looks for security mistakes in the Rust code, the web panel, and the workflows. The results are on the Security tab |
+| `scorecard` | Measures how safely the project is run, for the [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/rakitra-apps/rakitra-waf) badge |
 
 ## Rust tests
 

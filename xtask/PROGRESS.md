@@ -96,6 +96,10 @@ The documentation is new (December 30, 2026), on the branch `feature/docs`. [`do
 
 The bugs that were found while writing the documentation are repaired (December 30, 2026). The most important: the TUI crashed when its window was closed, and signing in did not work with `pnpm dev`. The others are columns that were not in line, unclear or partly Indonesian messages, and three commands that crashed when only a part of their output was read. There are new tests for the crash, for the output that is cut off, and for the message of a failed connection.
 
+The repository got what people expect of an open source project (December 30, 2026): a fuller security policy, `SUPPORT.md`, `GOVERNANCE.md`, `CODEOWNERS`, settings for Dependabot, screenshots in the README, and a picture for links on social media. The screenshots show a real server with made-up data, and addresses that belong to nobody. Packages and the image now contain the licenses of all libraries and fonts, and a release only shows the notes of its own version. The licenses were collected on a Mac and the scripts were tried, but **the packages and the image were not built again**, because Docker did not start. The release workflow has still never run.
+
+Work on the OpenSSF badges started (December 30, 2026). New: a weekly Scorecard and CodeQL, a [roadmap](../ROADMAP.md), `CITATION.cff`, and `.bestpractices.json` with prepared answers for the Best Practices badge. The images in the Dockerfile are pinned by digest. A test with the Scorecard program gave the public repository 4.6 out of 10 before this work. Neither workflow has run yet, and the project is not registered for the Best Practices badge yet.
+
 ## Next
 
 1. Protect the `main` and `develop` branches on GitHub ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Only `main` can require the CI checks.
