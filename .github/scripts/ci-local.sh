@@ -6,7 +6,6 @@ set -u
 cd "$(dirname "$0")/../.." || exit 1
 
 logs=$(mktemp -d)
-failed=""
 left_out="eBPF (Linux only)"
 
 # Keeps going after a failure, so that one run shows everything that is wrong.
@@ -17,7 +16,7 @@ check() {
         echo "ok      $name"
     else
         echo "FAILED  $name, see $logs/$name.log"
-        failed="$failed $name"
+        echo "$name" >>"$logs/failed"
     fi
 }
 
@@ -68,9 +67,11 @@ fi
 
 check gitflow commits
 check format cargo fmt --all --check
-check dependencies cargo deny check
-check web web
+check dependencies cargo deny check &
+check web web &
 check clippy cargo clippy --workspace --all-targets --locked -- -D warnings
+wait
+# Alone: some tests are about time, and fail on a busy computer.
 check test sh .github/scripts/test.sh "$@"
 check release-check cargo xtask release-check
 if [ "$with_packages" = --packages ]; then
@@ -80,7 +81,7 @@ else
 fi
 
 echo "Left out: $left_out"
-[ -z "$failed" ] || {
-    echo "Failed:$failed"
+[ ! -e "$logs/failed" ] || {
+    echo "Failed: $(tr '\n' ' ' <"$logs/failed")"
     exit 1
 }
