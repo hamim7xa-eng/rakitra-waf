@@ -11,7 +11,7 @@ Run these in `web/`:
 | Command | What it does |
 |---|---|
 | `pnpm install` | Installs the packages |
-| `pnpm build` | Builds the panel into `web/dist`. Fails when the JavaScript for the first page is larger than 200 KB compressed |
+| `pnpm build` | Builds the panel into `web/dist`. Fails when the JavaScript for the first page is larger than 200 KB compressed. Also collects the licenses of the libraries in `web/dist/.vite/licenses.txt` |
 | `pnpm check` | Checks the types. A warning counts as an error |
 | `pnpm test` | Runs the tests |
 | `pnpm api` | Makes the types for the API again from `openapi.json` |

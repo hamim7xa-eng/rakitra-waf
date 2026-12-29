@@ -42,7 +42,17 @@ The program contains work by other people, with licenses that can be combined wi
 | Noto Sans and Noto Sans SC | SIL Open Font License 1.1 | Letters in PDF reports. The texts are next to the [fonts](../crates/rakitra-control/src/report/fonts) |
 | World map from Natural Earth | Public domain | Map on the home page of the panel |
 | Rust libraries | Apache-2.0, MIT, BSD, ISC, and similar | [deny.toml](../deny.toml) lists the licenses that are allowed, and `Cargo.lock` lists the libraries |
-| JavaScript libraries | See `web/pnpm-lock.yaml` | Web panel |
+| JavaScript libraries and Tailwind CSS | MIT and ISC | Web panel |
+
+The full license texts are in the file `THIRD-PARTY-LICENSES.txt`, which comes with every way to install:
+
+| Installed with | Where it is |
+|---|---|
+| `.deb`, or the offline package | `/usr/share/doc/rakitra-waf/` |
+| `.rpm` | `/usr/share/licenses/rakitra-waf/` |
+| Docker image | `/usr/share/doc/rakitra-waf/` |
+
+The build makes this file with [licenses.sh](../deploy/package/licenses.sh), so it always fits the version. It stops when a library has a license that is not allowed.
 
 These things are not included, because their licenses or terms differ. You download them yourself when you need them:
 

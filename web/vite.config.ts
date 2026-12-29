@@ -12,7 +12,8 @@ export default defineConfig({
     conditions: process.env.VITEST ? ['browser'] : undefined,
   },
   // The panel's CSP only allows its own files, so nothing may be inlined as data: URLs.
-  build: { assetsInlineLimit: 0, manifest: true },
+  // The licenses go into the packages, see scripts/licenses.js.
+  build: { assetsInlineLimit: 0, manifest: true, license: true },
   // The server refuses changes when Host and Origin differ, so Host has to stay as it is.
   server: { proxy: { '/api': { target: 'http://127.0.0.1:9180', changeOrigin: false } } },
   test: {

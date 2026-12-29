@@ -32,7 +32,7 @@ This example releases version 0.2.0.
    git switch -c release/0.2.0 develop
    ```
 
-2. Set `version = "0.2.0"` in `Cargo.toml`. In `CHANGELOG.md`, move the lines under `Unreleased` to a heading for the new version.
+2. Set `version = "0.2.0"` in `Cargo.toml`. In `CHANGELOG.md`, move the lines under `Unreleased` to a heading for the new version, such as `## [0.2.0] - 2027-01-31`. This text becomes the release notes. See them first with `sh .github/scripts/release-notes.sh 0.2.0`.
 3. Check that the features are ready for it:
 
    ```sh
@@ -50,9 +50,9 @@ This example releases version 0.2.0.
    ```
 
 6. Open a pull request from `main` into `develop`, so both have the same version.
-7. The workflow `release` now builds the packages for Intel, AMD, and ARM, signs their checksums, and makes a draft release on GitHub. Look at it, then publish it.
+7. The workflow `release` now builds the packages for Intel, AMD, and ARM, signs their checksums, and makes a draft release on GitHub with the notes of this version. A version such as `0.2.0-rc.1` is marked as a pre-release. Look at it, then publish it.
 
-The workflow stops when the tag is not on `main`, differs from the version in `Cargo.toml`, or when the variable with the release key is missing.
+The workflow stops when the tag is not on `main`, differs from the version in `Cargo.toml`, when `CHANGELOG.md` has no text for the version, or when the variable with the release key is missing.
 
 For an urgent fix, do the same with a branch `hotfix/0.2.1` that starts from `main`.
 
