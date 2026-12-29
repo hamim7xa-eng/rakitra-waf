@@ -5,6 +5,7 @@ use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use crate::harness::{BINARY, TRAVERSAL_RULE, Waf, eventually, free_addresses};
 
@@ -88,8 +89,17 @@ impl Tty {
     /// Presses keys, and waits for what they lead to.
     #[track_caller]
     pub fn press(&mut self, keys: &str, wanted: &str) -> &mut Self {
+        let before = self.text();
         self.keys.write_all(keys.as_bytes()).unwrap();
         self.keys.flush().unwrap();
+        // What is wanted can already be visible behind a window. Esc and a next key that arrive
+        // together are read as Alt and that key. Some windows stay open, so this may time out.
+        if keys == ESC {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while self.text() == before && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
         self.sees(wanted);
         self
     }
