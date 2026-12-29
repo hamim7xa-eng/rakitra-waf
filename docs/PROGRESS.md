@@ -86,6 +86,8 @@ Three tests of the TUI failed now and then, also on GitHub, because they pressed
 
 The checks of GitHub can now run on your own computer first, with `sh .github/scripts/ci-local.sh` (December 29, 2026). It passed on a Mac, with a real Valkey server and the test server of Let's Encrypt. The packages were not tried there, because Docker did not start, and the eBPF test only runs on Linux. The library that puts letters together in PDF reports is no longer maintained, so `harfrust` took its place. All texts of reports in Russian, Hindi, and Chinese came out exactly the same.
 
+The [README](../README.md) is new (December 29, 2026): the logo and badges at the top, what Rakitra WAF does in plain words, a quick start in five steps, measurements, and the avatars of all contributors. The avatars come from contrib.rocks, which reads them from GitHub, so new people appear by themselves once their work is on `main`. The commands of "Run from source" that start the server, block an attack, and list it were tried on a Mac with a debug build. The package installation was not tried again for this.
+
 **No native speaker has read the translations.** Answers of the AI Advisor and some technical messages of the server are still in English. `cargo deny` was not run, because it is not installed here; the licenses of all packages were compared with `deny.toml` by a script. The offline package now also has the licenses of the fonts, but was not built again.
 
 ## Next
