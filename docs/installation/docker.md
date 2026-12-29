@@ -4,22 +4,21 @@
 
 The Docker image has only the program, without a shell. It runs as a normal user (uid 65532) with a read-only file system. The same setup works with Podman.
 
-## Step 1: get the code
+The image is `ghcr.io/rakitra-apps/rakitra-waf`, for amd64 and arm64. `latest` is the newest version. On a server, use a version such as the ones on the [releases page](https://github.com/rakitra-apps/rakitra-waf/releases), without the `v`, so that you decide when to upgrade.
 
-There is no public image yet, so Compose builds it from the code:
+## Step 1: get the Compose file
+
+In a new folder, you do not need the rest of the code:
 
 ```sh
-git clone https://github.com/rakitra-apps/rakitra-waf.git
-cd rakitra-waf
+base=https://raw.githubusercontent.com/rakitra-apps/rakitra-waf/HEAD
+curl -fsSL -o compose.yaml "$base/deploy/docker/compose.yaml"
+curl -fsSL -o rakitra-waf.yaml "$base/examples/rakitra-waf.yaml"
 ```
 
 ## Step 2: write the configuration
 
-```sh
-cp examples/rakitra-waf.yaml deploy/docker/rakitra-waf.yaml
-```
-
-Open the copy in an editor and change the application at `apps`:
+Open `rakitra-waf.yaml` in an editor and change the application at `apps`:
 
 ```yaml
 apps:
@@ -42,12 +41,9 @@ Leave the ports in the file at 8080 and 8443. Compose connects them to ports 80 
 ## Step 3: start it
 
 ```sh
-cd deploy/docker
 docker compose up --detach
 docker compose exec rakitra-waf rakitra-waf status
 ```
-
-The first start builds the image, which takes a while.
 
 ## Step 4: use the CLI and TUI
 
@@ -65,7 +61,7 @@ Times are in UTC inside the container. Add `--time-zone Asia/Jakarta` after `rak
 
 The configuration file is mounted read-only. Commands and panel buttons that change it, such as `app add`, fail. Edit the file on the computer instead:
 
-1. Change `deploy/docker/rakitra-waf.yaml` in an editor.
+1. Change `rakitra-waf.yaml` in an editor.
 2. Check it: `docker compose exec rakitra-waf rakitra-waf config check`
 3. Use it: `docker compose exec rakitra-waf rakitra-waf reload`
 
@@ -89,7 +85,7 @@ The panel only accepts connections from inside the container. To open it from yo
 
 2. Add the port in `compose.yaml`: `ports: ["80:8080", "443:8443", "9443:9443"]`
 3. Run `docker compose up --detach` again.
-4. Open `https://waf.example.com:9443`. The browser warns about the certificate unless you [set your own](../configuration/server.md#remote-access).
+4. Open `https://waf.example.com:9443`. The browser warns about the certificate unless you use Let's Encrypt with [`acme: true`](../configuration/server.md#remote-access) or your own.
 
 Docker can hide the address of the visitor. Test from a computer that is not in `allow` that it cannot connect.
 
@@ -97,12 +93,14 @@ Docker can hide the address of the visitor. Test from a computer that is not in 
 
 The volume `data` holds the database, certificates, and secrets. `docker compose down` keeps it. `docker compose down --volumes` deletes it.
 
-To update, get the new code and build again:
+To update, change the version in `compose.yaml` if you use one, then:
 
 ```sh
-git pull
-docker compose up --detach --build
+docker compose pull
+docker compose up --detach
 ```
+
+To run your own code instead, build the image in the repository with `docker build -f deploy/docker/Dockerfile -t rakitra-waf .`, and use `image: rakitra-waf`.
 
 The `update` commands do not work in a container, because its file system is read-only.
 

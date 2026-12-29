@@ -24,11 +24,11 @@ use crate::{Server, ask, print};
 #[derive(Debug, Args)]
 pub struct Agreed {
     #[command(flatten)]
-    consent: Consent,
+    pub(crate) consent: Consent,
     #[command(flatten)]
-    loosening: Loosening,
+    pub(crate) loosening: Loosening,
     #[command(flatten)]
-    server: Server,
+    pub(crate) server: Server,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]

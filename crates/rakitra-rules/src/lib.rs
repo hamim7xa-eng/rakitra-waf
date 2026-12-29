@@ -44,7 +44,7 @@ pub use custom::{ConditionConfig, parse_network};
 pub use day::Day;
 pub use edit::{
     app_text, edit_acme, edit_advisor, edit_app, edit_backup, edit_data, edit_geoip,
-    edit_integrations, edit_rule, rule_text,
+    edit_integrations, edit_remote, edit_rule, rule_text,
 };
 pub use integrations::{
     AddressConfig, Integrations, MetricsConfig, NotificationsConfig, SyslogConfig, SyslogFormat,

@@ -39,15 +39,45 @@ To create the account in the browser instead, run `sudo rakitra-waf init --web`.
 
 ## Step 2: open the web panel
 
-The panel is at `http://127.0.0.1:9180` and only accepts connections from the server itself. From your own computer, open a tunnel with SSH:
+Choose one of two ways.
+
+### On your own domain
+
+1. Make a DNS record, such as `waf.example.com`, that points to the server. Let visitors use other domains for your applications.
+2. Open port 9443 in the firewall of the server. Port 80 has to be open to the internet too, because Let's Encrypt checks the domain there.
+3. Open the panel. Replace `203.0.113.7` with your own IP address, or the network of your office or VPN:
+
+   ```sh
+   sudo rakitra-waf panel open waf.example.com --accept-terms --allow 203.0.113.7
+   sudo systemctl restart rakitra-waf
+   ```
+
+   `--accept-terms` means that you accept the [terms of Let's Encrypt](https://letsencrypt.org/repository/). It is needed once per server. You see the lines that change in the configuration file, and have to agree that the panel becomes reachable.
+
+4. Look at the state. The certificate comes within two minutes or so:
+
+   ```sh
+   sudo rakitra-waf panel status
+   ```
+
+5. Open `https://waf.example.com:9443`, and sign in with your email address, your password, and a code from the app.
+
+> [!NOTE]
+> With a CDN such as Cloudflare, set the record to "DNS only". Its proxy does not pass port 9443 on, and `--allow` would see the addresses of the CDN.
+
+[All options](../tutorial/cli/getting-started.md#panel-open), for example for your own certificate, are in the CLI tutorial.
+
+### With an SSH tunnel
+
+Nothing has to be opened. The panel is at `http://127.0.0.1:9180` and only accepts connections from the server itself. From your own computer:
 
 ```sh
 ssh -L 9180:127.0.0.1:9180 you@your-server
 ```
 
-Leave this window open, and open <http://127.0.0.1:9180> in your browser. Sign in with your email address, your password, and a code from the app.
+Leave this window open, and open <http://127.0.0.1:9180> in your browser.
 
-You can also do everything on the command line, or in the terminal interface with `sudo rakitra-waf tui`. To open the panel without a tunnel, set up [remote access](../configuration/server.md#remote-access).
+You can also do everything on the command line, or in the terminal interface with `sudo rakitra-waf tui`.
 
 ## Step 3: add your application
 

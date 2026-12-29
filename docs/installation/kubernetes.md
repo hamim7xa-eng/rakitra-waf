@@ -12,15 +12,12 @@ A Helm chart installs Rakitra WAF in a cluster. It was tested on `kind` and on `
 | Ingress controller | Reads `Ingress` objects and makes an application of each | Many applications, managed by teams |
 | Sidecar | Runs in the same pod as one application | One application that must be protected inside the cluster too |
 
-## Step 1: build and push the image
+## Step 1: choose a version
 
-There is no public image yet. Replace the registry with yours:
+The chart is at `oci://ghcr.io/rakitra-apps/charts/rakitra-waf`, and uses the image `ghcr.io/rakitra-apps/rakitra-waf` of the same version. Take one from the [releases page](https://github.com/rakitra-apps/rakitra-waf/releases), without the `v`. Helm needs it for a pre-release, such as `0.1.0-alpha.1`:
 
 ```sh
-git clone https://github.com/rakitra-apps/rakitra-waf.git
-cd rakitra-waf
-docker build -f deploy/docker/Dockerfile -t registry.example.com/rakitra-waf:0.1.0 .
-docker push registry.example.com/rakitra-waf:0.1.0
+VERSION=0.1.0-alpha.1
 ```
 
 ## Step 2, as a gateway
@@ -28,9 +25,6 @@ docker push registry.example.com/rakitra-waf:0.1.0
 Write `my-values.yaml`:
 
 ```yaml
-image:
-  repository: registry.example.com/rakitra-waf
-  tag: "0.1.0"
 persistence:
   enabled: true
 config:
@@ -43,7 +37,8 @@ config:
 Install it:
 
 ```sh
-helm install waf deploy/helm/rakitra-waf --values my-values.yaml
+helm install waf oci://ghcr.io/rakitra-apps/charts/rakitra-waf --version "$VERSION" \
+  --values my-values.yaml
 ```
 
 The chart has a service of type `LoadBalancer` on ports 80 and 443. `kubectl get service` shows its address.
@@ -51,8 +46,7 @@ The chart has a service of type `LoadBalancer` on ports 80 and 443. `kubectl get
 ## Step 2, as an Ingress controller
 
 ```sh
-helm install waf deploy/helm/rakitra-waf \
-  --set image.repository=registry.example.com/rakitra-waf --set image.tag=0.1.0 \
+helm install waf oci://ghcr.io/rakitra-apps/charts/rakitra-waf --version "$VERSION" \
   --set ingressController.enabled=true
 ```
 
@@ -87,9 +81,6 @@ Rakitra WAF and your application share a pod, so the upstream is `127.0.0.1`:
 
 ```yaml
 mode: sidecar
-image:
-  repository: registry.example.com/rakitra-waf
-  tag: "0.1.0"
 sidecar:
   containers:
     - name: app
@@ -118,7 +109,7 @@ While `port-forward` runs, the panel is at `http://127.0.0.1:9180`.
 | Value | Default | Meaning |
 |---|---|---|
 | `mode` | `gateway` | `gateway` or `sidecar` |
-| `image.repository` | `rakitra-waf` | Your image |
+| `image.repository` | `ghcr.io/rakitra-apps/rakitra-waf` | The image |
 | `image.tag` | empty | Version of the image. Empty means the version of the chart |
 | `image.pullPolicy` | `IfNotPresent` | When Kubernetes downloads the image |
 | `imagePullSecrets` | `[]` | Secrets for a private registry |

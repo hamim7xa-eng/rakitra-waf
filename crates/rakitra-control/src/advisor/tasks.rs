@@ -71,7 +71,7 @@ pub(super) struct Tasks {
 }
 
 /// Titles of `doctor.rs`: what to do, and the word before the application.
-const ACTIONS: [(&str, &str, &str); 25] = [
+const ACTIONS: [(&str, &str, &str); 26] = [
     (
         "The upstream uses a public address",
         "Close the direct way",
@@ -130,6 +130,11 @@ const ACTIONS: [(&str, &str, &str); 25] = [
         "Exceptions expiring soon",
         "Look at the exceptions that end soon",
         "of",
+    ),
+    (
+        "The panel has no certificate from Let's Encrypt yet",
+        "Get the certificate of this panel from Let's Encrypt",
+        "for",
     ),
     (
         "The remote access certificate is about to expire",

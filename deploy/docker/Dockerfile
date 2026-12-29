@@ -1,7 +1,8 @@
 # From the repository root:
 #   Image   : docker build -f deploy/docker/Dockerfile -t rakitra-waf .
 #   Packages: docker build -f deploy/docker/Dockerfile --target packages --output dist .
-#   Offline: docker build -f deploy/docker/Dockerfile --target offline --output dist/offline .
+#   Offline : docker build -f deploy/docker/Dockerfile --target offline --output dist/offline .
+#   Alpine  : docker build -f deploy/docker/Dockerfile --target apk --output dist/apk .
 # The images are pinned by digest, and Dependabot updates them.
 # For a release, add --build-arg RAKITRA_WAF_RELEASE_KEY="$(cat release.pub)".
 
@@ -34,7 +35,6 @@ ARG RAKITRA_WAF_RELEASE_KEY=""
 # Empty means all cores. Lower it if the build runs out of memory.
 ARG JOBS=""
 RUN cargo build --release --locked --package rakitra-waf ${JOBS:+--jobs "$JOBS"}
-RUN mkdir -p /out/run/rakitra-waf /out/var/lib/rakitra-waf
 
 FROM build AS package
 COPY --from=licenses /THIRD-PARTY-LICENSES.txt target/THIRD-PARTY-LICENSES.txt
@@ -59,23 +59,38 @@ COPY --from=web /src/web/dist web/dist
 ARG RAKITRA_WAF_RELEASE_KEY=""
 ARG JOBS=""
 RUN cargo build --release --locked --package rakitra-waf ${JOBS:+--jobs "$JOBS"}
+RUN mkdir -p /out/run/rakitra-waf /out/var/lib/rakitra-waf
+
+FROM musl AS offline-package
 COPY --from=web /src/sbom-web.cdx.json /tmp/sbom-web.cdx.json
 COPY --from=licenses /THIRD-PARTY-LICENSES.txt target/THIRD-PARTY-LICENSES.txt
 RUN sh deploy/package/tarball.sh /dist /tmp/sbom-web.cdx.json
 
 FROM scratch AS offline
-COPY --from=musl /dist/ /
+COPY --from=offline-package /dist/ /
+
+FROM ghcr.io/goreleaser/nfpm:v2.49.2@sha256:e99e1949b642d2062086ad5d26e83259ff063ee5e05d7dfec2d031af6d3e9c61 AS nfpm
+
+FROM musl AS alpine-package
+COPY --from=licenses /THIRD-PARTY-LICENSES.txt target/THIRD-PARTY-LICENSES.txt
+COPY --from=nfpm /usr/bin/nfpm /usr/bin/nfpm
+RUN sh deploy/package/apk/build.sh /apk
+
+FROM scratch AS apk
+COPY --from=alpine-package /apk/ /
 
 # Must stay last: this is what gets built without --target.
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
+# The static program needs no libraries, so there is only a list of authorities and a user.
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 LABEL org.opencontainers.image.title="Rakitra WAF" \
       org.opencontainers.image.description="Self-hosted web application firewall" \
+      org.opencontainers.image.source="https://github.com/rakitra-apps/rakitra-waf" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
-COPY --from=build /src/target/release/rakitra-waf /usr/bin/rakitra-waf
+COPY --from=musl /src/target/release/rakitra-waf /usr/bin/rakitra-waf
 COPY LICENSE /usr/share/doc/rakitra-waf/LICENSE
 COPY --from=licenses /THIRD-PARTY-LICENSES.txt /usr/share/doc/rakitra-waf/THIRD-PARTY-LICENSES.txt
-COPY --from=build --chown=nonroot:nonroot /out/run/rakitra-waf /run/rakitra-waf
-COPY --from=build --chown=nonroot:nonroot /out/var/lib/rakitra-waf /var/lib/rakitra-waf
+COPY --from=musl --chown=nonroot:nonroot /out/run/rakitra-waf /run/rakitra-waf
+COPY --from=musl --chown=nonroot:nonroot /out/var/lib/rakitra-waf /var/lib/rakitra-waf
 VOLUME /var/lib/rakitra-waf
 EXPOSE 8080 8443
 ENTRYPOINT ["/usr/bin/rakitra-waf"]

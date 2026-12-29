@@ -60,7 +60,7 @@ Attacks that still get through most often are email injection, some NoSQL and sh
 
 ## What is not finished
 
-The project is in pre-alpha. The functions work in tests, but have not been proven on real servers. There are no ready-made downloads yet, so you build the packages yourself. [Progress](../xtask/PROGRESS.md) lists what was tested and what was not, and [Known limits](development/architecture.md#known-limits) lists what does not work or works differently than you may expect.
+The project is in pre-alpha. The functions work in tests, but have not been proven on real servers. [Progress](../xtask/PROGRESS.md) lists what was tested and what was not, and [Known limits](development/architecture.md#known-limits) lists what does not work or works differently than you may expect.
 
 ---
 

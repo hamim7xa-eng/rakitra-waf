@@ -345,6 +345,14 @@ impl<'a> Client<'a> {
         self.get("/api/v1/integrations").await
     }
 
+    pub async fn remote_access(&self) -> Result<Option<RemoteAccess>, ClientError> {
+        self.get("/api/v1/remote-access").await
+    }
+
+    pub async fn set_remote_access(&self, change: &RemoteChange) -> Result<Plan, ClientError> {
+        self.post("/api/v1/remote-access", change).await
+    }
+
     pub async fn set_metrics(&self, change: &MetricsChange) -> Result<MetricsPlan, ClientError> {
         self.post("/api/v1/integrations/metrics", change).await
     }

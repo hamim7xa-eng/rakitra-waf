@@ -149,6 +149,15 @@ jobs:
         run: |
           docker run --rm --network none -v "$PWD/dist/offline:/dist:ro" \
             -v "$PWD/deploy/package:/test:ro" almalinux:9 sh /test/test.sh offline
+      - name: Build the Alpine package
+        run: docker build -f deploy/docker/Dockerfile --target apk --output dist/apk .
+      - name: Install from the package repositories
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq apt-utils createrepo-c
+          mkdir files
+          cp dist/*.deb dist/*.rpm dist/offline/*.tar.gz dist/apk/*.apk files/
+          sh deploy/site/test.sh files
 
   release-check:
     runs-on: ubuntu-latest

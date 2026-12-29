@@ -104,6 +104,8 @@ People can now sponsor the project through [GitHub Sponsors](https://github.com/
 
 The repository now has a [Code of Conduct](../CODE_OF_CONDUCT.md), and forms for bugs, normal requests that are blocked, and feature requests (December 30, 2026). The form for a new issue sends security problems to the private report.
 
+Installing gets easier (December 30, 2026), on the branch `feature/easy-install`. `https://waf.rakitra.app` will have an install script and signed repositories for `apt`, `dnf`, and `apk`. There is a new package for Alpine, and the image and Helm chart go to `ghcr.io`. The panel can be opened on a domain with one command, `rakitra-waf panel open`, and gets its certificate from Let's Encrypt. For now this command is only in the CLI and the API, not in the panel and the TUI. The website, the keys, and the first release do not exist yet, so the install line only works after the first release.
+
 ## Next
 
 1. Require the CI checks for `main` on GitHub ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Both branches are already protected against direct pushes, force pushes, and deletion.

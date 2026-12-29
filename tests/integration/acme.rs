@@ -7,6 +7,7 @@
 //! RAKITRA_WAF_TEST_PEBBLE=$(go env GOPATH)/bin cargo test -p rakitra-waf -- --ignored
 //! ```
 
+use std::net::SocketAddr;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -27,13 +28,14 @@ impl Drop for Process {
 }
 
 fn served_certificate(waf: &Waf) -> Option<X509> {
+    certificate_at(waf.tls, "shop.test")
+}
+
+fn certificate_at(address: SocketAddr, name: &str) -> Option<X509> {
     let mut connector = SslConnector::builder(SslMethod::tls()).unwrap();
     // Pebble makes up a new root each time. The names are checked below instead.
     connector.set_verify(SslVerifyMode::NONE);
-    let stream = connector
-        .build()
-        .connect("shop.test", connect(waf.tls))
-        .ok()?;
+    let stream = connector.build().connect(name, connect(address)).ok()?;
     stream.ssl().peer_certificate()
 }
 
@@ -41,71 +43,75 @@ fn served_certificate(waf: &Waf) -> Option<X509> {
 #[ignore = "needs Pebble, see the top of this file"]
 fn obtains_and_keeps_a_certificate() {
     let tools = PathBuf::from(std::env::var_os("RAKITRA_WAF_TEST_PEBBLE").unwrap());
-    let [directory, management, dns] = free_addresses();
+    let [directory, management, dns, panel] = free_addresses();
     let mut processes = Vec::new();
-    let waf = Waf::launch(|setup| {
-        let authority = Authority::new();
-        let ca = authority.write(&setup.directory);
-        let (certificate, key) = authority.issue(&setup.directory, "pebble", &["localhost"]);
-        let config = serde_json::json!({ "pebble": {
-            "listenAddress": directory.to_string(),
-            "managementListenAddress": management.to_string(),
-            "certificate": certificate,
-            "privateKey": key,
-            "httpPort": setup.proxy.port(),
-            "tlsPort": 1,
-            "profiles": { "default": { "description": "", "validityPeriod": 7_776_000 } },
-        }});
-        let path = setup.directory.join("pebble.json");
-        std::fs::write(&path, config.to_string()).unwrap();
-        let dns_server = Command::new(tools.join("pebble-challtestsrv"))
-            .args([
-                "-defaultIPv4",
-                "127.0.0.1",
-                "-defaultIPv6",
-                "",
-                "-http01",
-                "",
-                "-https01",
-                "",
-            ])
-            .args([
-                "-tlsalpn01",
-                "",
-                "-doh",
-                "",
-                "-management",
-                "",
-                "-dnsserver",
-                &dns.to_string(),
-            ])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-        processes.push(Process(dns_server.unwrap()));
-        let pebble = Command::new(tools.join("pebble"))
-            .arg("-config")
-            .arg(&path)
-            .args(["-dnsserver", &dns.to_string()])
-            .env("PEBBLE_VA_NOSLEEP", "1")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-        processes.push(Process(pebble.unwrap()));
-        assert!(eventually(
-            || std::net::TcpStream::connect(directory).is_ok()
-        ));
-        format!(
-            "acme: {{accept_terms: true, directory: 'https://localhost:{}/dir', ca: '{}', \
+    let remote = format!(", remote: {{listen: '{panel}', names: [waf.test], acme: true}}");
+    let waf = Waf::launch_with(
+        |_| remote,
+        |setup| {
+            let authority = Authority::new();
+            let ca = authority.write(&setup.directory);
+            let (certificate, key) = authority.issue(&setup.directory, "pebble", &["localhost"]);
+            let config = serde_json::json!({ "pebble": {
+                "listenAddress": directory.to_string(),
+                "managementListenAddress": management.to_string(),
+                "certificate": certificate,
+                "privateKey": key,
+                "httpPort": setup.proxy.port(),
+                "tlsPort": 1,
+                "profiles": { "default": { "description": "", "validityPeriod": 7_776_000 } },
+            }});
+            let path = setup.directory.join("pebble.json");
+            std::fs::write(&path, config.to_string()).unwrap();
+            let dns_server = Command::new(tools.join("pebble-challtestsrv"))
+                .args([
+                    "-defaultIPv4",
+                    "127.0.0.1",
+                    "-defaultIPv6",
+                    "",
+                    "-http01",
+                    "",
+                    "-https01",
+                    "",
+                ])
+                .args([
+                    "-tlsalpn01",
+                    "",
+                    "-doh",
+                    "",
+                    "-management",
+                    "",
+                    "-dnsserver",
+                    &dns.to_string(),
+                ])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn();
+            processes.push(Process(dns_server.unwrap()));
+            let pebble = Command::new(tools.join("pebble"))
+                .arg("-config")
+                .arg(&path)
+                .args(["-dnsserver", &dns.to_string()])
+                .env("PEBBLE_VA_NOSLEEP", "1")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn();
+            processes.push(Process(pebble.unwrap()));
+            assert!(eventually(
+                || std::net::TcpStream::connect(directory).is_ok()
+            ));
+            format!(
+                "acme: {{accept_terms: true, directory: 'https://localhost:{}/dir', ca: '{}', \
              storage: '{}'}}\n\
              apps: [{{name: shop, domains: [shop.test, www.shop.test], upstreams: ['{}'], \
              tls: {{acme: true}}}}]",
-            directory.port(),
-            ca.display(),
-            setup.directory.join("acme").display(),
-            setup.upstream
-        )
-    });
+                directory.port(),
+                ca.display(),
+                setup.directory.join("acme").display(),
+                setup.upstream
+            )
+        },
+    );
 
     // Without a certificate the site stays reachable over HTTP.
     assert!(served_certificate(&waf).is_none());
@@ -136,6 +142,19 @@ fn obtains_and_keeps_a_certificate() {
     );
     let file = std::fs::metadata(stored.join("shop.pem")).unwrap();
     assert_eq!(file.permissions().mode() & 0o777, 0o600);
+
+    // The panel starts with its own certificate, and takes the issued one within a minute.
+    let issued = || {
+        let served = certificate_at(panel, "waf.test").unwrap();
+        served.issued(&served) != openssl::x509::X509VerifyResult::OK
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
+    while !issued() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    let status = String::from_utf8(waf.cli(&["panel", "status"]).stdout).unwrap();
+    assert!(issued(), "{status}\n{}", waf.logs());
+    assert!(status.contains("from Let's Encrypt"), "{status}");
 
     // The stored certificate is used again instead of ordering a new one.
     assert!(waf.cli(&["reload"]).status.success());

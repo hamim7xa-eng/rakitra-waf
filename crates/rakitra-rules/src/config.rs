@@ -183,7 +183,10 @@ pub struct RemoteConfig {
     pub listen: SocketAddr,
     /// Domains and addresses that people use to get here. Other names are refused.
     pub names: Vec<String>,
-    /// Without certificate and key, the server makes its own.
+    /// Get a certificate for the names with the settings under `acme`.
+    #[serde(default)]
+    pub acme: bool,
+    /// Without certificate, key, and `acme`, the server makes its own.
     #[serde(default)]
     pub certificate: Option<PathBuf>,
     #[serde(default)]

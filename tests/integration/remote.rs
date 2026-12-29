@@ -245,3 +245,43 @@ fn other_addresses_do_not_get_an_answer() {
     waf.stop();
     drop(idle);
 }
+
+#[test]
+fn one_command_opens_and_closes_the_panel() {
+    let [address] = free_addresses();
+    let waf = Waf::launch(|setup| {
+        format!(
+            "apps: [{{name: shop, domains: [shop.test], upstreams: ['{}'], mode: block}}]\n\
+             {TRAVERSAL_RULE}",
+            setup.upstream
+        )
+    });
+    assert!(eventually(|| waf
+        .cli(&["panel", "status"])
+        .status
+        .success()));
+    let listen = address.to_string();
+    let open = |more: &[&str]| {
+        let mut arguments = vec!["panel", "open", "waf.shop.test", "--listen", &listen];
+        arguments.extend(more);
+        waf.cli(&arguments)
+    };
+    let refused = open(&["--yes"]);
+    let error = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(error.contains("accept the terms"), "{error}");
+
+    let agreed = ["--accept-terms", "--allow", "127.0.0.1", "--yes"];
+    let done = open(&agreed);
+    assert!(done.status.success(), "{done:?}");
+    let yaml = std::fs::read_to_string(waf.config()).unwrap();
+    assert!(yaml.contains("waf.shop.test"), "{yaml}");
+    let status = waf.ask(&["panel", "status"]);
+    let url = format!("https://waf.shop.test:{}", address.port());
+    assert_eq!(status["urls"][0], url, "{status}");
+    assert_eq!(status["allow"][0], "127.0.0.1/32");
+    assert_eq!(status["acme"], true);
+
+    assert!(waf.cli(&["panel", "close", "--yes"]).status.success());
+    let status = String::from_utf8(waf.cli(&["panel", "status"]).stdout).unwrap();
+    assert!(status.starts_with("Closed"), "{status}");
+}

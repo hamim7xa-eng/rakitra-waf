@@ -37,6 +37,7 @@ Read [Getting started](getting-started.md) first. It explains how to connect, ho
 | [`init`](getting-started.md#init) | Create the first admin |
 | [`status`](getting-started.md#status) | Is the service running? |
 | [`login`](getting-started.md#login), [`logout`](getting-started.md#logout) | Use another server |
+| [`panel`](getting-started.md#panel-open) | Open the web panel on a domain |
 | [`tui`](getting-started.md#tui) | Open the terminal interface |
 | [`completions`](getting-started.md#completions) | Complete commands with Tab |
 | [`app`](applications.md) | Applications |

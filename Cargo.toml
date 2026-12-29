@@ -107,8 +107,9 @@ expect_used = "deny"
 debug = "line-tables-only"
 
 [profile.release]
-lto = "thin"
-codegen-units = 4
+# Slower to build, but the program is smaller.
+lto = "fat"
+codegen-units = 1
 strip = "symbols"
 # The engine relies on unwinding to turn a panic into a rejected request.
 panic = "unwind"
