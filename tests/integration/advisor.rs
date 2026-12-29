@@ -505,6 +505,10 @@ fn answers_in_the_tui() {
     tty.sees("Probably a real visitor")
         .sees("[e] open the form");
     tty.press("y", "You said yes.");
+    // It is thanked for before the server has it.
+    assert!(eventually(|| !answering
+        .received("answers/a1/feedback")
+        .is_empty()));
     assert_eq!(
         answering.received("answers/a1/feedback"),
         [json!({ "helped": true })]

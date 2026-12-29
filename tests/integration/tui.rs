@@ -86,9 +86,11 @@ impl Tty {
         self
     }
 
-    /// Presses keys, and waits for what they lead to.
+    /// Presses keys, and waits for what they lead to. A page shows its title and keys before it
+    /// has its data, and most keys do nothing until then.
     #[track_caller]
     pub fn press(&mut self, keys: &str, wanted: &str) -> &mut Self {
+        self.no_longer_sees("Loading…");
         let before = self.text();
         self.keys.write_all(keys.as_bytes()).unwrap();
         self.keys.flush().unwrap();
@@ -251,14 +253,13 @@ fn adds_an_application_and_rules() {
     tty.keys
         .write_all(format!("fresh.test\t{upstream}\tfresh\r").as_bytes())
         .unwrap();
-    assert!(eventually(|| {
-        let loading = tty.text().contains("the choices are not loaded yet");
-        if loading {
+    eventually(|| {
+        if tty.text().contains("the choices are not loaded yet") {
             tty.keys.write_all(b"\r").unwrap();
-            std::thread::sleep(std::time::Duration::from_millis(500));
+            std::thread::sleep(Duration::from_millis(500));
         }
-        !loading
-    }));
+        tty.text().contains("Also watched for")
+    });
     tty.sees("Also watched for").sees("connected");
     tty.press("\r", "Certificate").press("\r", "Attacks");
     tty.press("\r", "[Enter] apply")
@@ -274,6 +275,8 @@ fn adds_an_application_and_rules() {
         waf.ask(&["rule", "show", "deny-example"])["settings"]["score"],
         9
     );
+    // The list is asked for again after a change, and the new rule is not in the old one.
+    tty.sees("Block access to the example path");
     // Tries it on a request that is not sent anywhere.
     tty.press("/deny\r\r", "[t] test")
         .press("t", "not sent anywhere");

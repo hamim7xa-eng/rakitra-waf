@@ -244,10 +244,23 @@ pub fn temporary_directory() -> PathBuf {
     path
 }
 
+/// Addresses that nothing listens on. Their ports are below the ones that systems give to outgoing
+/// connections, so that nobody else gets them while a server starts, or starts again.
 pub fn free_addresses<const N: usize>() -> [SocketAddr; N] {
-    // All are held open together, so that they differ.
-    let listeners: [_; N] = std::array::from_fn(|_| TcpListener::bind("127.0.0.1:0").unwrap());
-    listeners.map(|listener| listener.local_addr().unwrap())
+    const FIRST: u32 = 12_000;
+    const COUNT: u32 = 20_000;
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    std::array::from_fn(|_| {
+        // Tests that run at the same time in another process start somewhere else.
+        let start = std::process::id().wrapping_mul(127);
+        let free = (0..COUNT).find_map(|_| {
+            let number = start.wrapping_add(NEXT.fetch_add(1, Ordering::SeqCst));
+            let port = u16::try_from(FIRST + number % COUNT).unwrap();
+            let listener = TcpListener::bind(("127.0.0.1", port)).ok()?;
+            listener.local_addr().ok()
+        });
+        free.expect("a free port")
+    })
 }
 
 /// Waits up to 15 seconds for something to become true.
