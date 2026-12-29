@@ -1,10 +1,14 @@
 name: CI
 
+# Only for releases and hotfixes, which go into main. Work for develop is checked on your own
+# computer with .github/scripts/ci-local.sh, or by starting this by hand under Actions.
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
     tags: ["v*"]
   pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read

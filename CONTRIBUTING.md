@@ -1,6 +1,6 @@
 # Contributing
 
-These rules apply to every change, including changes by maintainers. They are checked by Git hooks on your machine and by CI on every pull request.
+These rules apply to every change, including changes by maintainers. They are checked by Git hooks and a script on your machine, and by CI for every release.
 
 ## Set up
 
@@ -69,7 +69,7 @@ Sign off every commit with `git commit --signoff` (or `-s`). By doing so you sta
 1. Branch from the right place (see the table), and keep the change focused on one thing.
 2. Run the checks below.
 3. Open a pull request into the right branch and fill in the template.
-4. At least one other person reviews it. All CI checks must pass.
+4. At least one other person reviews it. For `develop`, the checks below must pass on your machine. For `main`, all CI checks must pass.
 
 ```sh
 sh .github/scripts/ci-local.sh
@@ -81,6 +81,8 @@ This runs the checks of CI on your machine, with the same tests. Commit first, b
 - Set `RAKITRA_WAF_TEST_PEBBLE` to the folder with `pebble` and `pebble-challtestsrv`.
 
 Add `--packages` to also build and try the packages with Docker. The eBPF test only runs on Linux, so only CI runs it, see [ebpf/README.md](ebpf/README.md).
+
+CI on GitHub only runs for releases and hotfixes: on pull requests into `main`, on `main` itself, and on version tags. For a change that your machine cannot check, such as eBPF or packages, start it by hand: `gh workflow run ci.yml --ref <branch>`.
 
 Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
 
@@ -98,7 +100,7 @@ Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
 Git hooks can be skipped, so the rules are also enforced on GitHub. Set this up once under **Settings › Branches** (or **Rules**) for both `main` and `develop`:
 
 - Require a pull request with at least one approval.
-- Require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `ebpf`, `web`, `dependencies`, `packages`, and `release-check` (matrix jobs appear once per system).
+- For `main` only, require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `ebpf`, `web`, `dependencies`, `packages`, and `release-check` (matrix jobs appear once per system). Do not require them for `develop`: CI does not run there, so its pull requests could never be merged.
 - Block force pushes and deletions.
 
 Under **Settings › General**, allow merge commits only, and set `develop` as the default branch.
