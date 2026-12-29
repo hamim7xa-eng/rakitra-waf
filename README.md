@@ -14,6 +14,7 @@
 See why a request was flagged, try a change on recorded traffic first, and undo it when needed.
 
 [![CI](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml?query=branch%3Amain)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/19031/badge)](https://www.bestpractices.dev/projects/19031)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rakitra-apps/rakitra-waf/badge)](https://scorecard.dev/viewer/?uri=github.com/rakitra-apps/rakitra-waf)
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](xtask/PROGRESS.md)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
