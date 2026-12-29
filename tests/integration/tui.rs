@@ -287,7 +287,9 @@ fn duplicates_an_application_and_writes_what_it_shows_to_files() {
     let mut tty = Tty::open(&waf, 80, "");
     tty.sees("● Online");
 
-    tty.press("2", "shop.test").press("\r", "[Overview]");
+    tty.press("2", "shop.test")
+        .press("\r", "[Overview]")
+        .sees("● Answers");
     tty.press("c", "Duplicate shop");
     tty.press(&format!("branch{DOWN}branch.test\r"), "[Enter] apply");
     tty.press("\r", "✓ Applied as version 2.");
@@ -367,7 +369,8 @@ fn sets_metrics_and_syslog() {
     tty.press(&format!("\u{15}{metrics}{DOWN}{RIGHT}\r"), "+  token_file:");
     tty.press("\r", "not be shown again").sees("rwm_");
     tty.press("\r", "Ready to be read").sees("required");
-    tty.press("6\t\t", "[Notifications]");
+    // The tab is there before its list is, and keys do nothing until then.
+    tty.press("6\t\t", "[Notifications]").sees("Telegram");
     tty.press(&format!("{DOWN}{DOWN}{DOWN}\r"), "Log server (SIEM)");
     tty.press(&format!("{siem}{DOWN}{RIGHT}\r"), "+  protocol: tcp");
     // Nobody listens there.
@@ -417,7 +420,9 @@ fn makes_and_restores_a_backup() {
     let waf = Waf::start("block");
     let mut tty = Tty::open(&waf, 80, "");
     tty.sees("● Online");
-    tty.press("5\t\t\t", "[Backup]");
+    // The tab is there before its content is, and keys do nothing until then.
+    tty.press("5\t\t\t", "[Backup]")
+        .sees("Backups are not set up yet");
     tty.press("s", "Repeat");
     let passphrase = "passphrase used for tests";
     let typed = format!("{DOWN}{DOWN}{passphrase}{DOWN}{passphrase}\r");
@@ -426,7 +431,8 @@ fn makes_and_restores_a_backup() {
     tty.press("\r", "set");
     tty.press("n", "one encrypted");
     tty.press("\r", "created.");
-    tty.press("\r", "rakitra-waf-20");
+    // The message names the file too, so wait for the list.
+    tty.press("\r", "The newest backup is from");
     tty.press("r", "The one used when the backup was made");
     tty.press(&format!("{passphrase}\r"), "Type restore");
     tty.press("restore\r", "The restore is ready");
