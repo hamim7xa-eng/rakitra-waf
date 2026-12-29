@@ -44,7 +44,7 @@ jobs:
         with: { persist-credentials: false }
       - name: Build the packages
         env:
-          # Public key that checks updates. See "Making a release" in docs/RELEASING.md.
+          # Public key that checks updates. See docs/development/releasing.md.
           RELEASE_KEY: ${{ vars.RAKITRA_WAF_RELEASE_KEY }}
         run: |
           [ -n "$RELEASE_KEY" ] || { echo "::error::The RAKITRA_WAF_RELEASE_KEY variable is not set"; exit 1; }

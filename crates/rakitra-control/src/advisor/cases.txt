@@ -1,4 +1,4 @@
-# Made-up requests with a known answer, for measuring the AI Advisor (docs/AI-ADVISOR.md, section 8).
+# Made-up requests with a known answer, for measuring the AI Advisor (docs/development/testing.md).
 #
 #   attack | visitor | unclear | misleading   METHOD   target
 #     body    what was sent. JSON, XML, or a form by how it begins

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! "What should I do first?" on made-up servers (docs/AI-ADVISOR.md, section 8). `cargo xtask
+//! "What should I do first?" on made-up servers (docs/development/testing.md). `cargo xtask
 //! advisor --question next` runs `measure_next` with a real model, which costs money. The other
 //! tests need nobody.
 

@@ -1,0 +1,117 @@
+# Docker
+
+[Rakitra WAF documentation](../README.md) › [Installation](README.md)
+
+The Docker image has only the program, without a shell. It runs as a normal user (uid 65532) with a read-only file system. The same setup works with Podman.
+
+## Step 1: get the code
+
+There is no public image yet, so Compose builds it from the code:
+
+```sh
+git clone https://github.com/rakitra-apps/rakitra-waf.git
+cd rakitra-waf
+```
+
+## Step 2: write the configuration
+
+```sh
+cp examples/rakitra-waf.yaml deploy/docker/rakitra-waf.yaml
+```
+
+Open the copy in an editor and change the application at `apps`:
+
+```yaml
+apps:
+  - name: shop
+    domains: [shop.example.com]
+    upstreams: ["shop-app:3000"]
+    mode: detect
+```
+
+Inside a container, `127.0.0.1` means the container itself, so it cannot be the address of your application. Use one of these:
+
+| Where your application runs | Upstream |
+|---|---|
+| In the same Compose project | The service name, e.g. `shop-app:3000` |
+| On another computer | Its address, e.g. `10.0.0.12:3000` |
+| On the same computer, outside Docker | `host.docker.internal:3000`. On Linux, also add `extra_hosts: ["host.docker.internal:host-gateway"]` to the service in `compose.yaml` |
+
+Leave the ports in the file at 8080 and 8443. Compose connects them to ports 80 and 443 of the computer. For HTTPS, remove the `#` in front of `listen_tls`.
+
+## Step 3: start it
+
+```sh
+cd deploy/docker
+docker compose up --detach
+docker compose exec rakitra-waf rakitra-waf status
+```
+
+The first start builds the image, which takes a while.
+
+## Step 4: use the CLI and TUI
+
+Put `docker compose exec rakitra-waf` in front of each command:
+
+```sh
+docker compose exec rakitra-waf rakitra-waf init
+docker compose exec rakitra-waf rakitra-waf events list
+docker compose exec rakitra-waf rakitra-waf tui
+```
+
+Times are in UTC inside the container. Add `--time-zone Asia/Jakarta` after `rakitra-waf` to see your own time.
+
+## Change the configuration
+
+The configuration file is mounted read-only. Commands and panel buttons that change it, such as `app add`, fail. Edit the file on the computer instead:
+
+1. Change `deploy/docker/rakitra-waf.yaml` in an editor.
+2. Check it: `docker compose exec rakitra-waf rakitra-waf config check`
+3. Use it: `docker compose exec rakitra-waf rakitra-waf reload`
+
+Some editors replace the file instead of changing it, and the container then still sees the old one. If `reload` does not pick up your change, run `docker compose restart`.
+
+Exceptions, deny lists, users, and tokens are in the database, so those commands work as usual.
+
+## Open the web panel
+
+The panel only accepts connections from inside the container. To open it from your browser:
+
+1. Add remote access to the configuration file:
+
+   ```yaml
+   admin:
+     remote:
+       listen: 0.0.0.0:9443
+       names: [waf.example.com]
+       allow: [203.0.113.0/24]
+   ```
+
+2. Add the port in `compose.yaml`: `ports: ["80:8080", "443:8443", "9443:9443"]`
+3. Run `docker compose up --detach` again.
+4. Open `https://waf.example.com:9443`. The browser warns about the certificate unless you [set your own](../configuration/server.md#remote-access).
+
+Docker can hide the address of the visitor. Test from a computer that is not in `allow` that it cannot connect.
+
+## Data and updates
+
+The volume `data` holds the database, certificates, and secrets. `docker compose down` keeps it. `docker compose down --volumes` deletes it.
+
+To update, get the new code and build again:
+
+```sh
+git pull
+docker compose up --detach --build
+```
+
+The `update` commands do not work in a container, because its file system is read-only.
+
+## Logs
+
+```sh
+docker compose logs --follow rakitra-waf
+```
+
+---
+
+Previous: [Offline package](offline-package.md) · Next: [Kubernetes](kubernetes.md)

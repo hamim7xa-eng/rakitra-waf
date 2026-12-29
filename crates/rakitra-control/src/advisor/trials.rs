@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! "Can this rule start to block?" on made-up rules (docs/AI-ADVISOR.md, section 8). `cargo xtask
+//! "Can this rule start to block?" on made-up rules (docs/development/testing.md). `cargo xtask
 //! advisor --question ready` runs `measure_ready` with a real model, which costs money. The other
 //! test needs nobody.
 

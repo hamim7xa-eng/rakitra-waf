@@ -84,7 +84,7 @@ Add `--packages` to also build and try the packages with Docker. The eBPF test o
 
 CI on GitHub only runs for releases and hotfixes: on pull requests into `main`, on `main` itself, and on version tags. For a change that your machine cannot check, such as eBPF or packages, start it by hand: `gh workflow run ci.yml --ref <branch>`.
 
-Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
+Releases are described in [docs/development/releasing.md](docs/development/releasing.md).
 
 ## Code and documentation
 

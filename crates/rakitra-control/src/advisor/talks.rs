@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! A fixed set of questions for the AI chat (docs/AI-ASSISTANT.md, section 8). `cargo xtask advisor
+//! A fixed set of questions for the AI chat (docs/development/testing.md). `cargo xtask advisor
 //! --question chat` runs `measure_chat` with a real model, which costs money. The other test needs
 //! nobody.
 

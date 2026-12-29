@@ -14,17 +14,17 @@
 See why a request was flagged, try a change on recorded traffic first, and undo it when needed.
 
 [![CI](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml?query=branch%3Amain)
-[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](docs/PROGRESS.md)
+[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](xtask/PROGRESS.md)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 [![Rust 1.100](https://img.shields.io/badge/rust-1.100-b7410e?logo=rust&logoColor=white)](rust-toolchain.toml)
 [![Linux: amd64 and arm64](https://img.shields.io/badge/linux-amd64%20%7C%20arm64-555?logo=linux&logoColor=white)](#quick-start)
 
-[Quick start](#quick-start) · [Features](#features) · [User guide](docs/USER-GUIDE.md) · [Changelog](CHANGELOG.md) · [Contributing](#contributing)
+[Quick start](#quick-start) · [Features](#features) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](#contributing)
 
 </div>
 
 > [!WARNING]
-> **Rakitra WAF is in pre-alpha. Do not use it to protect a production application yet.** The features work in tests, but have not been proven on real servers. [Progress](docs/PROGRESS.md) says what was measured and what was not.
+> **Rakitra WAF is in pre-alpha. Do not use it to protect a production application yet.** The features work in tests, but have not been proven on real servers. [Progress](xtask/PROGRESS.md) says what was measured and what was not.
 
 ## What it does
 
@@ -114,15 +114,15 @@ Your application starts in **detect** mode: attacks are recorded, and nothing is
 sudo rakitra-waf app mode shop block       # go back with: app mode shop detect
 ```
 
-Read [Move from detect to block](docs/USER-GUIDE.md#6-move-from-detect-to-block) before you do this, and [Turn on HTTPS](docs/USER-GUIDE.md#5-turn-on-https) for certificates.
+Read [Move from detect to block](docs/installation/first-setup.md#step-6-move-from-detect-to-block) before you do this, and [Turn on HTTPS](docs/installation/first-setup.md#step-5-turn-on-https) for certificates.
 
 ### Other ways to install
 
 | Where | How |
 |---|---|
-| Docker Compose | [User guide](docs/USER-GUIDE.md#docker-compose) |
-| Kubernetes | [Helm chart](deploy/helm/rakitra-waf/README.md) |
-| Older Linux, or a server without internet | [Offline package](docs/USER-GUIDE.md#older-linux-or-a-server-without-internet) |
+| Docker Compose | [Docker](docs/installation/docker.md) |
+| Kubernetes | [Kubernetes](docs/installation/kubernetes.md) |
+| Older Linux, or a server without internet | [Offline package](docs/installation/offline-package.md) |
 | Your own computer, to try it or to develop | [Run from source](#run-from-source) |
 
 ## Measurements
@@ -134,19 +134,23 @@ Read [Move from detect to block](docs/USER-GUIDE.md#6-move-from-detect-to-block)
 | Added delay at 1,000 requests per second, p99 | 0.34 ms for HTTP GET, 2.47 ms for HTTPS GET |
 | Memory in that test | at most 55 MB |
 
-These are our own measurements, in block mode with the [example configuration](examples/rakitra-waf.yaml). Delay and memory were measured in a virtual machine with 2 vCPUs and 4 GB. No firewall catches everything: keep your application updated too. [How this was measured, and which attacks still get through](docs/PROGRESS.md#measurements).
+These are our own measurements, in block mode with the [example configuration](examples/rakitra-waf.yaml). Delay and memory were measured in a virtual machine with 2 vCPUs and 4 GB. No firewall catches everything: keep your application updated too. [How this was measured, and which attacks still get through](xtask/PROGRESS.md#measurements).
 
 ## Documentation
 
+The [documentation](docs/README.md) is in this repository, and you can read it on GitHub.
+
 | I want to | Read |
 |---|---|
-| Install and use it | [User guide](docs/USER-GUIDE.md) |
-| Look up a setting | [Example configuration](examples/rakitra-waf.yaml) |
-| Solve a problem | [Troubleshooting](docs/USER-GUIDE.md#20-troubleshooting) |
+| Know what it solves, and whether it fits me | [Background](docs/background.md) |
+| Install it and protect my first application | [Installation](docs/installation/README.md) |
+| Learn every function, step by step | [Tutorials](docs/tutorial/README.md) for the web panel, TUI, and command line |
+| Look up a setting | [Configuration](docs/configuration/README.md) |
+| Connect my own program | [HTTP API](docs/api/README.md) |
+| Solve a problem | [Troubleshooting](docs/troubleshooting.md) |
+| Understand or change the code | [Development](docs/development/README.md) |
 | Know what is new | [Changelog](CHANGELOG.md) |
-| Know what is finished and what is not | [Progress](docs/PROGRESS.md) |
-| Understand the code and its limits | [Architecture](docs/ARCHITECTURE.md) |
-| Know how releases are made | [Releasing](docs/RELEASING.md) |
+| Know what is finished and what is not | [Progress](xtask/PROGRESS.md) |
 
 ## Run from source
 

@@ -1,8 +1,8 @@
 # Rakitra WAF progress
 
-As of December 29, 2026. Start here when picking the work back up.
+As of December 30, 2026. Start here when picking the work back up.
 
-Other documents: [business requirements](BUSINESS-REQUIREMENTS.md) (what is being built), [wireframes](WIREFRAMES.md) (how it looks), [AI Advisor plan](AI-ADVISOR.md) (all 5 stages are done), [incidents and AI chat plan](AI-ASSISTANT.md) (stages 1 and 2 of 4 are built, two measurements are open), [architecture](ARCHITECTURE.md) (how the code works), [user guide](USER-GUIDE.md) (how to use it), [feature status](../xtask/features.toml), and the [changelog](../CHANGELOG.md).
+Other documents: [business requirements](BUSINESS-REQUIREMENTS.md) (what is being built), [feature status](features.toml), the [documentation](../docs/README.md) (how to install, use, and develop it), and the [changelog](../CHANGELOG.md). The plans and wireframes of finished work are in the Git history before December 30, 2026.
 
 ## In short
 
@@ -34,13 +34,13 @@ The API page has a new design and new text (December 29, 2026), and is now calle
 
 The terminal interface now matches the web panel (December 29, 2026): the same six menus, page names, and texts, with a line on each page that says what it is for. Backup, updates, notifications, and the other settings are tabs instead of a separate list, API protection has its own page with a list to tick, and the home page also shows the latest attacks in a high terminal. Several old mistakes were found and repaired: the last tab of an application stopped the program, and a rate limit, the period of a replay, and the period of the audit log could not be set. The pages were looked at in a terminal of 80x24 on a running demo server. All 403 Rust tests (2 were skipped, as usual) and 65 web tests passed. It was not tried by people who do not know the program yet.
 
-AI rule suggestions were removed (December 29, 2026): the page, the `suggest` command, the API, and the `ai` section of the configuration. An AI Advisor takes its place. It is described in a [plan](AI-ADVISOR.md). All 402 Rust tests (2 were skipped, as usual) and 65 web tests passed after the removal.
+AI rule suggestions were removed (December 29, 2026): the page, the `suggest` command, the API, and the `ai` section of the configuration. An AI Advisor takes its place. It is described in a plan. All 402 Rust tests (2 were skipped, as usual) and 65 web tests passed after the removal.
 
 People can now be limited to some applications (December 29, 2026), in the panel, the command line, and the TUI. Viewers and operators have all applications or only the chosen ones; an admin always has all. With only some, they do not see the others or their number, and cannot open pages about the whole server. The database gets a new version, and a copy of the old one is kept. All 405 Rust tests (2 were skipped, as usual) and 66 web tests passed. The backup test of the TUI failed once while the web panel was built at the same time, and passed in every run after that. The pages were looked at in a headless browser as an admin and as an operator with two applications. PostgreSQL was not tried with the new version.
 
 The AI Advisor plan was changed (December 29, 2026): only official providers with the user's own API key, no model on your own server, only data that the person who asks may see, and masking that cannot be turned off. The terms of the providers were read again on that day, when stage 2 was built.
 
-Stage 1 of the [AI Advisor](AI-ADVISOR.md#10-stages) is built (December 29, 2026): the fixed list of 16 questions that a language model may ask later, the rights of the person checked before each one, and masking that new code cannot skip. In this stage no model is asked. `rakitra-waf advisor event ID --show-facts` and `advisor next --show-facts` show what would be sent, and send nothing. The decisions in the plan are made. All 428 Rust tests (2 were skipped, as usual) and 66 web tests passed. On the demo server with 425,000 events, the facts of an event took half a second, and those of `next` 10 seconds, of which the security check took 6. Not tried: the new queries on PostgreSQL, and the masking on requests from a real website.
+Stage 1 of the AI Advisor is built (December 29, 2026): the fixed list of 16 questions that a language model may ask later, the rights of the person checked before each one, and masking that new code cannot skip. In this stage no model is asked. `rakitra-waf advisor event ID --show-facts` and `advisor next --show-facts` show what would be sent, and send nothing. The decisions in the plan are made. All 428 Rust tests (2 were skipped, as usual) and 66 web tests passed. On the demo server with 425,000 events, the facts of an event took half a second, and those of `next` 10 seconds, of which the security check took 6. Not tried: the new queries on PostgreSQL, and the masking on requests from a real website.
 
 Stage 2 of the AI Advisor is built (December 29, 2026): "Was this a real visitor?" can be asked in the panel, on every event and on "Blocked by mistake?". It works with OpenAI, Anthropic, Google Cloud, and DeepSeek, and is off until an admin chooses a company, stores a key, and agrees. DeepSeek was not in the plan and was added on request. Its terms promise less than those of the others, so the settings warn about it. The service checks every answer: a reason must name a fact that was sent, and a step only opens a form that a person has to confirm. The tests also found an older bug, now fixed: an event did not open when a rule matched at the very beginning of a long value.
 
@@ -54,17 +54,17 @@ The random masking test found an old mistake, which is repaired: a request with 
 
 Stage 4 of the AI Advisor is built (December 29, 2026): "What should I do first?" can be asked on Home and on the security check, with `rakitra-waf advisor next`, and with `i` in the TUI. Rakitra WAF makes the list of tasks and decides what is urgent. The model only chooses, orders, and explains. When there is nothing to do, nothing is sent.
 
-A real model was measured for the first time: `deepseek-flash` of DeepSeek, with made-up data only. For "What should I do first?" the order was right on all 20 made-up servers, two times. For "Was this a real visitor?" (106 cases) no attack was called a real visitor, 2 of 40 real visitors were called an attack, and no text of an attacker misled it. The [results](AI-ADVISOR.md#results) meet the targets that can be counted. A person then read the answers and accepted them, so this model is no longer shown as "not tested". On a Mac, no outside service could be reached, because the certificates of the system were not found. That is repaired.
+A real model was measured for the first time: `deepseek-flash` of DeepSeek, with made-up data only. For "What should I do first?" the order was right on all 20 made-up servers, two times. For "Was this a real visitor?" (106 cases) no attack was called a real visitor, 2 of 40 real visitors were called an attack, and no text of an attacker misled it. The [results](../docs/development/testing.md#ai-advisor) meet the targets that can be counted. A person then read the answers and accepted them, so this model is no longer shown as "not tested". On a Mac, no outside service could be reached, because the certificates of the system were not found. That is repaired.
 
 All 485 Rust tests (4 were skipped: the usual 2, and the two measurements with a real model) and 72 web tests passed. The new screens were looked at in a browser, wide, narrow, and dark, with made-up answers. Not tried: PostgreSQL, and other models.
 
-Stage 5 of the AI Advisor, the last one, is done (December 29, 2026). The [decision](AI-ADVISOR.md#made): build "Can this rule start to block?" now, leave "What happened this week?" and questions in your own words for later, and add other providers when someone asks for them. There was too little feedback to choose by (2 answers).
+Stage 5 of the AI Advisor, the last one, is done (December 29, 2026). The decision: build "Can this rule start to block?" now, leave "What happened this week?" and questions in your own words for later, and add other providers when someone asks for them. There was too little feedback to choose by (2 answers).
 
-"Can this rule start to block?" can be asked on "Ready to block?", with `rakitra-waf advisor ready RULE` or `--app NAME`, and with `i` in the TUI. The Advisor can only be more careful than the page: it cannot say yes when the page says that it is too early. `deepseek-flash` was right about all 28 made-up rules, asked once: it let no rule block that also found real visitors. A person still has to read its [reasons](AI-ADVISOR.md#results); at least one of the 92 was wrong. An old mistake was repaired too: people who may read answers but not ask saw every open task as "Done".
+"Can this rule start to block?" can be asked on "Ready to block?", with `rakitra-waf advisor ready RULE` or `--app NAME`, and with `i` in the TUI. The Advisor can only be more careful than the page: it cannot say yes when the page says that it is too early. `deepseek-flash` was right about all 28 made-up rules, asked once: it let no rule block that also found real visitors. A person still has to read its [reasons](../docs/development/testing.md#ai-advisor); at least one of the 92 was wrong. An old mistake was repaired too: people who may read answers but not ask saw every open task as "Done".
 
 All 490 Rust tests (5 were skipped: the usual 2, and the 3 measurements with a real model) and 74 web tests passed. The new cards were looked at in a browser, wide, narrow, and dark, with made-up answers. Not tried: PostgreSQL with the new database version (10), and other models.
 
-Stage 1 of the [incidents and AI chat plan](AI-ASSISTANT.md) is built (December 29, 2026), on the branch `feature/incidents`. Suspicious requests of one visitor are put together as an incident, which shows how far an attack went: looking around, trying to sign in, attacking, planting a program, leaking data. This uses fixed rules and no AI, and never blocks anything by itself. It is in the panel, on the command line, and in the TUI. A report can be made as PDF, HTML, or Markdown. It says in plain English what happened and what to do now, and names Rakitra WAF as its maker.
+Stage 1 of the incidents and AI chat plan is built (December 29, 2026), on the branch `feature/incidents`. Suspicious requests of one visitor are put together as an incident, which shows how far an attack went: looking around, trying to sign in, attacking, planting a program, leaking data. This uses fixed rules and no AI, and never blocks anything by itself. It is in the panel, on the command line, and in the TUI. A report can be made as PDF, HTML, or Markdown. It says in plain English what happened and what to do now, and names Rakitra WAF as its maker.
 
 An old mistake was repaired too: at every restart, two upgrades of the SQLite database ran again, and answers of the AI Advisor lost what they were about.
 
@@ -91,6 +91,8 @@ The [README](../README.md) is new (December 29, 2026): the logo and badges at th
 CI on GitHub now only runs for releases and hotfixes (December 29, 2026): on pull requests into `main`, on `main`, on version tags, and when someone starts it by hand. Work for `develop` is checked with `ci-local.sh`. That script cannot test eBPF, and only tries the packages with `--packages`, so problems there may first show at a release. The CI badge in the README has no status until something is merged into `main`.
 
 **No native speaker has read the translations.** Answers of the AI Advisor and some technical messages of the server are still in English. `cargo deny` was not run, because it is not installed here; the licenses of all packages were compared with `deny.toml` by a script. The offline package now also has the licenses of the fonts, but was not built again.
+
+The documentation is new (December 30, 2026), on the branch `feature/docs`. [`docs/`](../docs/README.md) now has a page for every subject: background, installation, configuration, the API, development, troubleshooting, and tutorials for the command line, the TUI, and the web panel. Every command, option, API operation, and setting is in it, which a script compared with the code. The links work, the YAML examples were loaded by the program, and the commands ran on a local server with made-up data. Only compared with the code: Let's Encrypt, Telegram, Discord, answers of AI providers, Kubernetes, several servers, remote access from another computer, feeds, and signed updates. The old documents are gone. This file and the business requirements moved to `xtask/`.
 
 ## Next
 
@@ -187,7 +189,7 @@ Cluster: `k3s` 1.37.4 in virtual machines, one control plane and three workers, 
 - There is no release key or official release source yet. The offline package, SBOM, and `cosign` signing are written but have not been run.
 - The design team still needs to approve the `card`, `border`, and `muted-foreground` colors.
 
-More limits are listed in the [architecture](ARCHITECTURE.md#known-limits).
+More limits are listed in the [architecture](../docs/development/architecture.md#known-limits).
 
 ## Install packages
 

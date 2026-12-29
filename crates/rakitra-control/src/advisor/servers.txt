@@ -1,5 +1,5 @@
 # Made-up servers where it is known what to do first, for measuring the AI Advisor
-# (docs/AI-ADVISOR.md, section 8).
+# (docs/development/testing.md).
 #
 #   text TITLE | IMPACT | FIX      a finding of the security check, in the words of doctor.rs
 #
