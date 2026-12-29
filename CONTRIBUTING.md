@@ -94,7 +94,7 @@ Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
 Git hooks can be skipped, so the rules are also enforced on GitHub. Set this up once under **Settings › Branches** (or **Rules**) for both `main` and `develop`:
 
 - Require a pull request with at least one approval.
-- Require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `web`, `dependencies`, `packages`, and `release-check` (matrix jobs appear once per system).
+- Require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `ebpf`, `web`, `dependencies`, `packages`, and `release-check` (matrix jobs appear once per system).
 - Block force pushes and deletions.
 
 Under **Settings › General**, allow merge commits only, and set `develop` as the default branch.

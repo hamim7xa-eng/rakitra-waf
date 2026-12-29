@@ -69,12 +69,36 @@ jobs:
           go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3
           go install github.com/letsencrypt/pebble/v2/cmd/pebble-challtestsrv@v2.10.3
           echo "RAKITRA_WAF_TEST_PEBBLE=$(go env GOPATH)/bin" >> "$GITHUB_ENV"
-      # The measurements of the AI Advisor ask a real provider, and need a key.
+      # The measurements of the AI Advisor ask a real provider, and need a key. The eBPF test has
+      # its own job.
       - run: >
-          cargo test --workspace --locked -- --include-ignored
+          cargo test --workspace --locked --no-fail-fast -- --include-ignored
           --skip measure::measure --skip measure_next --skip measure_ready
+          --skip counts_connections_of_the_kernel
         env:
           RAKITRA_WAF_TEST_REDIS: redis://127.0.0.1:6379
+
+  # Builds the program for the kernel, and loads it as root. See ebpf/README.md.
+  ebpf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install bpf-linker
+        env:
+          URL: https://github.com/aya-rs/bpf-linker/releases/download/v0.13.0/bpf-linker-x86_64-unknown-linux-musl.tar.zst
+          SHA256: 0e9b2b30f68898177f1cb6f0ecbfa909a82479473a49a0ef66529fd088e3e410
+        run: |
+          curl -sSfL -o /tmp/bpf-linker.tar.zst "$URL"
+          echo "$SHA256  /tmp/bpf-linker.tar.zst" | sha256sum --check
+          tar --zstd -x -C ~/.cargo/bin -f /tmp/bpf-linker.tar.zst
+      - run: cargo build --release
+        working-directory: ebpf
+      - run: cargo test -p rakitra-ebpf --locked -- --ignored
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo --preserve-env=RAKITRA_WAF_TEST_PROBE
+          RAKITRA_WAF_TEST_PROBE: ${{ github.workspace }}/ebpf/target/bpfel-unknown-none/release/rakitra-probe
 
   web:
     runs-on: ubuntu-latest
