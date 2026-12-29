@@ -54,6 +54,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
+    services:
+      # For the test that two servers count one limit together.
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "valkey-cli ping" --health-interval 2s --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -63,7 +69,12 @@ jobs:
           go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3
           go install github.com/letsencrypt/pebble/v2/cmd/pebble-challtestsrv@v2.10.3
           echo "RAKITRA_WAF_TEST_PEBBLE=$(go env GOPATH)/bin" >> "$GITHUB_ENV"
-      - run: cargo test --workspace --locked -- --include-ignored
+      # The measurements of the AI Advisor ask a real provider, and need a key.
+      - run: >
+          cargo test --workspace --locked -- --include-ignored
+          --skip measure::measure --skip measure_next --skip measure_ready
+        env:
+          RAKITRA_WAF_TEST_REDIS: redis://127.0.0.1:6379
 
   web:
     runs-on: ubuntu-latest
