@@ -8,9 +8,9 @@ use std::io::Write;
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
+use harfrust::{Buffer, Feature, GlyphId, Script, ShapeOptions, ShaperFont, Tag};
 use pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap};
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
-use rustybuzz::{Face, Feature, UnicodeBuffer};
 use subsetter::GlyphRemapper;
 
 use super::Language;
@@ -92,7 +92,7 @@ struct Glyph {
 /// A font that becomes a part of the file.
 struct Embedded {
     data: &'static [u8],
-    face: Face<'static>,
+    font: harfrust::Font,
     label: &'static str,
     /// The letters that were used, with new numbers.
     used: RefCell<GlyphRemapper>,
@@ -104,7 +104,7 @@ impl Embedded {
     fn open(data: &'static [u8], label: &'static str) -> Option<Self> {
         Some(Self {
             data,
-            face: Face::from_slice(data, 0)?,
+            font: harfrust::Font::new(data, 0)?,
             label,
             used: RefCell::new(GlyphRemapper::new()),
             meanings: RefCell::default(),
@@ -112,38 +112,42 @@ impl Embedded {
     }
 
     fn has(&self, c: char) -> bool {
-        self.face.glyph_index(c).is_some()
+        self.font.charmap().map_unicode(c).is_some()
     }
 
     /// In thousandths of the font size, as PDF counts.
-    fn scale(&self, value: i32) -> f32 {
-        // Numbers of a font are far below what an `f32` holds exactly.
-        #[expect(clippy::cast_precision_loss)]
-        let (value, em) = (value as f32, self.face.units_per_em() as f32);
-        value / em
+    fn scale(&self, value: f32) -> f32 {
+        value / f32::from(self.font.units_per_em())
     }
 
     fn shape(&self, text: &str) -> (Vec<Glyph>, f32) {
-        let mut buffer = UnicodeBuffer::new();
+        let mut buffer = Buffer::new();
         buffer.push_str(text);
         // The guess looks at the first letter only, which is often a Latin one.
         if text.chars().any(is_hindi) {
-            buffer.set_script(rustybuzz::script::DEVANAGARI);
+            buffer.set_script(Some(Script::DEVANAGARI));
         }
         buffer.guess_segment_properties();
         // Without it, letters stand where a reader puts them by itself.
-        let kerning = Feature::new(rustybuzz::ttf_parser::Tag::from_bytes(b"kern"), 0, ..);
-        let shaped = rustybuzz::shape(&self.face, &[kerning], buffer);
+        let kerning = [Feature::new(Tag::new(b"kern"), 0, ..)];
+        let options = ShapeOptions::new().features(&kerning);
+        // It only fails without a direction, and the guess above always gives one.
+        if harfrust::shape(&ShaperFont::new(&self.font), &mut buffer, options).is_err() {
+            return (Vec::new(), 0.0);
+        }
         let mut x = 0.0;
-        let mut glyphs = Vec::with_capacity(shaped.len());
-        for (info, place) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
+        let mut glyphs = Vec::with_capacity(buffer.len());
+        for (info, place) in buffer.glyph_infos().iter().zip(buffer.glyph_positions()) {
             let id = u16::try_from(info.glyph_id).unwrap_or_default();
-            let wide = self.scale(place.x_advance);
+            // Numbers of a font are far below what an `f32` holds exactly.
+            #[expect(clippy::cast_precision_loss)]
+            let [wide, right, up] =
+                [place.x_advance, place.x_offset, place.y_offset].map(|n| self.scale(n as f32));
             glyphs.push(Glyph {
                 id,
-                x: x + self.scale(place.x_offset),
-                y: self.scale(place.y_offset),
-                after: x + self.scale(place.x_offset) + self.wide(id),
+                x: x + right,
+                y: up,
+                after: x + right + self.wide(id),
             });
             x += wide;
         }
@@ -151,10 +155,7 @@ impl Embedded {
     }
 
     fn wide(&self, id: u16) -> f32 {
-        let advance = self
-            .face
-            .glyph_hor_advance(rustybuzz::ttf_parser::GlyphId(id));
-        self.scale(i32::from(advance.unwrap_or_default()))
+        self.scale(self.font.glyph_metrics().h_advance(GlyphId::from(id)))
     }
 
     fn draw(&self, page: &mut Content, x: f32, y: f32, size: f32, text: &str) {
@@ -162,8 +163,9 @@ impl Embedded {
         {
             let mut meanings = self.meanings.borrow_mut();
             for c in text.chars() {
-                if let Some(id) = self.face.glyph_index(c) {
-                    meanings.entry(id.0).or_insert(c);
+                let id = self.font.charmap().map_unicode(c);
+                if let Some(id) = id.and_then(|id| u16::try_from(id.to_u32()).ok()) {
+                    meanings.entry(id).or_insert(c);
                 }
             }
         }
@@ -224,21 +226,23 @@ impl Embedded {
         let widths = used.remapped_gids().map(|old| self.wide(old) * 1000.0);
         font.widths().consecutive(0, widths);
         font.finish();
-        let bounds = self.face.global_bounding_box();
-        let part = |value: i16| self.scale(i32::from(value)) * 1000.0;
+        let sizes = self.font.metrics();
+        let bounds = sizes.bounds;
+        let part = |value: f32| self.scale(value) * 1000.0;
+        let line = sizes.h_line().unwrap_or_default();
         pdf.font_descriptor(about)
             .name(name)
             .flags(FontFlags::SYMBOLIC)
             .bbox(Rect::new(
-                part(bounds.x_min),
-                part(bounds.y_min),
-                part(bounds.x_max),
-                part(bounds.y_max),
+                part(bounds.x_min.to_f32()),
+                part(bounds.y_min.to_f32()),
+                part(bounds.x_max.to_f32()),
+                part(bounds.y_max.to_f32()),
             ))
             .italic_angle(0.0)
-            .ascent(part(self.face.ascender()))
-            .descent(part(self.face.descender()))
-            .cap_height(part(self.face.capital_height().unwrap_or_default()))
+            .ascent(part(line.ascender.to_f32()))
+            .descent(part(line.descender.to_f32()))
+            .cap_height(part(sizes.cap_height.unwrap_or_default().to_f32()))
             .stem_v(80.0)
             .font_file2(file);
         // The whole font works too, only the file is larger.

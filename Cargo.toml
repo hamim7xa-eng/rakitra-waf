@@ -68,7 +68,7 @@ rust-embed = { version = "8.14", features = ["include-exclude"] }
 semver = "1"
 sha2 = "0.11"
 # Puts the letters of Hindi together, and `subsetter` keeps only the letters that a report uses.
-rustybuzz = "0.20"
+harfrust = "0.16"
 subsetter = "0.2"
 # Only for the name of this computer.
 rustix = { version = "1.1", features = ["system"] }

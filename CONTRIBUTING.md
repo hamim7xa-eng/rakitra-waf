@@ -72,12 +72,15 @@ Sign off every commit with `git commit --signoff` (or `-s`). By doing so you sta
 4. At least one other person reviews it. All CI checks must pass.
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo xtask release-check
-cd web && pnpm check && pnpm test && pnpm build
+sh .github/scripts/ci-local.sh
 ```
+
+This runs the checks of CI on your machine, with the same tests. Commit first, because it also checks the commits. It needs [cargo-deny](https://embarkstudios.github.io/cargo-deny/). Two tests need a server, and the script says when it leaves them out:
+
+- Set `RAKITRA_WAF_TEST_REDIS=redis://127.0.0.1:6379` when Redis or Valkey runs there.
+- Set `RAKITRA_WAF_TEST_PEBBLE` to the folder with `pebble` and `pebble-challtestsrv`.
+
+Add `--packages` to also build and try the packages with Docker. The eBPF test only runs on Linux, so only CI runs it, see [ebpf/README.md](ebpf/README.md).
 
 Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
 

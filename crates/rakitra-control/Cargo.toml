@@ -22,6 +22,7 @@ flate2.workspace = true
 base64.workspace = true
 semver.workspace = true
 getrandom.workspace = true
+harfrust.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["server"] }
 hyper-util = { workspace = true, features = ["server", "service"] }
@@ -38,7 +39,6 @@ rakitra-proxy.workspace = true
 rakitra-rules.workspace = true
 rust-embed.workspace = true
 rustix.workspace = true
-rustybuzz.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
