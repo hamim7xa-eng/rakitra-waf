@@ -100,6 +100,8 @@ The repository got what people expect of an open source project (December 30, 20
 
 Work on the OpenSSF badges started (December 30, 2026). New: a weekly Scorecard and CodeQL, a [roadmap](../ROADMAP.md), `CITATION.cff`, and `.bestpractices.json` with prepared answers for the Best Practices badge. The images in the Dockerfile are pinned by digest. A test with the Scorecard program gave the public repository 4.6 out of 10 before this work. After it, the first real run gave 6.6. What is still low needs time or more people: the repository is new, and nobody else reviews changes yet. The first run of CodeQL had 30 alerts, and none of them was a real problem. The project has the [Best Practices badge](https://www.bestpractices.dev/projects/19031) at the level "passing". Three suggestions are not met: measuring how much the tests cover, CodeQL on every commit, and CI for `develop`.
 
+People can now sponsor the project through [GitHub Sponsors](https://github.com/sponsors/ibnusurkati) (December 30, 2026), with a button on the repository and a part in the README.
+
 ## Next
 
 1. Require the CI checks for `main` on GitHub ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Both branches are already protected against direct pushes, force pushes, and deletion.
