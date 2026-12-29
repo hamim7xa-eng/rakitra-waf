@@ -180,11 +180,11 @@ fn the_terminal_prepares_and_cancels_an_update() {
     let command = format!("{BINARY} tui --socket '{}'", waf.socket().display());
     let mut tty = Tty::run(80, &command);
     tty.sees("● Online");
-    tty.press(&format!("7{}\r", "\u{1b}[B".repeat(7)), "Release source");
-    tty.press("u", "An .rkpkg package on this computer");
+    tty.press("5\t\t\t\t", "Updates from");
+    tty.press("u", "The .rkpkg file on this computer");
     tty.press(&format!("{}\r", path.display()), "The signature of");
     tty.press("\r", "ready.");
-    tty.press("\r", "Waiting");
+    tty.press("\r", "Restart the service to install version");
     tty.press("x", "stays in use");
     tty.press("\r", "cancelled");
 }

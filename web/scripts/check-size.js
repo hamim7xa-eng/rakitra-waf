@@ -15,6 +15,8 @@ const visit = (key) => {
   chunk.imports?.forEach(visit);
 };
 visit('index.html');
+// The start page loads the rest itself, after it knows the language.
+visit('src/App.svelte');
 
 const size = [...files].reduce(
   (sum, file) => sum + gzipSync(readFileSync(new URL(file, dist))).length,

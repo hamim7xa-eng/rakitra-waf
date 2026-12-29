@@ -3,11 +3,14 @@
 
 mod access;
 mod accounts;
+mod advisor;
 mod apps;
 mod backup;
+mod chat;
 mod cluster;
 mod connect;
 mod data;
+mod incidents;
 mod integrations;
 mod manage;
 mod protocols;
@@ -28,9 +31,10 @@ use serde::Serialize;
 
 pub use access::AccessCommand;
 pub use accounts::{AuditArgs, InitArgs, TokenCommand, UserCommand};
+pub use advisor::AdvisorCommand;
 pub use apps::AppCommand;
 pub use backup::{BackupCommand, read_passphrase};
-pub use cluster::{ClusterCommand, SuggestCommand};
+pub use cluster::ClusterCommand;
 pub use connect::{LoginArgs, Place, open};
 pub use data::DataCommand;
 pub use integrations::{MetricsCommand, NotificationCommand, SyslogCommand};
@@ -49,6 +53,9 @@ const DEFAULT_SOCKET: &str = "/run/rakitra-waf/admin.sock";
 #[derive(Debug, Parser)]
 #[command(name = BINARY, version, about = "Web application firewall that is safe to run in block mode")]
 pub struct Cli {
+    /// Show times for this time zone, e.g. Asia/Jakarta. The one of this computer when absent
+    #[arg(long, global = true, env = "RAKITRA_WAF_TIME_ZONE")]
+    pub time_zone: Option<String>,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -116,6 +123,16 @@ pub enum Command {
         #[command(subcommand)]
         command: EventsCommand,
     },
+    /// Ask the AI chat in your own words. It only reads
+    Chat {
+        #[command(subcommand)]
+        command: chat::ChatCommand,
+    },
+    /// See attack chains, and make reports of them
+    Incident {
+        #[command(subcommand)]
+        command: incidents::IncidentCommand,
+    },
     /// See request counts, attacks, and latency over time
     Stats(StatisticsArgs),
     /// Review requests that may have been blocked by mistake
@@ -139,6 +156,11 @@ pub enum Command {
     Doctor {
         #[command(flatten)]
         server: Server,
+    },
+    /// Ask the AI Advisor about an event, and set it up
+    Advisor {
+        #[command(subcommand)]
+        command: AdvisorCommand,
     },
     /// Set retention, sampling, and masked names
     Data {
@@ -211,11 +233,6 @@ pub enum Command {
         #[command(subcommand)]
         command: ClusterCommand,
     },
-    /// AI rule suggestions (off by default)
-    Suggest {
-        #[command(subcommand)]
-        command: SuggestCommand,
-    },
     /// Generate shell auto-completion scripts
     Completions { shell: Shell },
 }
@@ -260,12 +277,15 @@ pub fn execute(command: &Command) -> Result<bool> {
         Command::Rule { command } => rules::execute(command),
         Command::Access { command } => access::execute(command),
         Command::Events { command } => manage::events(command),
+        Command::Chat { command } => chat::execute(command),
+        Command::Incident { command } => incidents::execute(command),
         Command::Stats(arguments) => statistics::statistics(arguments),
         Command::FalsePositive { command } => manage::false_positives(command),
         Command::Exception { command } => manage::exceptions(command),
         Command::Replay(arguments) => manage::replay(arguments),
         Command::Readiness { server } => manage::readiness(server),
         Command::Doctor { server } => manage::doctor(server),
+        Command::Advisor { command } => advisor::execute(command),
         Command::Data { command } => data::execute(command),
         Command::Backup { command } => backup::execute(command),
         Command::Update { command } => update::execute(command),
@@ -282,7 +302,6 @@ pub fn execute(command: &Command) -> Result<bool> {
         Command::Feed { command } => protocols::feed(command).map(|()| true),
         Command::Schema { command } => protocols::schema(command).map(|()| true),
         Command::Cluster { command } => cluster::cluster(command).map(|()| true),
-        Command::Suggest { command } => cluster::suggest(command).map(|()| true),
         Command::Completions { shell } => {
             clap_complete::generate(*shell, &mut Cli::command(), BINARY, &mut io::stdout());
             Ok(true)

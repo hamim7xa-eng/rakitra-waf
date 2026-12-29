@@ -57,6 +57,7 @@ pub fn loosened(old: &Config, new: &Config) -> Vec<String> {
             found.push(format!("plugin {} was loosened", before.name));
         }
     }
+    crate::advisor::loosened(old, new, &mut found);
     kept(old, new, &mut found);
     let unmasked = missing(&old.logging.mask, &new.logging.mask);
     if !unmasked.is_empty() {

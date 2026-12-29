@@ -65,7 +65,7 @@ test('links lead to the events they are about', async () => {
   location.hash = '#category=xss&app=shop&hours=30';
   const sent = serve({ ...routes, 'POST /events/search': { body: [] } });
   render(Event);
-  await screen.findByText('No matching events.');
+  await screen.findByText('No event fits all of these filters.');
   const search = sent.find((request) => request.path === '/events/search');
   expect(search?.body).toMatchObject({ category: 'xss', app: 'shop', since_hours: 168 });
 });

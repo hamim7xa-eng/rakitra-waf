@@ -73,7 +73,7 @@ pub fn check(
                     problems.push(format!("{id}: evidence {evidence} was not found"));
                 }
             }
-        } else if final_release {
+        } else if final_release && !MAY_BE_OPEN.contains(&id.as_str()) {
             problems.push(format!("{id} is not done"));
         }
     }
@@ -87,6 +87,10 @@ pub fn check(
         problems,
     })
 }
+
+/// Items that version 1.0 does not wait for (docs/AI-ADVISOR.md, section 12, and
+/// docs/AI-ASSISTANT.md, section 9).
+const MAY_BE_OPEN: [&str; 2] = ["EZ-13", "EZ-15"];
 
 /// IDs in the first column of the BRD's tables. Problems (P1) are not deliverables.
 fn brd_ids(brd: &str) -> BTreeSet<String> {

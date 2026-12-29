@@ -14,7 +14,7 @@ afterEach(() => {
   router.go('/');
 });
 
-const me = { body: { name: 'a', role: 'admin', scopes: ['update:write'], recovery_codes: 9 } };
+const me = { body: { name: 'a', role: 'admin', scopes: ['update:write'], apps: [], recovery_codes: 9 } };
 const found = {
   version: '0.1.0',
   target: 'linux-x86_64',

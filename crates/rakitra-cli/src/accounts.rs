@@ -11,6 +11,8 @@ use rakitra_client::{
     Enrollment, Invited, NewInvitation, NewToken, RoleChange, User,
 };
 
+use rakitra_client::text::localize;
+
 use crate::manage::{date, hours, one_line, output_file, saved};
 use crate::{Server, ask, print, run};
 
@@ -59,13 +61,22 @@ pub enum UserCommand {
         email: String,
         #[arg(long)]
         role: RoleName,
+        /// Only this application. May be repeated. All applications without it
+        #[arg(long)]
+        app: Vec<String>,
         #[command(flatten)]
         server: Server,
     },
-    /// Change a role
+    /// Change a role, and which applications someone may use
     Role {
         email: String,
         role: RoleName,
+        /// Only this application. May be repeated. Without it, the applications stay the same
+        #[arg(long, conflicts_with = "all_apps")]
+        app: Vec<String>,
+        /// All applications, also those that are added later
+        #[arg(long)]
+        all_apps: bool,
         #[command(flatten)]
         server: Server,
     },
@@ -323,12 +334,14 @@ pub fn users(command: &UserCommand) -> Result<bool> {
         UserCommand::Invite {
             email,
             role,
+            app,
             server,
         } => {
             let new = NewInvitation {
                 email: Some(email.clone()),
                 name: None,
                 role: role.text(),
+                apps: app.clone(),
             };
             let invited = run(server, async |client| {
                 if client.setup().await?.needed {
@@ -348,9 +361,14 @@ pub fn users(command: &UserCommand) -> Result<bool> {
         UserCommand::Role {
             email,
             role,
+            app,
+            all_apps,
             server,
         } => {
-            let role = RoleChange { role: role.text() };
+            let role = RoleChange {
+                role: role.text(),
+                apps: (*all_apps || !app.is_empty()).then(|| app.clone()),
+            };
             let done = run(server, async |client| {
                 let id = find(&client, email).await?;
                 Ok(client.set_role(id, &role).await?)
@@ -360,7 +378,9 @@ pub fn users(command: &UserCommand) -> Result<bool> {
         UserCommand::Disable { email, server } => (server, set_disabled(server, email, true)?),
         UserCommand::Enable { email, server } => (server, set_disabled(server, email, false)?),
     };
-    print(server, &done, |out| writeln!(out, "{}", done.message))?;
+    print(server, &done, |out| {
+        writeln!(out, "{}", localize(&done.message))
+    })?;
     Ok(true)
 }
 
@@ -395,12 +415,20 @@ fn describe_user(out: &mut dyn Write, user: &User) -> io::Result<()> {
         user.role,
         one_line(&user.name)
     )?;
+    writeln!(out, "  applications: {}", apps_text(&user.apps))?;
     let login = user.last_login.map_or_else(|| "never".into(), date);
     writeln!(
         out,
         "  last sign-in {login}, sessions: {}, recovery codes: {}",
         user.sessions, user.recovery_codes
     )
+}
+
+fn apps_text(apps: &[String]) -> String {
+    match apps {
+        [] => "all".into(),
+        some => some.join(", "),
+    }
 }
 
 pub fn tokens(command: &TokenCommand) -> Result<bool> {
@@ -439,7 +467,9 @@ pub fn tokens(command: &TokenCommand) -> Result<bool> {
         }
         TokenCommand::Revoke { id, server } => {
             let done = ask(server, async |client| client.revoke_token(*id).await)?;
-            print(server, &done, |out| writeln!(out, "{}", done.message))?;
+            print(server, &done, |out| {
+                writeln!(out, "{}", localize(&done.message))
+            })?;
         }
     }
     Ok(true)
@@ -452,12 +482,8 @@ fn describe_token(out: &mut dyn Write, token: &ApiToken) -> io::Result<()> {
         _ => "○ expired",
     };
     writeln!(out, "{}  {state}  {}", token.id, one_line(&token.name))?;
-    let apps = if token.apps.is_empty() {
-        "all".into()
-    } else {
-        token.apps.join(", ")
-    };
-    writeln!(out, "  hak       {}", token.scopes.join(", "))?;
+    let apps = apps_text(&token.apps);
+    writeln!(out, "  permissions   {}", token.scopes.join(", "))?;
     writeln!(out, "  applications  {apps}")?;
     writeln!(
         out,

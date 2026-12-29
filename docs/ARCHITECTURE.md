@@ -55,6 +55,7 @@ This runs when a `data_leak` or `error_leak` rule exists. The start of a text re
 - **4xx and 5xx errors** do not count blocked requests.
 - **Categories, countries, IPs, paths, and rules** are counted from events, not from all requests, so they disappear together with the events. The list is reused for 20 times as long as it took to compute, so an open page does not load the server when there are very many events.
 - **The change from the previous period** is shown only if that whole period was counted.
+- **Audience** (`GET /api/v1/statistics/audience`) counts requests by country, status, browser, operating system, referring site, and page, per hour, for 31 days (`breakdowns` table). It is written every 10 seconds. An application can have at most 250 names of each kind in an hour, because visitors choose most of them; later ones are not counted. Unique IPs and visitors are HyperLogLog estimates with an error of about 3% (`sketches` table), so no addresses are stored for them. Query strings and the path of a referring page are never stored.
 - **Live** (`GET /api/v1/statistics/live`) uses Server-Sent Events: one message per second from the last 60 seconds in memory. The server closes it after 60 seconds and the browser reconnects, so permissions are checked again. At most 32 streams at once.
 
 Links from statistics to Events put their filter after `#`, which is not sent to the server and does not end up in logs.
@@ -74,6 +75,8 @@ Mode `off` set with `app mode` always has a time limit (30 days at most), stored
 ## Adding applications
 
 A profile (`profile.rs`) only produces ordinary rules in the YAML, with ids like `{application}-…`, `apps: [application]`, and mode `detect`. There is no link to the profile after that, so updating Rakitra WAF does not change rules already added. Deleting an application also deletes the rules that exist only for it.
+
+`technology.rs` lists the names people search for, the profile of each, and the signs that give it away. The upstream test reads the headers and at most 128 KB of the page (2 seconds) to guess. The guess is only shown, and never chosen by itself.
 
 The upstream test (`probe.rs`) connects with the same application settings as the proxy. Because it makes the server contact an address chosen by a user, it is for administrators only, goes into the audit log, and returns only a status, a time, or the reason for failure. The proxy's own address is refused because the request would loop.
 
@@ -111,18 +114,59 @@ The panel and the Unix socket serve the same API. The difference is how the call
 | Way in | Identified by | Permissions |
 |---|---|---|
 | Unix socket | UID from the operating system | Full. This person can also edit the configuration file |
-| Panel or remote | Session cookie, 12 hours at most, or 1 hour without activity | According to role |
+| Panel or remote | Session cookie, 12 hours at most, or 1 hour without activity | According to role, optionally limited to applications. Then without everything that is about the whole server |
 | Panel or remote | `Authorization: Bearer rkt_...` | According to the token's scopes, optionally limited to applications, never including accounts |
 
 The name of a socket caller is written with the UID, such as "ana (uid 1000)". The name is only what the CLI claims; the UID cannot be faked.
 
-- Every route names its permission with `only(scope, ...)` in `lib.rs`. The list of scopes and roles is in `access.rs`.
+- Every route names its permission with `only(scope, ...)` in `lib.rs`. The list of scopes and roles is in `access.rs`. A handler for data of one application also has to ask `Caller::sees`, `choose_app`, or `chosen_apps`. An empty list of applications means all, so names of deleted applications stay in the list of a person.
 - The first administrator, invitations, and resets use the same flow: a one-time token valid for 24 hours, a password, then MFA. Resetting the last administrator is only possible through the socket.
 - Passwords are stored as Argon2id. Tokens and sessions are stored only as hashes. The TOTP secret is stored as it is in the database, because it is needed to check codes. Protect the database file and its backups.
 - After five failures, sign-in is delayed for 1 to 15 minutes. Unregistered addresses are treated the same way.
 - A cookie request that changes something must come from the panel's own page (`Origin` equal to `Host`).
 
 The audit log is in SQLite. Triggers refuse changes, and refuse deleting entries younger than 30 days. This stops changes through the application, not by someone who can write the database file.
+
+## AI Advisor
+
+`rakitra-control/src/advisor` answers "Was this a real visitor?", "What should I do first?", and "Can this rule start to block?" with a language model of an official provider ([plan](AI-ADVISOR.md)). It runs beside the proxy and is never part of a request.
+
+- `ask.rs` runs one question in the background, at most one for each person, and stores the answer in the `advice` table with the rights that someone needs to read it.
+- `provider/` has one file per company, with its fixed address. It only accepts text that `mask.rs` made.
+- `check.rs` decides what of an answer is shown. What weakens protection depends on facts that we look up, not on the model.
+- The panel, CLI, and TUI ask through the API, and then ask every second whether there is an answer. The words for verdicts and steps are in `rakitra-client` (`AdviceAnswer::title`, `AdviceStep::title`), and for the panel in `advisor.svelte.ts`.
+- `tasks.rs` makes the list for "What should I do first?" and decides how urgent each task is. The model answers with task numbers, and `check.rs` puts urgent tasks back in front. A new problem in the security check needs a task there, and a test fails when it is missing.
+- `ready.rs` says what "Can this rule start to block?" is about. `readiness` in `manager.rs` is the limit: `check.rs` turns a "yes" into "wait" when it says that it is too early.
+- `look.rs` has the fixed list of questions. Before every one, it looks up again what the person may do. What that person may not see is answered as if it did not exist.
+- `mask.rs` is the only file that can make a `Safe` or a `Masked`. New code can only send data through it, so forgetting to mask does not compile.
+- What is not known to be harmless is replaced by its kind. A new kind of value has to be allowed there, not forbidden.
+
+## AI chat
+
+The chat ([plan](AI-ASSISTANT.md)) is in the same folder and uses the same `look.rs`, `mask.rs`, and `provider/`.
+
+- `chat.rs` runs one message in the background, at most one for each person. A conversation remembers which rights and applications it needed (`chats.scopes`, `chats.apps`). Whoever lacks one of them can only delete it.
+- `store/chat.rs` asks for the person in every query about a conversation. The texts are stored masked, with a list of who is who. `named` puts real names back for the owner.
+- `Cloak::message` masks what someone types. `Cloak::again` masks old text once more before it is sent, because a name can be new since then.
+- `chat_check.rs` checks the answer. It has no list of actions, because the chat has none.
+- `FOR_CHAT` in `prompt.rs` lists the looks that only the chat has. The three questions of the Advisor were measured without them.
+
+## Incidents and reports
+
+An incident is a group of events of one visitor ([plan](AI-ASSISTANT.md)). An IPv6 visitor is a `/64` network.
+
+- `manager/incidents.rs` runs beside the proxy. Every second it looks for stored events that belong to no incident yet (`events.stage IS NULL`), so requests and the storage of events never wait for it. After a restart it goes on where it stopped.
+- `Meanings` decides the stage of an event from its rules. A new detector needs a stage there. CRS rules go by their number.
+- `store/incidents.rs` keeps the counts per application and stage. The level is calculated from the counts that a person may see, so nobody can tell from it that there is more.
+- With several servers and PostgreSQL, a lock lets one of them group at a time.
+- `report/story.rs` has all the words of a report and makes one document of it. `pdf.rs`, `html.rs`, and `markdown.rs` only write that document down. Reports are made when someone asks, and are not stored. What a visitor sent is escaped, and the HTML file has no scripts and loads nothing.
+- The words of a report are in `report/words/`, one file for each language. `letters.rs` puts the letters into a PDF: English and Indonesian use the fonts that every reader has, and the other languages a part of Noto Sans, which is in the program.
+
+## Languages and times
+
+- Everything is stored and sent in UTC. Only what a person reads is turned into their time: by the browser in the panel, and by `rakitra-client/src/text.rs` on the command line and in the TUI. A report gets `time_zone` and `language` with its request.
+- Only the panel and its reports have other languages. In the panel, English texts are the keys (`t('Save')`), and `web/src/lib/languages/` has the translations. A language is only loaded when someone uses it. `tests/languages.test.ts` fails when a translation is missing.
+- The server answers in English. The panel translates the sentences it knows (`said`), and shows others as they are. A new sentence of the server needs a line under `server` in each language file.
 
 ## Terminal interface
 

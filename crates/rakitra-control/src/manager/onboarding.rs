@@ -6,10 +6,11 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
 use rakitra_client::{
-    AppCheck, AppOptions, DomainCheck, ProfileInfo, RequestCheck, UpstreamAnswer, UpstreamTest,
+    AppCheck, AppOptions, DomainCheck, ProfileInfo, RequestCheck, TechnologyInfo, UpstreamAnswer,
+    UpstreamTest,
 };
 use rakitra_proxy::{Answer, probe, visit};
-use rakitra_rules::{ModeName, Profile, UpstreamAddress};
+use rakitra_rules::{ModeName, Profile, TECHNOLOGIES, UpstreamAddress};
 
 use super::apps::{find, settings};
 use super::{Manager, Outcome, Refusal};
@@ -31,8 +32,16 @@ impl Manager {
             title: id.title().into(),
             rules: id.rules("a").into_iter().map(|rule| rule.name).collect(),
         });
+        let technologies = TECHNOLOGIES.iter().map(|item| TechnologyInfo {
+            id: item.id.into(),
+            title: item.title.into(),
+            also: item.also.into(),
+            profile: item.profile,
+            popular: item.popular,
+        });
         AppOptions {
             profiles: profiles.into(),
+            technologies: technologies.collect(),
             // An address that was added since the start is not in use yet.
             http: !now.proxy.listen.is_empty() && !started.listen.is_empty(),
             https: !now.proxy.listen_tls.is_empty() && !started.listen_tls.is_empty(),
@@ -60,8 +69,10 @@ impl Manager {
             Ok(Answer {
                 status,
                 milliseconds,
+                technology,
                 ..
             }) => UpstreamAnswer {
+                technology: technology.map(|found| found.id.into()),
                 status: Some(status),
                 milliseconds: Some(milliseconds),
                 problem: (status >= 500).then(|| {
@@ -179,10 +190,12 @@ impl Manager {
         }
         let path = target.split('?').next().unwrap_or(target);
         let filter = EventFilter {
-            app: Some(app.into()),
+            apps: vec![app.into()],
             rule: None,
             category: None,
+            incident: None,
             client: None,
+            country: None,
             blocked: None,
             since,
             after: None,
@@ -291,7 +304,12 @@ mod tests {
             (&options["https"], &options["acme"]),
             (&json!(false), &json!(false))
         );
-        assert_eq!(options["profiles"].as_array().unwrap().len(), 4);
+        let profiles = options["profiles"].as_array().unwrap();
+        let technologies = options["technologies"].as_array().unwrap();
+        assert!(technologies.iter().all(|item| {
+            let mut profiles = profiles.iter();
+            profiles.any(|profile| profile["id"] == item["profile"])
+        }));
 
         let new = json!({ "name": "api", "domains": ["api.test"],
             "upstreams": [{ "address": "127.0.0.1:3" }] });

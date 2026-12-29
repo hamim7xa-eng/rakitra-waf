@@ -1,60 +1,75 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- W33 -->
 <script lang="ts">
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Terminal from '@lucide/svelte/icons/terminal';
   import { api, ask, message, type Schemas } from '$lib/api/client';
   import { badge } from '$lib/badges';
   import Once from '$lib/components/once.svelte';
+  import Snippet from '$lib/components/snippet.svelte';
   import Badge from '$lib/components/ui/badge.svelte';
   import Button from '$lib/components/ui/button.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Choice from '$lib/components/ui/choice.svelte';
   import Confirm from '$lib/components/ui/confirm.svelte';
   import Dialog from '$lib/components/ui/dialog.svelte';
   import Field from '$lib/components/ui/field.svelte';
   import Load from '$lib/components/ui/load.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
+  import Section from '$lib/components/ui/section.svelte';
   import Title from '$lib/components/ui/title.svelte';
-  import { formatTime } from '$lib/format';
+  import { formatAway, formatDate, formatExact } from '$lib/format';
+  import {
+    appAreas,
+    describe,
+    levels,
+    scopesOf,
+    serverAreas,
+    type Area,
+    type Level,
+  } from '$lib/permissions';
   import { Resource } from '$lib/resource.svelte';
+  import { t } from '$lib/i18n';
 
-  /** The server refuses to limit the others to some applications. */
-  const rights = [
-    { scope: 'apps:read', label: 'View applications', perApp: true },
-    { scope: 'apps:mode', label: 'Change application mode', perApp: true },
-    { scope: 'rules:read', label: 'View rules', perApp: true },
-    { scope: 'access:read', label: 'View IP lists', perApp: true },
-    { scope: 'access:write', label: 'Change IP lists', perApp: true },
-    { scope: 'events:read', label: 'View events', perApp: true },
-    { scope: 'events:write', label: 'Judge events', perApp: true },
-    { scope: 'exceptions:read', label: 'View exceptions', perApp: true },
-    { scope: 'exceptions:write', label: 'Change exceptions', perApp: true },
-    { scope: 'replay', label: 'Run replay', perApp: true },
-    { scope: 'config:read', label: 'View configuration', perApp: false },
-    { scope: 'config:write', label: 'Change configuration', perApp: false },
-    { scope: 'doctor:read', label: 'Run doctor', perApp: false },
-    { scope: 'audit:read', label: 'View the audit log', perApp: false },
-    { scope: 'backup:write', label: 'Create, download, and restore backups', perApp: false },
-    { scope: 'update:write', label: 'Check for and prepare updates', perApp: false },
-  ];
+  type Token = Schemas['ApiToken'];
+  const DAY = 24 * 3600 * 1000;
   const tokens = new Resource(() => ask(api.GET('/api/v1/tokens')));
   const apps = new Resource(() => ask(api.GET('/api/v1/apps')));
   let adding = $state(false);
   let name = $state('');
-  let scopes = $state<string[]>([]);
-  let chosen = $state<string[]>([]);
-  let days = $state(90);
+  let chosen = $state<Record<string, Level>>({});
+  let reach = $state('all');
+  let some = $state<string[]>([]);
+  let days = $state('90');
   let error = $state('');
   let created = $state('');
-  let revoking = $state.raw<Schemas['ApiToken']>();
+  let revoking = $state.raw<Token>();
+
+  // The rest of the server is not about one application, so the two cannot be combined.
+  const areas = $derived(reach === 'some' ? appAreas : [...appAreas, ...serverAreas]);
+  const scopes = $derived(areas.flatMap((area) => scopesOf(area, chosen[area.label] ?? 'none')));
+
+  function open() {
+    name = error = '';
+    chosen = {};
+    reach = 'all';
+    some = [];
+    days = '90';
+    adding = true;
+  }
 
   async function add(event: SubmitEvent) {
     event.preventDefault();
     error = '';
     try {
-      const body = { name, scopes, apps: chosen, expires_days: days };
+      const body = {
+        name,
+        scopes,
+        apps: reach === 'some' ? some : [],
+        expires_days: Number(days),
+      };
       created = (await ask(api.POST('/api/v1/tokens', { body }))).token;
       adding = false;
-      name = '';
-      scopes = [];
-      chosen = [];
       await tokens.refresh();
     } catch (problem) {
       error = message(problem);
@@ -66,116 +81,215 @@
     await ask(api.POST('/api/v1/tokens/{id}/revoke', { params: { path: { id: revoking.id } } }));
     await tokens.refresh();
   }
+
+  const example =
+    `curl -H "Authorization: Bearer YOUR-TOKEN" \\\n  ${location.origin}/api/v1/apps`;
 </script>
 
-<Title text="API tokens" about="For programs, with the narrowest permissions possible.">
-  <Button onclick={() => (adding = true)}>Create token</Button>
+<Title
+  text={t('API tokens')}
+  about={t('A token is a password for a program, for example a script that blocks an IP or a report that reads events. Give each program its own, with only what it needs.')}
+>
+  <Button onclick={open}>{t('Create token')}</Button>
 </Title>
-<Load resource={tokens} empty="No tokens yet.">
+<Load resource={tokens}>
   {#snippet children(list)}
-    <table class="table">
-      <thead>
-        <tr><th>Name</th><th>Permissions</th><th>Status</th><th>Last used</th><th>Manage</th></tr>
-      </thead>
-      <tbody>
-        {#each list as token (token.id)}
-          <tr>
-            <td><strong>{token.name}</strong><br />by {token.creator}</td>
-            <td data-label="Permissions">
-              <span class="font-mono text-xs/4">{token.scopes.join(', ')}</span><br />
-              {token.apps.length ? token.apps.join(', ') : 'All applications'}
-            </td>
-            <td data-label="Status">
-              <Badge name={badge(token.state)} /><br />until {formatTime(token.expires)}
-            </td>
-            <td data-label="Last used">
-              {token.last_used ? formatTime(token.last_used) : 'Never'}
-            </td>
-            <td>
-              {#if token.state === 'active'}
-                <Button variant="outline" onclick={() => (revoking = token)}>Revoke</Button>
-              {/if}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    {const active = $derived(list.filter((token) => token.state === 'active'))}
+    {const old = $derived(list.filter((token) => token.state !== 'active'))}
+    <div class="space-y-4">
+      {#if active.length}
+        <ul class="rounded-card border bg-card" aria-label={t('Tokens in use')}>
+          {#each active as token (token.id)}{@render row(token)}{/each}
+        </ul>
+      {:else}
+        <Card class="py-10 text-center">
+          <h2 class="text-base/6 font-semibold">{t('No program has access')}</h2>
+          <p class="mx-auto mt-1 max-w-prose text-muted-foreground">
+            {t('You only need a token when another program has to talk to this server. People use their own account.')}
+          </p>
+        </Card>
+      {/if}
+      {#if old.length}
+        <details class="group rounded-card border bg-card">
+          <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-4 font-semibold">
+            <span class="flex-1">{t('Tokens that no longer work ({count})', { count: old.length })}</span>
+            <ChevronDown
+              class="size-5 text-muted-foreground transition-transform group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <ul class="border-t">
+            {#each old as token (token.id)}{@render row(token)}{/each}
+          </ul>
+        </details>
+      {/if}
+      <Section
+        icon={Terminal}
+        title={t('How a program uses it')}
+        about={t('It sends the token with every request, in the Authorization header. This example lists your applications.')}
+      >
+        <Snippet text={example} />
+      </Section>
+    </div>
   {/snippet}
 </Load>
 
-{#if adding}
-  <Dialog title="Create token" onclose={() => (adding = false)}>
-    <form onsubmit={add} class="space-y-4">
-      <Field label="Name" hint="For example, the program that will use it." required bind:value={name} />
-      <fieldset>
-        <legend class="font-semibold">Permissions</legend>
-        <div class="mt-1 grid gap-1 sm:grid-cols-2">
-          {#each rights as { scope, label, perApp } (scope)}
-            <label class="flex items-center gap-2">
-              <input
-                type="checkbox"
-                value={scope}
-                disabled={!perApp && chosen.length > 0}
-                bind:group={scopes}
-              />
-              {label}
-            </label>
-          {/each}
-        </div>
-      </fieldset>
-      {#if apps.data?.length}
-        <fieldset>
-          <legend class="font-semibold">Limit to applications</legend>
-          <p class="text-muted-foreground">Leave empty for all applications.</p>
-          <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-            {#each apps.data as app (app.name)}
-              <label class="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  value={app.name}
-                  bind:group={chosen}
-                  onchange={() =>
-                    chosen.length &&
-                    (scopes = scopes.filter(
-                      (scope) => rights.find((right) => right.scope === scope)?.perApp,
-                    ))}
-                />
-                {app.name}
-              </label>
-            {/each}
-          </div>
-        </fieldset>
+{#snippet row(token: Token)}
+  <li class="flex flex-wrap items-start gap-x-6 gap-y-3 border-t p-5 first:border-t-0">
+    <div class="min-w-0 flex-2 basis-72">
+      <p class="font-semibold wrap-anywhere">{token.name}</p>
+      <ul class="mt-1.5 flex flex-wrap gap-1.5" aria-label={t('May use')}>
+        {#each describe(token.scopes) as text (text)}
+          <li class="rounded-md bg-border/60 px-2 text-xs/6">{text}</li>
+        {/each}
+      </ul>
+      <p class="mt-1.5 text-muted-foreground wrap-anywhere">
+        {token.apps.length ? t('Only {apps}', { apps: token.apps.join(', ') }) : t('All applications')} · {t('made by {person}, {date}', { person: token.creator, date: formatDate(token.created) })}
+      </p>
+    </div>
+    <div class="min-w-0 flex-1 basis-48">
+      {#if token.state === 'active'}
+        <p class={token.expires - Date.now() < 14 * DAY ? 'font-semibold text-warning' : ''}>
+          {t('Stops working {expires}', { expires: formatAway(token.expires) })}
+        </p>
+      {:else}
+        <Badge name={badge(token.state)} />
       {/if}
-      <Field label="Expires after">
-        {#snippet control(id)}
-          <select {id} class="field" bind:value={days}>
-            {#each [7, 30, 90, 365] as option (option)}<option value={option}>{option} days</option>{/each}
-          </select>
-        {/snippet}
-      </Field>
+      <p
+        class="text-muted-foreground"
+        title={token.last_used ? formatExact(token.last_used) : undefined}
+      >
+        {token.last_used ? t('Last used {last_used}', { last_used: formatAway(token.last_used) }) : t('Never used')}
+      </p>
+    </div>
+    {#if token.state === 'active'}
+      <Button
+        variant="outline"
+        aria-label={t('Withdraw {name}', { name: token.name })}
+        onclick={() => (revoking = token)}>{t('Withdraw')}</Button
+      >
+    {/if}
+  </li>
+{/snippet}
+
+{#snippet choices(title: string, list: Area[])}
+  <fieldset>
+    <legend class="font-semibold">{title}</legend>
+    <ul class="mt-2 divide-y rounded-card border">
+      {#each list as area (area.label)}
+        <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <div class="min-w-0 flex-1 basis-52">
+            <p class="font-semibold">{area.label}</p>
+            <p class="text-muted-foreground">{area.text}</p>
+          </div>
+          <Choice
+            label={area.label}
+            options={levels(area)}
+            bind:value={() => chosen[area.label] ?? 'none', (level) => (chosen[area.label] = level)}
+          />
+        </li>
+      {/each}
+    </ul>
+  </fieldset>
+{/snippet}
+
+{#if adding}
+  <Dialog title={t('Create a token')} onclose={() => (adding = false)} drawer>
+    <form onsubmit={add} class="space-y-6">
+      <Field
+        label={t('Which program is it for?')}
+        hint={t('The name shows up in the audit log.')}
+        placeholder={t('Weekly report')}
+        required
+        bind:value={name}
+      />
+      {#if apps.data?.length}
+        <div class="space-y-3">
+          <p class="font-semibold" aria-hidden="true">{t('For which applications?')}</p>
+          <div class="w-fit">
+            <Choice
+              label={t('For which applications?')}
+              options={[
+                { value: 'all', label: t('All of them') },
+                { value: 'some', label: t('Only some') },
+              ]}
+              bind:value={reach}
+            />
+          </div>
+          {#if reach === 'some'}
+            <div class="flex flex-wrap gap-x-5 gap-y-2">
+              {#each apps.data as app (app.name)}
+                <label class="flex items-center gap-2">
+                  <input type="checkbox" value={app.name} bind:group={some} />
+                  {app.name}
+                </label>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+      {@render choices(t('What may it do?'), appAreas)}
+      {#if reach === 'all'}
+        {@render choices(t('For the whole server'), serverAreas)}
+      {:else}
+        <p class="text-muted-foreground">
+          {t('Settings of the whole server are left out, because this token is only for some applications.')}
+        </p>
+      {/if}
+      {#if chosen['Configuration'] === 'change' && reach === 'all'}
+        <Notice kind="warning">
+          {t('With this, the program can change every setting, and also turn the protection off.')}
+        </Notice>
+      {/if}
+      <div class="space-y-2">
+        <p class="font-semibold" aria-hidden="true">{t('How long should it work?')}</p>
+        <div class="w-fit">
+          <Choice
+            label={t('How long should it work?')}
+            options={[
+              { value: '7', label: t('1 week') },
+              { value: '30', label: t('1 month') },
+              { value: '90', label: t('3 months') },
+              { value: '365', label: t('1 year') },
+            ]}
+            bind:value={days}
+          />
+        </div>
+        <p class="text-muted-foreground">
+          {t('Until {value}. Then you create a new one.', { value: formatDate(Date.now() + Number(days) * DAY) })}
+        </p>
+      </div>
       {#if error}<Notice kind="danger">{error}</Notice>{/if}
-      <div class="flex justify-end">
-        <Button type="submit" disabled={scopes.length === 0}>Create</Button>
+      <div class="flex flex-wrap items-center justify-end gap-3">
+        {#if scopes.length === 0}
+          <p class="text-muted-foreground">{t('Choose at least one thing it may do.')}</p>
+        {/if}
+        <Button
+          type="submit"
+          disabled={scopes.length === 0 || (reach === 'some' && some.length === 0)}
+        >
+          {t('Create token')}
+        </Button>
       </div>
     </form>
   </Dialog>
 {/if}
 {#if created}
   <Once
-    title="New token"
+    title={t('Your new token')}
     secret={created}
-    about="Shown only once. Send it in the Authorization: Bearer header."
+    about={t('It is shown only once. Put it in the settings of the program now, and do not share it.')}
     onclose={() => (created = '')}
   />
 {/if}
 {#if revoking}
   <Confirm
-    title={`Revoke token ${revoking.name}`}
-    action="Revoke"
+    title={t('Withdraw {name}?', { name: revoking.name })}
+    action={t('Withdraw')}
     name={revoking.name}
     onclose={() => (revoking = undefined)}
     onconfirm={revoke}
   >
-    <p>Programs using it lose access immediately. A revoked token cannot be enabled again.</p>
+    <p>{t('The program that uses it loses access right away. This cannot be undone, but you can create a new token.')}</p>
   </Confirm>
 {/if}

@@ -20,6 +20,8 @@ pub(crate) struct User {
     pub email: String,
     pub name: String,
     pub role: String,
+    /// All applications when empty.
+    pub apps: Vec<String>,
     pub password: Option<String>,
     pub secret: Option<Vec<u8>>,
     pub disabled: bool,
@@ -36,6 +38,7 @@ pub(crate) struct Invitation {
     pub email: Option<String>,
     pub name: Option<String>,
     pub role: String,
+    pub apps: Vec<String>,
     pub expires: i64,
     pub password: Option<String>,
     pub secret: Option<Vec<u8>>,
@@ -46,6 +49,7 @@ pub(crate) struct Account<'a> {
     pub email: &'a str,
     pub name: &'a str,
     pub role: &'a str,
+    pub apps: &'a [String],
     pub password: &'a str,
     pub secret: &'a [u8],
     pub last_code: i64,
@@ -112,9 +116,10 @@ impl Store {
         Ok(any != 0)
     }
 
-    pub(crate) async fn set_role(&self, id: i64, role: &str) -> Result<()> {
-        sqlx::query("UPDATE users SET role = $1 WHERE id = $2")
+    pub(crate) async fn set_role(&self, id: i64, role: &str, apps: &[String]) -> Result<()> {
+        sqlx::query("UPDATE users SET role = $1, apps = $2 WHERE id = $3")
             .bind(role)
+            .bind(list(apps))
             .bind(id)
             .execute(&self.pool)
             .await?;
@@ -199,8 +204,8 @@ impl Store {
             }
         }
         sqlx::query(
-            "INSERT INTO invitations (hash, \"user\", email, name, role, expires)
-             VALUES ($1, $2, $3, $4, $5, $6)",
+            "INSERT INTO invitations (hash, \"user\", email, name, role, expires, apps)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
         )
         .bind(&hash[..])
         .bind(new.user)
@@ -208,6 +213,7 @@ impl Store {
         .bind(&new.name)
         .bind(&new.role)
         .bind(new.expires)
+        .bind(list(&new.apps))
         .execute(&mut *change)
         .await?;
         change.commit().await?;
@@ -228,6 +234,7 @@ impl Store {
                     email: row.try_get("email")?,
                     name: row.try_get("name")?,
                     role: row.try_get("role")?,
+                    apps: parse(row, "apps")?,
                     expires: row.try_get("expires")?,
                     password: row.try_get("password")?,
                     secret: row.try_get("secret")?,
@@ -276,13 +283,13 @@ impl Store {
         let statement = if invitation.user.is_some() {
             sqlx::query_scalar(
                 "UPDATE users SET name = $3, password = $5, secret = $6, last_code = $7
-                 WHERE id = $1 AND $2 <> '' AND $4 <> '' AND $8 > 0 RETURNING id",
+                 WHERE id = $1 AND $2 <> '' AND $4 <> '' AND $8 > 0 AND $9 <> '' RETURNING id",
             )
             .bind(invitation.user)
         } else {
             sqlx::query_scalar(
-                "INSERT INTO users (email, name, role, password, secret, last_code, created)
-                 SELECT $2, $3, $4, $5, $6, $7, $8 WHERE $1 IS NULL RETURNING id",
+                "INSERT INTO users (email, name, role, password, secret, last_code, created, apps)
+                 SELECT $2, $3, $4, $5, $6, $7, $8, $9 WHERE $1 IS NULL RETURNING id",
             )
             .bind(invitation.user)
         };
@@ -294,6 +301,7 @@ impl Store {
             .bind(account.secret)
             .bind(account.last_code)
             .bind(now())
+            .bind(list(account.apps))
             .fetch_one(&mut *change)
             .await?;
         for code in account.recovery_codes {
@@ -501,6 +509,7 @@ fn user(row: &AnyRow) -> Result<User> {
         email: row.try_get("email")?,
         name: row.try_get("name")?,
         role: row.try_get("role")?,
+        apps: parse(row, "apps")?,
         password: row.try_get("password")?,
         secret: row.try_get("secret")?,
         disabled: row.try_get::<i64, _>("disabled")? != 0,

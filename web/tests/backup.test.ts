@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 const name = 'rakitra-waf-20261227-021409.rkbak';
-const me = { body: { name: 'a', role: 'admin', scopes: ['backup:write'], recovery_codes: 9 } };
+const me = { body: { name: 'a', role: 'admin', scopes: ['backup:write'], apps: [], recovery_codes: 9 } };
 const found = {
   schedule: 'off',
   keep: 7,
@@ -50,7 +50,7 @@ test('a restore needs the passphrase and a typed word', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
   const start = screen.getByRole('button', { name: 'Prepare restore' });
   expect((start as HTMLButtonElement).disabled).toBe(true);
-  await fireEvent.input(screen.getAllByLabelText('Passphrase').at(-1)!, {
+  await fireEvent.input(screen.getByLabelText('Passphrase of this backup'), {
     target: { value: 'a long passphrase' },
   });
   await fireEvent.input(screen.getByLabelText('Type "restore" to continue'), {
@@ -62,4 +62,32 @@ test('a restore needs the passphrase and a typed word', async () => {
       passphrase: 'a long passphrase',
     }),
   );
+});
+
+test('the first setup asks for a passphrase that is typed twice', async () => {
+  const plan = { applied: false, version: null, diff: '+ x', loosened: [], warnings: [] };
+  const sent = serve({
+    'GET /auth/me': me,
+    'GET /backups': { body: { ...found, passphrase_set: false, files: [] } },
+    'POST /backups/settings': { body: plan },
+    'GET /alerts': { body: [] },
+  });
+  router.go('/server/backup');
+  render(App);
+  expect(await screen.findByText('Backups are not set up yet')).toBeTruthy();
+  const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Review and save' });
+  const type = (label: string, value: string) =>
+    fireEvent.input(screen.getByLabelText(label), { target: { value } });
+  await type('New passphrase', 'a long passphrase');
+  await type('Repeat new passphrase', 'a long passphrose');
+  expect(save.disabled).toBe(true);
+  await type('Repeat new passphrase', 'a long passphrase');
+  expect(save.disabled).toBe(false);
+  await fireEvent.click(save);
+  await screen.findByRole('button', { name: 'Apply' });
+  expect(sent.find((request) => request.path === '/backups/settings')?.body).toMatchObject({
+    schedule: 'daily',
+    keep: 7,
+    passphrase: 'a long passphrase',
+  });
 });

@@ -16,6 +16,7 @@ granit-parser.workspace = true
 http.workspace = true
 ipnet.workspace = true
 memchr.workspace = true
+openssl-probe.workspace = true
 rakitra-api.workspace = true
 rakitra-detect.workspace = true
 rakitra-engine.workspace = true

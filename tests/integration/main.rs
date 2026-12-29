@@ -5,6 +5,7 @@
 mod access;
 mod accounts;
 mod acme;
+mod advisor;
 mod apps;
 mod backup;
 mod bot;
@@ -12,6 +13,7 @@ mod certificates;
 mod cluster;
 mod data;
 mod harness;
+mod incidents;
 mod inspection;
 mod integrations;
 mod protocols;

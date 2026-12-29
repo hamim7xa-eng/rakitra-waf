@@ -6,13 +6,14 @@
   import Load from '$lib/components/ui/load.svelte';
   import Title from '$lib/components/ui/title.svelte';
   import { Resource } from '$lib/resource.svelte';
+  import { t } from '$lib/i18n';
 
   const integrations = new Resource(() => ask(api.GET('/api/v1/integrations')));
 </script>
 
 <Title
-  text="Metrics"
-  about="Numbers for Prometheus: requests, blocks, latency, upstreams, and certificates."
+  text={t('Monitoring')}
+  about={t('Do you use Prometheus or Grafana? Let them read how busy this server is, how much it blocks, and if your applications answer.')}
 />
 <Load resource={integrations}>
   {#snippet children({ metrics })}

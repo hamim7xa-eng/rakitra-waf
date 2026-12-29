@@ -1,23 +1,32 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- W36 -->
 <script lang="ts">
+  import FileText from '@lucide/svelte/icons/file-text';
   import { api, ask, message, type Schemas } from '$lib/api/client';
+  import Diff from '$lib/components/diff.svelte';
   import Review, { type Send } from '$lib/components/review.svelte';
   import Button from '$lib/components/ui/button.svelte';
+  import Choice from '$lib/components/ui/choice.svelte';
   import Dialog from '$lib/components/ui/dialog.svelte';
   import Field from '$lib/components/ui/field.svelte';
   import Load from '$lib/components/ui/load.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import Title from '$lib/components/ui/title.svelte';
-  import { download, formatTime } from '$lib/format';
+  import { lineDiff } from '$lib/diff';
+  import { download, formatAway, formatExact, formatNumber } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
   import { session } from '$lib/session.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Change = { title: string; send: Send };
 
   const versions = new Resource(() => ask(api.GET('/api/v1/config/versions')));
   const mayWrite = $derived(session.can('config:write'));
-  let shown = $state.raw<Schemas['VersionDetail']>();
+  const STEP = 20;
+  let limit = $state(STEP);
+  let shown = $state.raw<{ now: Schemas['VersionDetail']; before?: string }>();
+  let view = $state('changes');
   let writing = $state(false);
   let yaml = $state('');
   let note = $state('');
@@ -39,19 +48,34 @@
     }
   }
 
-  const show = (id: number) =>
+  const read = (id: number) =>
+    ask(api.GET('/api/v1/config/versions/{id}', { params: { path: { id } } }));
+
+  /** With the version before it, to show what changed. */
+  const show = (index: number) =>
     attempt(async () => {
       done = '';
-      shown = await ask(api.GET('/api/v1/config/versions/{id}', { params: { path: { id } } }));
+      const [now, before] = await Promise.all(
+        (versions.data ?? []).slice(index, index + 2).map(({ id }) => read(id)),
+      );
+      view = before ? 'changes' : 'file';
+      if (now) shown = { now, before: before?.yaml };
     });
+
+  const save = () =>
+    attempt(async () => {
+      const id = versions.data?.[0]?.id;
+      if (id !== undefined) keep(await read(id));
+    });
+  const keep = ({ version, yaml }: Schemas['VersionDetail']) =>
+    download(`rakitra-waf-${version.id}.yaml`, yaml, 'text/yaml');
 
   const edit = () =>
     attempt(async () => {
       done = note = '';
       const id = versions.data?.[0]?.id;
       if (id !== undefined) {
-        const params = { path: { id } };
-        yaml = (await ask(api.GET('/api/v1/config/versions/{id}', { params }))).yaml;
+        yaml = (await read(id)).yaml;
       }
       writing = true;
     });
@@ -67,7 +91,7 @@
 
   const rollback = (version: number) =>
     preview({
-      title: `Restore version ${version}`,
+      title: t('Go back to version {version}', { version }),
       send: (step) => ask(api.POST('/api/v1/config/rollback', { body: { version, ...step } })),
     });
 
@@ -75,71 +99,126 @@
     event.preventDefault();
     const body = { yaml, note };
     void preview({
-      title: 'Apply configuration',
+      title: t('Change the configuration'),
       send: (step) => ask(api.POST('/api/v1/config/apply', { body: { ...body, ...step } })),
     });
   }
 </script>
 
-<Title text="Configuration" about="Every change becomes a new version that you can go back to.">
-  {#if mayWrite}<Button onclick={edit} disabled={busy || !versions.data}>Edit YAML</Button>{/if}
+<Title
+  text={t('Configuration')}
+  about={t('All settings of this server are in one file. Every change, also one made elsewhere in this panel, becomes a new version. You can always go back.')}
+>
+  <Button variant="outline" onclick={save} disabled={busy || !versions.data?.length}>{t('Download')}</Button>
+  {#if mayWrite}<Button onclick={edit} disabled={busy || !versions.data}>{t('Edit as text')}</Button>{/if}
 </Title>
 {#if done}<Notice kind="success" class="mb-4">{done}</Notice>{/if}
 {#if error && !change && !writing}<Notice kind="danger" class="mb-4">{error}</Notice>{/if}
-<Load resource={versions}>
+<Load resource={versions} empty={t('No versions are stored yet.')}>
   {#snippet children(list)}
-    <table class="table">
-      <thead>
-        <tr><th>Version</th><th>Time</th><th>By</th><th>Note</th><th>Manage</th></tr>
-      </thead>
-      <tbody>
-        {#each list as version, index (version.id)}
-          <tr>
-            <td><strong>#{version.id}</strong>{index === 0 ? ' (active)' : ''}</td>
-            <td data-label="Time">{formatTime(version.time)}</td>
-            <td data-label="By">{version.actor}</td>
-            <td data-label="Note">{version.note}</td>
-            <td>
-              <div class="flex flex-wrap gap-2">
-                <Button variant="outline" disabled={busy} onclick={() => show(version.id)}>View</Button>
-                {#if mayWrite && index > 0}
-                  <Button variant="outline" disabled={busy} onclick={() => rollback(version.id)}>
-                    Restore
-                  </Button>
-                {/if}
-              </div>
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    <h2 class="mb-3 text-section-title font-semibold">{t('History')}</h2>
+    <ol class="rounded-card border bg-card" aria-label={t('Versions, the newest first')}>
+      {#each list.slice(0, limit) as version, index (version.id)}
+        <li
+          class={[
+            'flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-l-4 px-5 py-4 first:rounded-t-card first:border-t-0 last:rounded-b-card',
+            index === 0 ? 'border-l-brand' : 'border-l-transparent',
+          ]}
+        >
+          <div class="min-w-0 flex-1 basis-72">
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <strong class="inline-block wrap-anywhere first-letter:uppercase">{said(version.note ?? '') || t('Changed without a note')}</strong>
+              {#if index === 0}
+                <span class="rounded-full bg-brand/10 px-2 text-xs/5 font-semibold text-brand">{t('In use')}</span>
+              {/if}
+            </p>
+            <p class="wrap-anywhere text-muted-foreground" title={formatExact(version.time)}>
+              {t('Version {id}', { id: version.id })} · {version.actor === 'system' ? t('the server itself') : version.actor},
+              {formatAway(version.time)}
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {#if mayWrite && index > 0}
+              <Button
+                variant="ghost"
+                disabled={busy}
+                aria-label={t('Go back to version {id}', { id: version.id })}
+                onclick={() => rollback(version.id)}>{t('Go back to this')}</Button
+              >
+            {/if}
+            <Button
+              variant="outline"
+              disabled={busy}
+              aria-label={t('What changed in version {id}', { id: version.id })}
+              onclick={() => show(index)}>{t('What changed?')}</Button
+            >
+          </div>
+        </li>
+      {/each}
+    </ol>
+    {#if list.length > limit}
+      <Button variant="outline" class="mt-4" onclick={() => (limit += STEP)}>
+        {t('Show more ({value} left)', { value: formatNumber(list.length - limit) })}
+      </Button>
+    {/if}
   {/snippet}
 </Load>
 
 {#if shown}
-  <Dialog title={`Version ${shown.version.id}`} onclose={() => (shown = undefined)} drawer>
+  {const { now, before } = $derived(shown)}
+  <Dialog title={t('Version {id}', { id: now.version.id })} onclose={() => (shown = undefined)} drawer>
     <div class="space-y-4">
-      <Button
-        variant="outline"
-        onclick={() =>
-          shown && download(`rakitra-waf-${shown.version.id}.yaml`, shown.yaml, 'text/yaml')}
-      >
-        Export YAML
-      </Button>
-      <pre class="rounded-control border bg-background p-3 font-mono text-xs/4 whitespace-pre-wrap">{shown.yaml}</pre>
-      {#if shown.exceptions.length}
-        <h3 class="font-semibold">Exceptions at that time</h3>
+      <p class="wrap-anywhere text-muted-foreground first-letter:uppercase">
+        {said(now.version.note ?? '') || t('Changed without a note')} · {formatExact(now.version.time)}
+      </p>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        {#if before !== undefined}
+          <Choice
+            label={t('Show')}
+            options={[
+              { value: 'changes', label: t('What changed') },
+              { value: 'file', label: t('Whole file') },
+            ]}
+            bind:value={view}
+          />
+        {/if}
+        <Button variant="outline" onclick={() => keep(now)}>{t('Download')}</Button>
+      </div>
+      {#if view === 'changes' && before !== undefined}
+        {const changes = $derived(lineDiff(before, now.yaml))}
+        {#if changes}
+          <p class="text-muted-foreground">
+            {t('Lines with + are new, and lines with - are gone, compared with the version before.')}
+          </p>
+          <Diff text={changes} />
+        {:else}
+          <div class="flex items-start gap-3 rounded-card border p-4">
+            <FileText class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <p>
+              {t('The file did not change. The server also makes a version when an exception is added or ended. The note above says what happened.')}
+            </p>
+          </div>
+        {/if}
+      {:else}
+        <pre
+          class="rounded-control border bg-background p-3 font-mono text-xs/4 whitespace-pre-wrap wrap-anywhere">{now.yaml}</pre>
+      {/if}
+      {#if now.exceptions.length}
+        <h3 class="font-semibold">{t('Exceptions that were active then')}</h3>
         <ul class="list-disc pl-5">
-          {#each shown.exceptions as line (line)}<li>{line}</li>{/each}
+          {#each now.exceptions as line (line)}<li class="wrap-anywhere">{line}</li>{/each}
         </ul>
       {/if}
     </div>
   </Dialog>
 {/if}
 {#if writing}
-  <Dialog title="Edit configuration" onclose={() => (writing = false)} drawer>
+  <Dialog title={t('Edit as text')} onclose={() => (writing = false)} drawer>
     <form onsubmit={apply} class="space-y-4">
-      <Field label="YAML">
+      <p class="text-muted-foreground">
+        {t('For settings that have no page in this panel. You first see what changes, and mistakes are refused.')}
+      </p>
+      <Field label={t('Configuration (YAML)')}>
         {#snippet control(id)}
           <textarea
             {id}
@@ -150,12 +229,17 @@
           ></textarea>
         {/snippet}
       </Field>
-      <Field label="Note" hint="Why you changed it. Shown in the history." bind:value={note} />
+      <Field
+        label={t('Why do you change it?')}
+        hint={t('Shown in the history. It helps to find this version later.')}
+        placeholder={t('Add the new shop domain')}
+        bind:value={note}
+      />
       {#if error}
         <Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>
       {/if}
       <div class="flex justify-end">
-        <Button type="submit" disabled={busy}>Review changes</Button>
+        <Button type="submit" disabled={busy}>{t('Review changes')}</Button>
       </div>
     </form>
   </Dialog>

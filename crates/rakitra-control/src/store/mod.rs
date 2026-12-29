@@ -4,8 +4,13 @@
 
 mod access;
 mod accounts;
+mod advice;
+mod audience;
+mod chat;
+mod incidents;
 mod pauses;
 mod recorder;
+mod similar;
 mod statistics;
 #[cfg(test)]
 mod tests;
@@ -25,17 +30,31 @@ use sqlx::{Any, AnyPool, Connection, Row, Transaction};
 
 pub(crate) use access::StoredAccess;
 pub(crate) use accounts::{Account, Audit, AuditFilter, Hash, Invitation, SESSION, Token, User};
+pub(crate) use advice::StoredAdvice;
+pub(crate) use audience::Breakdown;
+pub(crate) use chat::{Counted, StoredChat, StoredMessage};
+pub(crate) use incidents::{IncidentFilter, Moment, StoredIncident, StoredStage};
 pub(crate) use pauses::Pause;
 pub use recorder::Recorder;
+pub(crate) use similar::Found;
+#[cfg(test)]
+pub(crate) use similar::Similar;
 pub(crate) use statistics::{HOUR, Histogram, MINUTE, MINUTES_KEPT, PULSES, Slice, Tally, Tops};
 
 /// Each script brings the database to the next version.
-const SCHEMA: [&str; 5] = [
+const SCHEMA: [&str; 12] = [
     include_str!("schema.sql"),
     include_str!("accounts.sql"),
     include_str!("pauses.sql"),
     include_str!("access.sql"),
     include_str!("statistics.sql"),
+    include_str!("audience.sql"),
+    include_str!("user_apps.sql"),
+    include_str!("advice.sql"),
+    include_str!("advice_next.sql"),
+    include_str!("advice_about.sql"),
+    include_str!("incidents.sql"),
+    include_str!("chat.sql"),
 ];
 /// Version of the database that this program writes.
 pub(crate) const SCHEMA_VERSION: i64 = SCHEMA.len() as i64;
@@ -59,8 +78,18 @@ pub struct Store {
     postgres: bool,
 }
 
-/// The latest schema for PostgreSQL.
-const POSTGRES: &str = include_str!("postgres.sql");
+/// PostgreSQL began with version 5. Later scripts bring it to the next version.
+const POSTGRES: [&str; 8] = [
+    include_str!("postgres.sql"),
+    include_str!("audience_postgres.sql"),
+    include_str!("user_apps.sql"),
+    include_str!("advice.sql"),
+    include_str!("advice_next.sql"),
+    include_str!("advice_about.sql"),
+    include_str!("incidents.sql"),
+    include_str!("chat.sql"),
+];
+const POSTGRES_START: i64 = 5;
 /// Keeps two control planes from creating the tables at the same time.
 const MIGRATING: i64 = 0x7261_6b69_7472_6101;
 const COUNTING: i64 = MIGRATING + 1;
@@ -106,6 +135,7 @@ pub(crate) struct Event {
     pub error: Option<String>,
     /// Rule and location.
     pub hits: Vec<(String, String)>,
+    pub incident: Option<String>,
 }
 
 /// A recorded request.
@@ -124,11 +154,14 @@ pub(crate) struct Recording {
 
 #[derive(Debug, Default)]
 pub(crate) struct EventFilter {
-    pub app: Option<String>,
+    /// All applications when empty.
+    pub apps: Vec<String>,
     pub rule: Option<String>,
     pub category: Option<Category>,
     pub client: Option<String>,
+    pub country: Option<String>,
     pub blocked: Option<bool>,
+    pub incident: Option<String>,
     pub since: i64,
     /// Only events after this one, oldest first.
     pub after: Option<i64>,
@@ -321,16 +354,21 @@ impl Store {
         let version: Option<i64> = sqlx::query_scalar("SELECT MAX(version) FROM schema_version")
             .fetch_one(&mut *change)
             .await?;
-        match version {
-            Some(version) if version > SCHEMA_VERSION => return Err(StoreError::Newer(version)),
-            Some(_) => {}
-            None => {
-                sqlx::raw_sql(POSTGRES).execute(&mut *change).await?;
-                sqlx::query("INSERT INTO schema_version (version) VALUES ($1)")
-                    .bind(SCHEMA_VERSION)
-                    .execute(&mut *change)
-                    .await?;
-            }
+        if let Some(version) = version
+            && version > SCHEMA_VERSION
+        {
+            return Err(StoreError::Newer(version));
+        }
+        let done = version.map_or(0, |version| version - POSTGRES_START + 1);
+        let done = usize::try_from(done).unwrap_or(0);
+        for script in POSTGRES.iter().skip(done) {
+            sqlx::raw_sql(*script).execute(&mut *change).await?;
+        }
+        if version != Some(SCHEMA_VERSION) {
+            sqlx::query("INSERT INTO schema_version (version) VALUES ($1)")
+                .bind(SCHEMA_VERSION)
+                .execute(&mut *change)
+                .await?;
         }
         change.commit().await?;
         Ok(())
@@ -421,7 +459,11 @@ impl Store {
         let version: i64 = sqlx::query_scalar("PRAGMA user_version")
             .fetch_one(&self.pool)
             .await?;
-        let done = usize::try_from(version).unwrap_or(0);
+        let mut done = usize::try_from(version).unwrap_or(0);
+        // For a while, databases of version 10 were marked as version 8.
+        if version == 8 && self.has_column("advice", "about").await? {
+            done = 10;
+        }
         if done > SCHEMA.len() {
             return Err(StoreError::Newer(version));
         }
@@ -430,13 +472,24 @@ impl Store {
             for script in &SCHEMA[done..] {
                 sqlx::raw_sql(*script).execute(&mut *change).await?;
             }
-            // Has to be the length of SCHEMA. A PRAGMA has no parameters.
-            sqlx::raw_sql("PRAGMA user_version = 5")
+            // A PRAGMA has no parameters.
+            let mark = format!("PRAGMA user_version = {SCHEMA_VERSION}");
+            sqlx::raw_sql(sqlx::AssertSqlSafe(mark))
                 .execute(&mut *change)
                 .await?;
             change.commit().await?;
         }
         Ok(())
+    }
+
+    async fn has_column(&self, table: &str, column: &str) -> Result<bool> {
+        let found: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM pragma_table_info($1) WHERE name = $2")
+                .bind(table)
+                .bind(column)
+                .fetch_one(&self.pool)
+                .await?;
+        Ok(found > 0)
     }
 
     pub async fn close(self) {
@@ -450,11 +503,12 @@ impl Store {
         entries: Vec<NewEntry>,
         traffic: HashMap<String, Traffic>,
         finished: HashMap<String, Tally>,
+        audience: HashMap<String, Breakdown>,
         used: Used,
     ) -> Result<()> {
         let mut change = self.pool.begin().await?;
         // Totals are read and written back: with several nodes, one at a time.
-        if self.is_postgres() && !finished.is_empty() {
+        if self.is_postgres() && !(finished.is_empty() && audience.is_empty()) {
             sqlx::query("SELECT pg_advisory_xact_lock($1)")
                 .bind(COUNTING)
                 .execute(&mut *change)
@@ -482,6 +536,9 @@ impl Store {
         }
         for (app, tally) in finished {
             statistics::add(&mut change, time, &app, &tally).await?;
+        }
+        for (app, breakdown) in audience {
+            audience::add(&mut change, time, &app, &breakdown).await?;
         }
         let statements = [
             (
@@ -523,7 +580,11 @@ impl Store {
             .bind(time / DAY - 90)
             .execute(&self.pool)
             .await?;
+        self.clean_advice(before(config.event_days)).await?;
+        self.clean_incidents(before(config.event_days)).await?;
+        self.clean_chats(before(config.event_days)).await?;
         self.clean_statistics(time).await?;
+        self.clean_audience(time).await?;
         self.clean_accounts(config.audit_days).await?;
         self.clean_access().await?;
         // PostgreSQL does not shrink when rows are deleted, so only age counts there.
@@ -541,7 +602,7 @@ impl Store {
             .execute(&self.pool)
             .await?
             .rows_affected();
-            if deleted == 0 {
+            if deleted == 0 && self.shrink_chats().await? == 0 {
                 sqlx::query(
                     "DELETE FROM events WHERE id IN (SELECT id FROM events ORDER BY id
                      LIMIT (SELECT COUNT(*) / 10 + 1 FROM events))",
@@ -653,7 +714,7 @@ impl Store {
             ($order:literal) => {
                 concat!(
                     "SELECT * FROM events WHERE time >= $1
-                       AND ($2 IS NULL OR app = $2)
+                       AND ($2 IS NULL OR app IN (SELECT value FROM json_each($2)))
                        AND ($3 IS NULL OR client = $3)
                        AND ($4 IS NULL OR blocked = $4)
                        AND ($5 IS NULL
@@ -662,6 +723,8 @@ impl Store {
                        AND ($8 IS NULL OR EXISTS (SELECT 1 FROM hits WHERE event = id
                             AND (CASE WHEN rule IN (SELECT value FROM json_each($8)) THEN 1 ELSE 0 END)
                                 <> $9))
+                       AND ($10 IS NULL OR country = $10)
+                       AND ($11 IS NULL OR incident = $11)
                      ORDER BY id ",
                     $order,
                     " LIMIT $7"
@@ -674,7 +737,7 @@ impl Store {
             select!("DESC")
         })
         .bind(filter.since)
-        .bind(&filter.app)
+        .bind(some_of(&filter.apps))
         .bind(&filter.client)
         .bind(filter.blocked.map(i64::from))
         .bind(&filter.rule)
@@ -687,6 +750,8 @@ impl Store {
                 .as_ref()
                 .is_some_and(|category| category.others),
         ))
+        .bind(&filter.country)
+        .bind(&filter.incident)
         .fetch_all(&self.pool)
         .await?;
         let mut events = Vec::with_capacity(rows.len());
@@ -699,6 +764,17 @@ impl Store {
     pub(crate) async fn event(&self, code: &str) -> Result<Option<Event>> {
         let row = sqlx::query("SELECT * FROM events WHERE code = $1 ORDER BY id DESC LIMIT 1")
             .bind(code)
+            .fetch_optional(&self.pool)
+            .await?;
+        match row {
+            Some(row) => Ok(Some(self.event_from(&row).await?)),
+            None => Ok(None),
+        }
+    }
+
+    pub(crate) async fn event_by_id(&self, id: i64) -> Result<Option<Event>> {
+        let row = sqlx::query("SELECT * FROM events WHERE id = $1")
+            .bind(id)
             .fetch_optional(&self.pool)
             .await?;
         match row {
@@ -731,6 +807,7 @@ impl Store {
             threshold: small(Some(row.try_get("threshold")?)).unwrap_or(0),
             error: row.try_get("error")?,
             hits,
+            incident: row.try_get("incident")?,
         })
     }
 
@@ -748,19 +825,20 @@ impl Store {
     /// The newest recordings before `before`, newest first.
     pub(crate) async fn recordings(
         &self,
-        app: Option<&str>,
+        apps: &[String],
         since: i64,
         before: i64,
         limit: u32,
     ) -> Result<Vec<Recording>> {
         let rows = sqlx::query(
             "SELECT requests.*, code FROM requests LEFT JOIN events ON events.id = event
-             WHERE requests.time >= $1 AND requests.id < $2 AND ($3 IS NULL OR requests.app = $3)
+             WHERE requests.time >= $1 AND requests.id < $2
+               AND ($3 IS NULL OR requests.app IN (SELECT value FROM json_each($3)))
              ORDER BY requests.id DESC LIMIT $4",
         )
         .bind(since)
         .bind(before)
-        .bind(app)
+        .bind(some_of(apps))
         .bind(i64::from(limit))
         .fetch_all(&self.pool)
         .await?;
@@ -770,12 +848,13 @@ impl Store {
             .collect::<std::result::Result<_, _>>()?)
     }
 
-    pub(crate) async fn count_recordings(&self, app: Option<&str>, since: i64) -> Result<u64> {
+    pub(crate) async fn count_recordings(&self, apps: &[String], since: i64) -> Result<u64> {
         let count = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM requests WHERE time >= $1 AND ($2 IS NULL OR app = $2)",
+            "SELECT COUNT(*) FROM requests WHERE time >= $1
+               AND ($2 IS NULL OR app IN (SELECT value FROM json_each($2)))",
         )
         .bind(since)
-        .bind(app)
+        .bind(some_of(apps))
         .fetch_one(&self.pool)
         .await?;
         Ok(unsigned(count))
@@ -1147,6 +1226,11 @@ fn version(row: &AnyRow) -> Result<StoredVersion> {
 fn parse<T: serde::de::DeserializeOwned>(row: &AnyRow, column: &str) -> Result<Vec<T>> {
     let text: String = row.try_get(column)?;
     serde_json::from_str(&text).map_err(|error| sqlx::Error::Decode(error.into()).into())
+}
+
+/// A list for a query that is about everything when it is empty.
+fn some_of(items: &[String]) -> Option<String> {
+    (!items.is_empty()).then(|| list(items))
 }
 
 fn list(items: &(impl serde::Serialize + ?Sized)) -> String {

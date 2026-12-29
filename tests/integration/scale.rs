@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! Plugins, limits that several servers count together, and suggestions by a model.
+//! Plugins, and limits that several servers count together.
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpListener;
 use std::path::Path;
 
-use crate::harness::{Waf, eventually, free_addresses};
+use crate::harness::{Waf, free_addresses};
 
 const PLUGIN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -82,82 +80,6 @@ fn two_servers_count_one_limit_together() {
         statuses(&[&first, &second], 6),
         ["200", "200", "200", "200", "429", "429"]
     );
-}
-
-/// Answers every request like a chat completions server that proposes one rule.
-fn model() -> std::net::SocketAddr {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = listener.local_addr().unwrap();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let mut stream = BufReader::new(stream.unwrap());
-            let mut length = 0;
-            let mut line = String::new();
-            while stream.read_line(&mut line).unwrap_or(0) > 2 {
-                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                    length = value.trim().parse().unwrap();
-                }
-                line.clear();
-            }
-            stream.read_exact(&mut vec![0; length]).unwrap();
-            let rules = serde_json::json!({ "rules": [{
-                "name": "Close secret files", "reason": "test", "match": "all",
-                "conditions": [{ "field": "path", "operator": "starts_with",
-                                 "value": "/secret", "ignore_case": true }]
-            }]});
-            let body = serde_json::json!({
-                "choices": [{ "message": { "content": rules.to_string() } }]
-            })
-            .to_string();
-            let _ = write!(
-                stream.get_mut(),
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
-                 Connection: close\r\n\r\n{body}",
-                body.len()
-            );
-        }
-    });
-    address
-}
-
-#[test]
-fn a_suggestion_is_tried_and_waits_for_approval() {
-    let model = model();
-    let waf = Waf::launch(|setup| {
-        format!(
-            "apps:
-- {{name: shop, domains: [shop.test], upstreams: ['{}'], mode: block}}
-rules: [{{id: traversal-001, name: x, detector: path_traversal, mode: block}}]
-ai: {{enabled: true, provider: local, model: tiruan, endpoint: 'http://{model}/v1/chat/completions'}}",
-            setup.upstream
-        )
-    });
-    for n in 0..40 {
-        waf.get("shop.test", &format!("/products/{n}"), "");
-    }
-    waf.get("shop.test", "/secret/key", "");
-    let mut last = None;
-    let recorded = eventually(|| {
-        let output = waf.cli(&["suggest", "ask", "--json"]);
-        let answer: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap_or_default();
-        let examined = answer["items"][0]["replay"]["examined"].as_u64();
-        last = Some(output);
-        examined >= Some(41)
-    });
-    assert!(recorded, "{last:?}");
-    let waiting = waf.ask(&["suggest", "list"]);
-    let item = &waiting["items"][0];
-    assert_eq!(item["passed"], true, "{waiting}");
-    assert_eq!(item["rule"]["mode"], "detect", "{waiting}");
-    // Nothing is in use before someone approves it.
-    let id = item["rule"]["id"].as_str().unwrap().to_owned();
-    assert!(!waf.ask(&["rule", "list"]).to_string().contains(&id));
-    let number = item["id"].to_string();
-    let output = waf.cli(&["suggest", "approve", &number]);
-    assert!(output.status.success(), "{output:?}");
-    assert!(waf.ask(&["rule", "list"]).to_string().contains(&id));
-    let response = waf.get("shop.test", "/secret/key", "");
-    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
 }
 
 /// The acceptance criterion of M7: a database on another server that is down stops nothing.

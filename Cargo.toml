@@ -25,8 +25,6 @@ rakitra-ebpf = { path = "crates/rakitra-ebpf" }
 rakitra-plugin = { path = "crates/rakitra-plugin" }
 rakitra-tui = { path = "crates/rakitra-tui" }
 
-# Official Claude client, for the rule suggestions (EZ-13). `native-tls` is the vendored OpenSSL.
-anthropic = { version = "0.5", default-features = false, features = ["native-tls", "rt-tokio"] }
 anyhow = "1"
 argon2 = "0.6"
 arc-swap = "1.9"
@@ -49,6 +47,9 @@ instant-acme = { version = "0.8.6", default-features = false, features = ["hyper
 ipnet = { version = "2", features = ["serde"] }
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
+# Time zones, for the times that people read. The list of zones is inside of the program, because
+# small containers have none.
+jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-zoneinfo", "tzdb-bundle-always"] }
 maxminddb = { version = "0.34", default-features = false }
 memchr = "2.8"
 openssl-probe = "0.2"
@@ -57,6 +58,8 @@ openssl = { version = "0.10", features = ["vendored"] }
 # 0.9.1 fixes a panic with Tokio 1.54+; do not go below it (BRD 11.1).
 prost = "0.14"
 pingora = { version = "0.9.1", default-features = false, features = ["proxy", "lb", "openssl"] }
+# Writes the PDF of an incident report.
+pdf-writer = "0.16"
 qrcode = { version = "0.15", default-features = false }
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 regex = "1.13"
@@ -64,6 +67,9 @@ rpassword = "8"
 rust-embed = { version = "8.14", features = ["include-exclude"] }
 semver = "1"
 sha2 = "0.11"
+# Puts the letters of Hindi together, and `subsetter` keeps only the letters that a report uses.
+harfrust = "0.16"
+subsetter = "0.2"
 # Only for the name of this computer.
 rustix = { version = "1.1", features = ["system"] }
 serde = { version = "1", features = ["derive"] }

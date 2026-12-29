@@ -4,67 +4,109 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use rakitra_client::{Feeds, RuleSetInfo};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Rect};
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::text::Line;
 
+use super::moment;
 use crate::review::Review;
-use crate::theme::Theme;
-use crate::ui::{Cx, Keys, List, Screen, Slot, clean, span};
+use crate::theme::{Theme, Tone};
+use crate::ui::{Cx, Keys, List, Screen, Slot, Text, above, clean, span, verdict};
+use crate::words::count;
 
 #[derive(Default)]
-pub(crate) struct Packages {
+pub struct Packages {
     sets: Slot<Vec<RuleSetInfo>>,
     feeds: Slot<Feeds>,
     list: List,
 }
 
+/// One line of the list.
+struct Item {
+    kind: &'static str,
+    name: String,
+    /// `None` when it is not in use.
+    mode: Option<String>,
+    note: String,
+    /// The id of a fix, which can be installed and removed here.
+    fix: Option<String>,
+}
+
 impl Packages {
-    /// Rule sets first, then threat feeds, then patches. Only patches can be acted on.
-    fn rows(&self) -> Vec<[String; 3]> {
-        let mut rows = Vec::new();
-        for set in self.sets.value.iter().flatten() {
-            let state = match &set.error {
-                Some(error) => error.clone(),
-                None => format!(
-                    "{}, rules: {}, unused lines: {}",
-                    set.mode,
-                    set.rules,
-                    set.skipped.len()
-                ),
-            };
-            rows.push(["rule set".into(), set.id.clone(), state]);
-        }
+    /// What can be changed here comes first.
+    fn items(&self) -> Vec<Item> {
+        let mut items = Vec::new();
         if let Some(feeds) = &self.feeds.value {
-            for feed in &feeds.threat {
-                let state = format!("{}, addresses: {}", feed.mode, feed.addresses);
-                rows.push(["threat".into(), feed.name.clone(), state]);
-            }
             for patch in &feeds.patches {
-                let mut state = patch
-                    .applied
-                    .clone()
-                    .unwrap_or_else(|| "not installed".into());
-                if patch.changed {
-                    state.push_str(", new version available");
-                }
-                rows.push(["patch".into(), patch.id.clone(), state]);
+                let new = if patch.changed {
+                    "New version available. "
+                } else {
+                    ""
+                };
+                let note = patch.note.as_deref().unwrap_or_default();
+                items.push(Item {
+                    kind: "Fix",
+                    name: patch.name.clone(),
+                    mode: patch.applied.clone(),
+                    note: format!("{new}{note}"),
+                    fix: Some(patch.id.clone()),
+                });
+            }
+            for feed in &feeds.threat {
+                let updated = feed.updated.map_or_else(
+                    || "not downloaded yet".into(),
+                    |time| format!("updated {}", moment(time * 1000)),
+                );
+                items.push(Item {
+                    kind: "Bad IPs",
+                    name: feed.name.clone(),
+                    mode: Some(feed.mode.clone()),
+                    note: format!(
+                        "{}, {updated}",
+                        count(feed.addresses, "address", "addresses")
+                    ),
+                    fix: None,
+                });
             }
         }
-        rows
+        for set in self.sets.value.iter().flatten() {
+            let skipped = match set.skipped.len() {
+                0 => String::new(),
+                lines => format!(". {lines} lines are not supported and not used"),
+            };
+            items.push(Item {
+                kind: "Public rules",
+                name: set.id.clone(),
+                mode: Some(set.mode.clone()),
+                note: set.error.clone().unwrap_or_else(|| {
+                    format!(
+                        "{}, strictness (paranoia level) {} of 4{skipped}",
+                        count(set.rules, "rule", "rules"),
+                        set.paranoia
+                    )
+                }),
+                fix: None,
+            });
+        }
+        items
     }
 }
 
 impl Screen for Packages {
     fn title(&self) -> String {
-        "CRS, virtual patch, and feeds".into()
+        "Rule packages".into()
+    }
+
+    fn about(&self) -> &'static str {
+        "Rules and lists that others keep up to date. All of them are optional, and nothing \
+         installs itself."
     }
 
     fn keys(&self) -> Keys {
         vec![
-            ("k", "check patch packages"),
-            ("p", "install (detect)"),
-            ("b", "install (block)"),
+            ("u", "check for new fixes"),
+            ("p", "install, only record"),
+            ("b", "install, block"),
             ("x", "remove"),
-            ("Esc", "close"),
         ]
     }
 
@@ -88,15 +130,12 @@ impl Screen for Packages {
         if self.list.key(key) {
             return true;
         }
-        if key.code == KeyCode::Char('k') {
+        if key.code == KeyCode::Char('u') {
             let about =
                 "The package is downloaded and its signature checked. Nothing is installed.";
-            let review = Review::act(
-                "Check patch packages",
-                String::new(),
-                about,
-                async move |client| client.check_patches().await,
-            );
+            let review = Review::act("Check for new fixes", "", about, async move |client| {
+                client.check_patches().await
+            });
             cx.push(review);
             return true;
         }
@@ -106,19 +145,22 @@ impl Screen for Packages {
             KeyCode::Char('x') => None,
             _ => return false,
         };
-        let rows = self.rows();
-        let Some([kind, id, _]) = self.list.of(&rows) else {
+        let items = self.items();
+        let Some(item) = self.list.of(&items) else {
             return false;
         };
-        if kind != "patch" {
-            return false;
-        }
-        let id = id.clone();
+        let Some(id) = item.fix.clone() else {
+            let text = "This is set up in the configuration file, under Settings, Configuration.";
+            cx.say(Tone::Attention, text);
+            return true;
+        };
+        let name = &item.name;
         let title = match mode {
-            Some(mode) => format!("Install {id} ({mode})"),
-            None => format!("Lepas {id}"),
+            Some("block") => format!("Start to block: {name}"),
+            Some(_) => format!("Only record: {name}"),
+            None => format!("Remove {name}"),
         };
-        let about = "Applies to the next request.";
+        let about = "It works from the next request on.";
         let review = Review::act(title, id.clone(), about, async move |client| {
             client.set_patch(&id, mode.map(str::to_owned)).await
         });
@@ -131,17 +173,34 @@ impl Screen for Packages {
             frame.render_widget(line, area);
             return;
         }
-        let rows = self
-            .rows()
-            .into_iter()
-            .map(|row| row.into_iter().map(|cell| span(clean(&cell))).collect())
-            .collect();
+        let items = self.items();
+        if items.is_empty() {
+            let title = "Nothing is used yet";
+            let text = "You can add fixes for known holes and lists of dangerous IPs under `feeds` in \
+                        the configuration file, and public rules such as OWASP CRS under \
+                        `rule_sets`. The user guide has an example of each.";
+            above(frame, area, theme, verdict(theme, Tone::Muted, title, text));
+            return;
+        }
+        let [table, below] =
+            Layout::vertical([Constraint::Fill(1), Constraint::Length(4)]).areas(area);
+        let rows = items.iter().map(|item| {
+            let mode = match &item.mode {
+                Some(mode) => theme.rule_mode(mode),
+                None => theme.span("- Not installed", Tone::Muted),
+            };
+            vec![span(item.name.clone()), mode, span(item.kind)]
+        });
         let columns = [
-            ("KIND", Constraint::Length(10)),
             ("NAME", Constraint::Fill(1)),
-            ("STATE", Constraint::Fill(2)),
+            ("STATUS", Constraint::Length(15)),
+            ("KIND", Constraint::Length(12)),
         ];
         self.list
-            .draw(frame, area, theme, &columns, rows, "None yet.");
+            .draw(frame, table, theme, &columns, rows.collect(), "");
+        if let Some(item) = self.list.of(&items) {
+            let line = theme.span(clean(&item.note), Tone::Muted);
+            Text::new(vec![Line::default(), line.into()]).draw(frame, below, theme);
+        }
     }
 }

@@ -25,6 +25,11 @@ pub struct Recorded {
 }
 
 impl Masker {
+    /// Text of any kind without the values that have a secret name, and without tokens.
+    pub fn hide(&self, text: &str) -> String {
+        String::from_utf8_lossy(&self.text(text.as_bytes())).into_owned()
+    }
+
     /// Copies a request without passwords, tokens and cookies.
     pub fn record(&self, request: &Request<'_>, limits: &Limits) -> Recorded {
         let headers = request
@@ -210,7 +215,8 @@ impl Masker {
         let near = &input[open..input.len().min(open + NAME_LENGTH)];
         let length = closing(near, open)?;
         let name = &input[open..open + length];
-        let after = open + length + open;
+        // It may have fewer backslashes than the opening one.
+        let after = open + length + quote(&input[open + length..])?;
         let start = separator(&input[after..], b":")? + after;
         let readable = unescape(name);
         let secret =
@@ -332,7 +338,8 @@ fn value_range(input: &[u8], start: usize) -> Option<(usize, usize)> {
                 _ => {
                     if let Some(open) = quote(&value[position..]) {
                         let text = &value[position + open..];
-                        let length = closing(text, open).map_or(text.len(), |end| end + open);
+                        let length = closing(text, open)
+                            .map_or(text.len(), |end| end + quote(&text[end..]).unwrap_or(1));
                         position += open + length;
                         continue;
                     }
@@ -430,6 +437,34 @@ mod tests {
     fn body(kind: &str, body: &str) -> Option<String> {
         let recorded = record(kind, "/", &[], body);
         recorded.body.map(|body| String::from_utf8(body).unwrap())
+    }
+
+    /// Anyone can send this, and a panic here would lose the events that wait to be written.
+    #[test]
+    fn quotes_that_do_not_belong_together_are_read() {
+        let masker = Masker::new(&[]);
+        for text in [
+            r#"\"a""#,
+            r#"\"password""#,
+            r#"\\"a\""#,
+            r#"password: [\"a""#,
+            r#"password: {\'a'"#,
+        ] {
+            assert!(!masker.hide(text).is_empty(), "{text}");
+        }
+        assert_eq!(masker.hide(r#"\"password": x"#), "\\\"password\": REDACTED");
+        // Every short text of the characters that mean something.
+        let signs = ["\\", "\"", "'", "a", ":", "[", "]", "password", "name", "="];
+        let mut texts = vec![String::new()];
+        for _ in 0..5 {
+            texts = texts
+                .iter()
+                .flat_map(|text| signs.map(|sign| format!("{text}{sign}")))
+                .collect();
+            for text in &texts {
+                masker.hide(text);
+            }
+        }
     }
 
     #[test]

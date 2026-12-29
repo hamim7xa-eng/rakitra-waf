@@ -13,6 +13,10 @@ pub struct Identity {
     pub role: Option<String>,
     /// For example `events:read`.
     pub scopes: Vec<String>,
+    /// The only applications they may use. All when empty.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub apps: Vec<String>,
     /// Recovery codes that were not used yet. Absent when there is no account.
     pub recovery_codes: Option<u32>,
 }
@@ -30,6 +34,8 @@ pub struct NewInvitation {
     pub email: Option<String>,
     pub name: Option<String>,
     pub role: String,
+    /// The only applications they may use. All when empty, and always for an admin.
+    pub apps: Vec<String>,
 }
 
 /// A token to create an account, or to choose a new password and authenticator.
@@ -120,6 +126,10 @@ pub struct User {
     pub name: String,
     pub email: String,
     pub role: String,
+    /// The only applications they may use. All when empty.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub apps: Vec<String>,
     /// `active`, `reset` until a new password is chosen, or `disabled`.
     pub state: String,
     pub created: i64,
@@ -128,9 +138,13 @@ pub struct User {
     pub sessions: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct RoleChange {
     pub role: String,
+    /// The only applications they may use, or all when the list is empty. They stay the same when
+    /// this is absent.
+    #[serde(default)]
+    pub apps: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

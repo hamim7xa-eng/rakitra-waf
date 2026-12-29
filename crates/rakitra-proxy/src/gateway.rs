@@ -1530,6 +1530,11 @@ impl ProxyHttp for Gateway {
             .response_written()
             .map(|response| response.status.as_u16());
         if let Some(app) = ctx.app() {
+            let header = session.req_header();
+            let field = |name| {
+                let value = header.headers.get(name);
+                value.map_or(&[][..], http::HeaderValue::as_bytes)
+            };
             self.observer.finish(&Finished {
                 app: &app.config.name,
                 status,
@@ -1537,6 +1542,14 @@ impl ProxyHttp for Gateway {
                 found: ctx.found,
                 inspection: ctx.inspection,
                 total: (!ctx.websocket).then_some(elapsed),
+                visitor: crate::observer::Visitor {
+                    client: ctx.client,
+                    country: ctx.origin.country.as_deref(),
+                    host: &ctx.host,
+                    path: split_target(header.raw_path()).0,
+                    user_agent: field(header::USER_AGENT),
+                    referrer: field(header::REFERER),
+                },
             });
         }
         if !ctx.state.snapshot.access_log {

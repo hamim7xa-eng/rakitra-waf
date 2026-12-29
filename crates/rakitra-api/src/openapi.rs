@@ -75,6 +75,10 @@ impl OpenApi {
         })
     }
 
+    pub fn document(&self) -> &Value {
+        &self.document
+    }
+
     fn resolve<'a>(&'a self, mut value: &'a Value) -> &'a Value {
         for _ in 0..MOST_DEPTH {
             let Some(target) = value

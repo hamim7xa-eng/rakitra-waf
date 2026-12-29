@@ -1,14 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- W08 -->
 <script lang="ts">
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import Lock from '@lucide/svelte/icons/lock';
+  import Shield from '@lucide/svelte/icons/shield';
   import { api, ask, type Schemas } from '$lib/api/client';
   import { certificateText, type Extras, type Settings } from '$lib/apps';
   import TlsSource from '$lib/components/tls-source.svelte';
-  import Card from '$lib/components/ui/card.svelte';
-  import Check from '$lib/components/ui/check.svelte';
-  import Field from '$lib/components/ui/field.svelte';
   import Load from '$lib/components/ui/load.svelte';
+  import Choice from '$lib/components/ui/choice.svelte';
+  import Section from '$lib/components/ui/section.svelte';
+  import Switch from '$lib/components/ui/switch.svelte';
   import { Resource } from '$lib/resource.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = { settings: Settings; extras: Extras; app?: Schemas['App'] };
   let { settings = $bindable(), extras = $bindable(), app }: Props = $props();
@@ -16,18 +21,20 @@
 </script>
 
 {#if app?.certificate}
-  <Card>
-    <h2 class="mb-2 text-section-title font-semibold">Active certificate</h2>
-    <p>{certificateText(app)}</p>
+  <Section icon={CircleCheck} title={t('Certificate in use')} about={certificateText(app)}>
     {#if app.certificate.fingerprint}
       <p class="font-mono text-xs/5 wrap-anywhere text-muted-foreground">
-        SHA-256 {app.certificate.fingerprint}
+        {t('SHA-256 {fingerprint}', { fingerprint: app.certificate.fingerprint })}
       </p>
     {/if}
-    {#if app.certificate.error}<p class="text-danger">✕ {app.certificate.error}</p>{/if}
-  </Card>
+    {#if app.certificate.error}<p class="text-danger">✕ {said(app.certificate.error)}</p>{/if}
+  </Section>
 {/if}
-<Card class="space-y-4">
+<Section
+  icon={Lock}
+  title={t('Certificate')}
+  about={t('Shows browsers that this really is your website, and encrypts what visitors send.')}
+>
   <Load resource={options}>
     {#snippet children(data)}
       <div class="space-y-4">
@@ -35,22 +42,39 @@
       </div>
     {/snippet}
   </Load>
-  {#if settings.tls}
-    <Field label="Minimum TLS version" class="max-w-xs">
-      {#snippet control(id)}
-        {#if settings.tls}
-          <select {id} class="field" bind:value={settings.tls.min_version}>
-            <option value="1.2">1.2</option>
-            <option value="1.3">1.3</option>
-          </select>
-        {/if}
-      {/snippet}
-    </Field>
-    <Check label="Redirect HTTP to HTTPS" bind:checked={settings.tls.redirect} />
-    <Check
-      label="HSTS"
-      hint="Turn this on once HTTPS has proven stable: browsers remember it for a year."
+</Section>
+{#if settings.tls}
+  <Section icon={Shield} title={t('How strict to be')}>
+    <Switch
+      label={t('Send visitors to HTTPS')}
+      hint={t('Someone who opens http:// ends up at https://.')}
+      bind:checked={settings.tls.redirect}
+    />
+    <Switch
+      label={t('Make browsers remember HTTPS (HSTS)')}
+      hint={t('Turn this on when HTTPS has worked well for a while. Browsers refuse plain HTTP for a year, and you cannot take that back quickly.')}
       bind:checked={settings.tls.hsts}
     />
-  {/if}
-</Card>
+    <div>
+      <p class="mb-1 font-semibold" aria-hidden="true">{t('Oldest TLS version')}</p>
+      <div class="flex">
+        <Choice
+          label={t('Oldest TLS version')}
+          options={[
+            { value: '1.2', label: 'TLS 1.2' },
+            { value: '1.3', label: 'TLS 1.3' },
+          ]}
+          bind:value={
+            () => settings.tls?.min_version ?? '1.2',
+            (value) => {
+              if (settings.tls) settings.tls.min_version = value as '1.2' | '1.3';
+            }
+          }
+        />
+      </div>
+      <p class="mt-1 text-muted-foreground">
+        {t('TLS 1.2 also works for older phones and programs. TLS 1.3 only for recent ones.')}
+      </p>
+    </div>
+  </Section>
+{/if}

@@ -7,11 +7,10 @@ use anyhow::Result;
 use clap::Args;
 use rakitra_client::{Latency, Pulse, Statistics, StatisticsQuery, Totals};
 
-use rakitra_client::text::{change, date, hours, milliseconds, spark};
+use rakitra_client::text::{change, clock, date, hours, milliseconds, spark};
 
 use crate::{Server, ask, print, run};
 
-const DAY: i64 = 24 * 60 * 60 * 1000;
 /// Columns of the small charts.
 const COLUMNS: usize = 48;
 
@@ -70,13 +69,10 @@ pub fn statistics(arguments: &StatisticsArgs) -> Result<bool> {
 }
 
 fn pulse_line(out: &mut dyn Write, pulse: &Pulse) -> io::Result<()> {
-    let seconds = pulse.time.rem_euclid(DAY) / 1000;
     writeln!(
         out,
-        "{:02}:{:02}:{:02} UTC  requests/s {:>6}  blocked {:>5}  flagged {:>5}",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60,
+        "{}  requests/s {:>6}  blocked {:>5}  flagged {:>5}",
+        clock(pulse.time),
         pulse.requests,
         pulse.blocked,
         pulse.flagged,

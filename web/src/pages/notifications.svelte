@@ -7,6 +7,7 @@
   import Load from '$lib/components/ui/load.svelte';
   import Title from '$lib/components/ui/title.svelte';
   import { Resource } from '$lib/resource.svelte';
+  import { t } from '$lib/i18n';
 
   const integrations = new Resource(() => ask(api.GET('/api/v1/integrations')));
 
@@ -17,12 +18,12 @@
 </script>
 
 <Title
-  text="Notifications and SIEM"
-  about="Messages to Telegram, Discord, or a webhook, and events to a syslog server."
+  text={t('Notifications')}
+  about={t('Get a message when something needs you, also when this panel is closed. Everything is off until you turn it on.')}
 />
 <Load resource={integrations}>
   {#snippet children({ notifications, syslog })}
-    <div class="space-y-6">
+    <div class="space-y-10">
       <NotificationForm {notifications} refresh={integrations.refresh} />
       <SyslogForm {syslog} refresh={integrations.refresh} />
     </div>

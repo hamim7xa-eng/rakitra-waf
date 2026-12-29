@@ -323,6 +323,7 @@ fn general(config: &Config, problems: &mut Vec<String>) {
         }
     }
     config.integrations().problems(problems);
+    config.advisor.problems(problems);
     if let Some(acme) = &config.acme {
         if !acme.accept_terms {
             problems.push(

@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::PoisonError;
 use std::time::Instant;
 
-use rakitra_client::{AppTotals, Latency, Point, Pulse, Statistics, StatisticsQuery, Totals};
+use rakitra_client::{
+    AppTotals, Audience, Latency, Point, Pulse, Statistics, StatisticsQuery, Totals,
+};
 use rakitra_rules::Config;
 use serde_json::{Map, Value};
 
@@ -67,13 +69,8 @@ impl Manager {
         };
         let step = step.max(base);
         let since = since - since.rem_euclid(step);
-        let chosen: Vec<&String> = match &query.app {
-            Some(app) => vec![app],
-            None => apps.iter().collect(),
-        };
         let slice = Slice {
-            apps: (!chosen.is_empty())
-                .then(|| Value::from_iter(chosen.iter().copied().cloned()).to_string()),
+            apps: listed(query, apps),
             since,
             until,
         };
@@ -170,6 +167,26 @@ impl Manager {
         })
     }
 
+    /// Who visited. `apps` as in [`Manager::statistics`].
+    pub async fn audience(&self, query: &StatisticsQuery, apps: &[String]) -> Outcome<Audience> {
+        let (since, until) = period(query, now())?;
+        let slice = Slice {
+            apps: listed(query, apps),
+            since: since - since.rem_euclid(HOUR),
+            until,
+        };
+        let country_database = self.active.lock().await.config.geoip.country.is_some();
+        let _turn = self
+            .statistics
+            .acquire()
+            .await
+            .map_err(|error| Refusal::Unavailable(error.to_string()))?;
+        Ok(Audience {
+            country_database,
+            ..self.store()?.audience(&slice).await?
+        })
+    }
+
     /// Seconds after `after`, or the last minute. The running second is not over, so it is left
     /// out.
     pub fn pulses(&self, after: Option<i64>, chosen: impl Fn(&str) -> bool) -> Vec<Pulse> {
@@ -193,6 +210,12 @@ impl Manager {
             others,
         })
     }
+}
+
+/// The applications a query is about, as a JSON list. All when absent.
+fn listed(query: &StatisticsQuery, apps: &[String]) -> Option<String> {
+    let chosen = query.app.as_ref().map_or(apps, std::slice::from_ref);
+    (!chosen.is_empty()).then(|| Value::from(chosen.to_vec()).to_string())
 }
 
 /// The category of each rule.

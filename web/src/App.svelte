@@ -5,6 +5,7 @@
   import Button from '$lib/components/ui/button.svelte';
   import { router } from '$lib/router.svelte';
   import { session } from '$lib/session.svelte';
+  import { t } from '$lib/i18n';
 
   onMount(session.load);
   // Invitations also lead to /setup, when there already are other accounts.
@@ -12,21 +13,21 @@
 </script>
 
 {#if session.state === 'loading'}
-  <p role="status" class="p-8 text-muted-foreground">Loading…</p>
+  <p role="status" class="p-8 text-muted-foreground">{t('Loading…')}</p>
 {:else if session.state === 'failed'}
   <main class="mx-auto max-w-md space-y-4 p-8">
-    <h1 class="text-section-title font-semibold">The panel could not be opened</h1>
+    <h1 class="text-section-title font-semibold">{t('The panel could not be opened')}</h1>
     <p role="alert">{session.error}</p>
-    <Button variant="outline" onclick={session.load}>Try again</Button>
+    <Button variant="outline" onclick={session.load}>{t('Try again')}</Button>
   </main>
 {:else if session.state === 'ready' && !settingUp}
   <Shell />
 {:else}
   {#await settingUp ? import('./pages/setup.svelte') : import('./pages/login.svelte')}
-    <p role="status" class="p-8 text-muted-foreground">Loading…</p>
+    <p role="status" class="p-8 text-muted-foreground">{t('Loading…')}</p>
   {:then { default: Page }}
     <Page />
   {:catch}
-    <p role="alert" class="p-8">The page failed to load. Reload your browser.</p>
+    <p role="alert" class="p-8">{t('The page failed to load. Reload your browser.')}</p>
   {/await}
 {/if}

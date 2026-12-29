@@ -5,6 +5,8 @@
   import Card from '$lib/components/ui/card.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import type { Resource } from '$lib/resource.svelte';
+  import { t } from '$lib/i18n';
+  import { formatHour } from '$lib/format';
 
   type Props = {
     resource: Resource<T>;
@@ -14,8 +16,7 @@
   };
   let { resource, empty, children }: Props = $props();
   const { data, error, updated } = $derived(resource);
-  const time = (date: Date) =>
-    date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const time = (date: Date) => formatHour(date.getTime());
 </script>
 
 {#if error}
@@ -23,9 +24,9 @@
     <div class="flex flex-wrap items-center gap-4">
       <p class="flex-1">
         {error}
-        {#if updated}Last data from {time(updated)}.{/if}
+        {#if updated}{t('Last data from {updated}.', { updated: time(updated) })}{/if}
       </p>
-      <Button variant="outline" onclick={resource.refresh}>Try again</Button>
+      <Button variant="outline" onclick={resource.refresh}>{t('Try again')}</Button>
     </div>
   </Notice>
 {/if}
@@ -37,6 +38,6 @@
   {/if}
 {:else if !error}
   <div role="status" class="h-36 animate-pulse rounded-card border bg-card">
-    <span class="sr-only">Loading</span>
+    <span class="sr-only">{t('Loading')}</span>
   </div>
 {/if}

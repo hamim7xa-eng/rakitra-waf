@@ -53,7 +53,7 @@ const result = {
 const scopes = ['apps:read', 'rules:read', 'config:read', 'replay'];
 const routes = (more: string[] = []) => ({
   'GET /auth/me': {
-    body: { name: 'a', role: 'admin', scopes: [...scopes, ...more], recovery_codes: 9 },
+    body: { name: 'a', role: 'admin', scopes: [...scopes, ...more], apps: [], recovery_codes: 9 },
   },
   'GET /apps': {
     body: [
@@ -66,6 +66,7 @@ const routes = (more: string[] = []) => ({
 });
 const choose = async (label: string, value: string) =>
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
+const pick = async (name: string) => fireEvent.click(await screen.findByRole('radio', { name }));
 const press = async (name: string) =>
   fireEvent.click(await screen.findByRole('button', { name }));
 
@@ -78,14 +79,14 @@ test('a rule is tried as if it blocks, and then activated', async () => {
   });
   router.go('/protection/replay');
   render(App);
-  await screen.findByRole('option', { name: /cust-1/ });
-  expect(screen.queryByRole('option', { name: /xss-001/ })).toBeNull();
-  await choose('Change to test', 'rule:cust-1');
-  expect(await screen.findByText(/blog: not in Protect mode/)).toBeTruthy();
+  await pick('Block with one rule');
+  await screen.findByRole('option', { name: 'Patch (now: off)' });
+  expect(screen.queryByRole('option', { name: 'Patch (now: block)' })).toBeNull();
+  expect(await screen.findByText(/blog only records/)).toBeTruthy();
   await choose('Application', 'shop');
-  expect(screen.queryByText(/not in Protect mode/)).toBeNull();
-  await choose('Against', '168');
-  await press('Run');
+  expect(screen.queryByText(/blog only records/)).toBeNull();
+  await pick('7 days');
+  await press('Show the effect');
   expect(await screen.findByText('/report', { exact: false })).toBeTruthy();
   expect(screen.getByText(/3 recordings have no body/)).toBeTruthy();
   const replay = sent.find(({ path }) => path === '/replay');
@@ -97,8 +98,8 @@ test('a rule is tried as if it blocks, and then activated', async () => {
     enforce: false,
   });
 
-  await press('Enable and block');
-  expect(await screen.findByText('cust-1: Protect')).toBeTruthy();
+  await press('Start to block');
+  expect(await screen.findByText('Patch: Block')).toBeTruthy();
   expect(sent.at(-1)?.body).toMatchObject({
     settings: { mode: 'block' },
     revision: 'r1',
@@ -122,17 +123,55 @@ test('a replay can be cancelled, and operators cannot activate anything', async 
   });
   router.go('/protection/replay');
   render(App);
-  await press('Run');
+  await press('Show the effect');
   await press('Cancel');
-  expect(await screen.findByRole('button', { name: 'Run' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Show the effect' })).toBeTruthy();
   await vi.waitFor(() => expect(finish).toBeDefined());
   expect(screen.queryByRole('alert')).toBeNull();
   expect(sent.some(({ path }) => path === '/replay')).toBe(false);
 
-  await press('Run');
-  expect(await screen.findByText('Result')).toBeTruthy();
-  await choose('Change to test', 'rule:cust-1');
-  await press('Run');
-  expect(await screen.findByText('Result')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Enable and block' })).toBeNull();
+  await press('Show the effect');
+  expect(await screen.findByText(/41 more requests/)).toBeTruthy();
+  await pick('Block with one rule');
+  await press('Show the effect');
+  expect(await screen.findByText(/41 more requests/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Start to block' })).toBeNull();
+});
+
+test('a rule that is ready can start to block, and others say why not', async () => {
+  const item = { app: 'shop', rule: 'cust-1', name: 'Patch', days: 9, requests: 5000, events: 3 };
+  const plan = { applied: false, version: null, diff: '-a\n+b\n', loosened: [], warnings: [] };
+  const sent = serve({
+    ...routes(['config:write', 'events:read']),
+    'GET /alerts': { body: [] },
+    'POST /rules/cust-1': { body: plan },
+    'GET /readiness': {
+      body: [
+        { ...item, state: 'ready', why: '9 days without a suspected false positive' },
+        {
+          ...item,
+          rule: 'xss-001',
+          name: 'XSS',
+          state: 'review',
+          why: 'possible false positive groups: 2, review them first',
+        },
+        {
+          ...item,
+          app: 'blog',
+          state: 'waiting',
+          why: 'needs more data: 2 of 7 days and 800 of 1000 requests',
+        },
+      ],
+    },
+  });
+  router.go('/protection/readiness');
+  render(App);
+  // The mode of the application is the reason there, and not the rule.
+  expect(await screen.findByRole('button', { name: 'Open its protection mode' })).toBeTruthy();
+  expect(screen.getByText('800 of 1,000 requests')).toBeTruthy();
+  expect(screen.getByText(/real visitors in 2 places/)).toBeTruthy();
+  const [first] = screen.getAllByRole('button', { name: 'Start to block' });
+  await fireEvent.click(first!);
+  expect(await screen.findByText('Patch: start to block')).toBeTruthy();
+  expect(sent.at(-1)?.body).toMatchObject({ settings: { mode: 'block' }, dry_run: true });
 });

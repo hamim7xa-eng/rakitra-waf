@@ -9,9 +9,18 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use rakitra_cli::{Cli, Command, UpdateCommand};
+use rakitra_client::text;
 
 fn main() -> ExitCode {
-    let result = match Cli::parse().command {
+    let Cli { command, time_zone } = Cli::parse();
+    // The server itself always uses UTC.
+    if let Some(name) = time_zone.filter(|_| !matches!(command, Command::Run { .. }))
+        && let Err(error) = text::use_zone(&name)
+    {
+        eprintln!("Failed: {error}");
+        return ExitCode::FAILURE;
+    }
+    let result = match command {
         Command::Run { config } => run::run(&config).map(|()| true),
         Command::Tui { place } => rakitra_cli::open(&place)
             .and_then(rakitra_tui::run)
@@ -42,7 +51,7 @@ fn main() -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(error) => {
-            eprintln!("Failed: {error:#}");
+            eprintln!("Failed: {}", text::localize(&format!("{error:#}")));
             ExitCode::FAILURE
         }
     }

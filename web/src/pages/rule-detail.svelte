@@ -9,6 +9,6 @@
 
 {#key id}
   {#if id === '_new'}<RuleView />
-  {:else if id === '_tambalan'}<RuleView patch />
+  {:else if id === '_patch'}<RuleView patch />
   {:else}<RuleView {id} />{/if}
 {/key}

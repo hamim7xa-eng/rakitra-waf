@@ -2,9 +2,12 @@
 //! Client for the management API, and the types both sides exchange.
 
 mod accounts;
+mod advisor;
 mod backup;
+mod chat;
 mod connect;
 mod data;
+mod incidents;
 mod integrations;
 mod servers;
 mod statistics;
@@ -21,9 +24,12 @@ use hyper_util::rt::TokioIo;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 pub use accounts::*;
+pub use advisor::*;
 pub use backup::*;
+pub use chat::*;
 pub use connect::{Credential, Remote, Target, Url};
 pub use data::*;
+pub use incidents::*;
 pub use integrations::*;
 pub use servers::{Known, Servers};
 pub use statistics::*;
@@ -48,7 +54,7 @@ pub struct Health {
     pub status: String,
     pub version: String,
     pub uptime_seconds: u64,
-    /// Number of configured applications.
+    /// Number of applications that the caller may see. 0 without signing in.
     pub apps: usize,
 }
 
@@ -209,26 +215,6 @@ impl<'a> Client<'a> {
         self.get("/api/v1/cluster").await
     }
 
-    pub async fn suggestions(&self) -> Result<Suggestions, ClientError> {
-        self.get("/api/v1/suggestions").await
-    }
-
-    /// Asks the model for rules. It can take minutes.
-    pub async fn suggest(&self, app: Option<String>) -> Result<Suggestions, ClientError> {
-        self.post_slow("/api/v1/suggestions", &SuggestionRequest { app })
-            .await
-    }
-
-    pub async fn approve_suggestion(&self, id: u64) -> Result<Plan, ClientError> {
-        self.post(&format!("/api/v1/suggestions/{id}/approve"), &())
-            .await
-    }
-
-    pub async fn remove_suggestion(&self, id: u64) -> Result<Suggestions, ClientError> {
-        self.post(&format!("/api/v1/suggestions/{id}/remove"), &())
-            .await
-    }
-
     pub async fn rule_sets(&self) -> Result<Vec<RuleSetInfo>, ClientError> {
         self.get("/api/v1/rule-sets").await
     }
@@ -236,6 +222,12 @@ impl<'a> Client<'a> {
     /// The OpenAPI document learned from the traffic of an application.
     pub async fn learned_schema(&self, app: &str) -> Result<serde_json::Value, ClientError> {
         self.get(&format!("/api/v1/apps/{}/schema", segment(app)))
+            .await
+    }
+
+    /// The OpenAPI document that the requests of an application are compared with.
+    pub async fn approved_schema(&self, app: &str) -> Result<serde_json::Value, ClientError> {
+        self.get(&format!("/api/v1/apps/{}/schema/approved", segment(app)))
             .await
     }
 
@@ -396,7 +388,9 @@ impl<'a> Client<'a> {
             ("rule", &query.rule),
             ("category", &query.category),
             ("client", &query.client),
+            ("country", &query.country),
             ("action", &query.action),
+            ("incident", &query.incident),
         ];
         let text = text.map(|(name, value)| (name, value.clone()));
         let hours = (
@@ -544,6 +538,72 @@ impl<'a> Client<'a> {
         self.post("/api/v1/events/search", query).await
     }
 
+    /// Attack chains, the most serious first.
+    pub async fn incidents(&self, query: &IncidentQuery) -> Result<Vec<Incident>, ClientError> {
+        self.post("/api/v1/incidents/search", query).await
+    }
+
+    pub async fn incident(&self, id: &str) -> Result<IncidentDetail, ClientError> {
+        self.get(&format!("/api/v1/incidents/{}", segment(id)))
+            .await
+    }
+
+    /// Passes a report to `take`, in English and with times for the time zone of this person.
+    /// `format` is `pdf`, `html`, or `md`.
+    pub async fn incident_report(
+        &self,
+        id: &str,
+        format: &str,
+        take: impl FnMut(&[u8]) -> std::io::Result<()>,
+    ) -> Result<(), ClientError> {
+        let path = format!("/api/v1/incidents/{}/report", segment(id));
+        let query = [
+            ("format", Some(format.to_owned())),
+            ("time_zone", Some(text::zone_name())),
+        ];
+        let path = with_query(&path, query.into_iter());
+        self.download(&path, take).await.map(|_| ())
+    }
+
+    /// Conversations of this person with the AI chat, the newest first.
+    pub async fn chats(&self) -> Result<Vec<ChatSummary>, ClientError> {
+        self.get("/api/v1/advisor/chats").await
+    }
+
+    pub async fn chat(&self, id: &str) -> Result<Chat, ClientError> {
+        self.get(&format!("/api/v1/advisor/chats/{}", segment(id)))
+            .await
+    }
+
+    /// Sends a message, in a new conversation when `id` is absent. The answer comes later, see
+    /// [`Self::chat`].
+    pub async fn say(&self, id: Option<&str>, text: &str) -> Result<Chat, ClientError> {
+        let request = ChatRequest { text: text.into() };
+        let path = match id {
+            Some(id) => format!("/api/v1/advisor/chats/{}", segment(id)),
+            None => "/api/v1/advisor/chats".into(),
+        };
+        self.post(&path, &request).await
+    }
+
+    /// What would be sent of a message. Sends nothing.
+    pub async fn preview_chat(
+        &self,
+        request: &ChatPreviewRequest,
+    ) -> Result<ChatPreview, ClientError> {
+        self.post("/api/v1/advisor/chat-preview", request).await
+    }
+
+    pub async fn stop_chat(&self, id: &str) -> Result<Chat, ClientError> {
+        let path = format!("/api/v1/advisor/chats/{}/stop", segment(id));
+        self.post(&path, &()).await
+    }
+
+    pub async fn delete_chat(&self, id: &str) -> Result<Done, ClientError> {
+        let path = format!("/api/v1/advisor/chats/{}/delete", segment(id));
+        self.post(&path, &()).await
+    }
+
     pub async fn statistics(&self, query: &StatisticsQuery) -> Result<Statistics, ClientError> {
         let mut path = "/api/v1/statistics?".to_owned();
         if let Some(app) = &query.app {
@@ -611,6 +671,69 @@ impl<'a> Client<'a> {
     pub async fn judge(&self, id: &str, judgement: &Judgement) -> Result<Done, ClientError> {
         self.post(&format!("/api/v1/events/{}/judge", segment(id)), judgement)
             .await
+    }
+
+    /// What the AI Advisor would get to see. Nothing is sent to anyone.
+    pub async fn advisor_facts(&self, request: &FactsRequest) -> Result<Facts, ClientError> {
+        self.post("/api/v1/advisor/facts", request).await
+    }
+
+    pub async fn advisor(&self) -> Result<AdvisorState, ClientError> {
+        self.get("/api/v1/advisor").await
+    }
+
+    pub async fn set_advisor(&self, change: &AdvisorChange) -> Result<Plan, ClientError> {
+        self.post("/api/v1/advisor", change).await
+    }
+
+    /// Sends a fixed sentence to the provider, with these settings.
+    pub async fn test_advisor(&self, change: &AdvisorChange) -> Result<Done, ClientError> {
+        self.post("/api/v1/advisor/test", change).await
+    }
+
+    /// Starts a question. [`Self::advice`] tells how far it is.
+    pub async fn ask_advisor(&self, request: &AskRequest) -> Result<Advice, ClientError> {
+        self.post("/api/v1/advisor/ask", request).await
+    }
+
+    pub async fn advice(&self, id: &str) -> Result<Advice, ClientError> {
+        self.get(&format!("/api/v1/advisor/answers/{}", segment(id)))
+            .await
+    }
+
+    /// The last answer about an event that this person may see.
+    pub async fn advice_about(&self, event: &str) -> Result<Option<Advice>, ClientError> {
+        self.get(&format!("/api/v1/advisor/events/{}", segment(event)))
+            .await
+    }
+
+    /// The last answer to "What should I do first?" for someone with the rights of this person.
+    pub async fn advice_next(&self) -> Result<Option<Advice>, ClientError> {
+        self.get("/api/v1/advisor/next").await
+    }
+
+    /// The last answer about a rule that only records, or about an application where none blocks.
+    pub async fn advice_ready(
+        &self,
+        rule: Option<&str>,
+        app: Option<&str>,
+    ) -> Result<Option<Advice>, ClientError> {
+        let (name, value) = match (rule, app) {
+            (Some(rule), _) => ("rule", rule),
+            (None, app) => ("app", app.unwrap_or_default()),
+        };
+        self.get(&format!("/api/v1/advisor/ready?{name}={}", segment(value)))
+            .await
+    }
+
+    pub async fn stop_advice(&self, id: &str) -> Result<Advice, ClientError> {
+        let path = format!("/api/v1/advisor/answers/{}/stop", segment(id));
+        self.post(&path, &()).await
+    }
+
+    pub async fn rate_advice(&self, id: &str, helped: bool) -> Result<Done, ClientError> {
+        let path = format!("/api/v1/advisor/answers/{}/feedback", segment(id));
+        self.post(&path, &AdviceFeedback { helped }).await
     }
 
     pub async fn false_positives(&self) -> Result<Vec<FalsePositive>, ClientError> {

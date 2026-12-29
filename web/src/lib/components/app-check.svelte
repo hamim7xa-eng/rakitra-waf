@@ -1,12 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Visits an application through the proxy, and shows whether it is protected (W05, W06). -->
 <script lang="ts">
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import { api, ask, message, type Schemas } from '$lib/api/client';
   import EventDetail from '$lib/components/event-detail.svelte';
   import Button from '$lib/components/ui/button.svelte';
-  import Card from '$lib/components/ui/card.svelte';
+  import Section from '$lib/components/ui/section.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import { session } from '$lib/session.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   let { name }: { name: string } = $props();
   let result = $state.raw<Schemas['AppCheck']>();
@@ -14,7 +17,7 @@
   let error = $state('');
   let open = $state('');
   const requests = $derived(
-    result ? [['Normal visit', result.visit] as const, ['Sample attack', result.attack] as const] : [],
+    result ? [[t('Normal visit'), result.visit] as const, [t('Sample attack'), result.attack] as const] : [],
   );
 
   async function check() {
@@ -30,32 +33,29 @@
   }
 </script>
 
-<Card>
-  <div class="flex flex-wrap items-center justify-between gap-4">
-    <h2 class="text-section-title font-semibold">Test the application</h2>
+<Section
+  icon={CircleCheck}
+  title={t('Is it working?')}
+  about={t('Checks your DNS, opens the front page through Rakitra WAF, and sends a harmless sample attack. In Detect mode the sample also reaches your application.')}
+>
+  {#snippet action()}
     <Button variant="outline" disabled={busy} onclick={check}>
-      {busy ? 'Testing…' : result ? 'Test again' : 'Test now'}
+      {busy ? t('Testing…') : result ? t('Test again') : t('Test now')}
     </Button>
-  </div>
-  <p class="mt-2 text-muted-foreground">
-    Checks DNS, opens the front page through Rakitra WAF, then sends a harmless sample attack. In
-    detect mode, the sample also reaches the application.
-  </p>
-  {#if error}<Notice kind="danger" class="mt-4">{error}</Notice>{/if}
+  {/snippet}
+  {#if error}<Notice kind="danger">{error}</Notice>{/if}
   {#if result}
-    <dl role="status" class="mt-4 space-y-3">
+    <dl role="status" class="space-y-3">
       {#each result.domains as { domain, addresses, here } (domain)}
         <div>
-          <dt class="font-semibold wrap-anywhere">DNS {domain}</dt>
+          <dt class="font-semibold wrap-anywhere">{t('DNS {domain}', { domain })}</dt>
           <dd class="wrap-anywhere">
             {#if here}
-              <span class="text-success">✓</span> Points to this server ({addresses.join(', ')})
+              <span class="text-success">✓</span> {t('Points to this server ({value})', { value: addresses.join(', ') })}
             {:else if addresses.length}
-              <span class="text-warning">⚠</span> Points to {addresses.join(', ')}. Make sure that is
-              this server's public address, or a CDN in front of it.
+              <span class="text-warning">⚠</span> {t("Points to {value}. Make sure that is this server's public address, or a CDN in front of it.", { value: addresses.join(', ') })}
             {:else}
-              <span class="text-danger">✕</span> Not found. Create a DNS record that points to this
-              server's public address.
+              <span class="text-danger">✕</span> {t("Not found. Create a DNS record that points to this server's public address.")}
             {/if}
           </dd>
         </div>
@@ -67,10 +67,10 @@
             <span class={request.passed ? 'text-success' : 'text-danger'}>
               {request.passed ? '✓' : '✕'}
             </span>
-            {request.message}{#if request.milliseconds != null}, {request.milliseconds} ms{/if}.
+            {said(request.message)}{#if request.milliseconds != null}{t(', {milliseconds} ms', { milliseconds: request.milliseconds })}{/if}.
             {#if request.event && session.can('events:read')}
               <button type="button" class="link" onclick={() => (open = request.event ?? '')}>
-                View event
+                {t('View event')}
               </button>
             {/if}
           </dd>
@@ -78,5 +78,5 @@
       {/each}
     </dl>
   {/if}
-</Card>
+</Section>
 {#if open}<EventDetail id={open} onclose={() => (open = '')} />{/if}

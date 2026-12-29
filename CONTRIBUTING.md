@@ -72,18 +72,22 @@ Sign off every commit with `git commit --signoff` (or `-s`). By doing so you sta
 4. At least one other person reviews it. All CI checks must pass.
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo xtask release-check
-cd web && pnpm check && pnpm test && pnpm build
+sh .github/scripts/ci-local.sh
 ```
+
+This runs the checks of CI on your machine, with the same tests. Commit first, because it also checks the commits. It needs [cargo-deny](https://embarkstudios.github.io/cargo-deny/). Two tests need a server, and the script says when it leaves them out:
+
+- Set `RAKITRA_WAF_TEST_REDIS=redis://127.0.0.1:6379` when Redis or Valkey runs there.
+- Set `RAKITRA_WAF_TEST_PEBBLE` to the folder with `pebble` and `pebble-challtestsrv`.
+
+Add `--packages` to also build and try the packages with Docker. The eBPF test only runs on Linux, so only CI runs it, see [ebpf/README.md](ebpf/README.md).
 
 Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Code and documentation
 
-- Code, comments, documentation, and interface text are in English. Use short, plain sentences.
+- Code, comments, documentation, the command line, and the TUI are in English. Use short, plain sentences.
+- Texts of the web panel are written in English in the code, inside `t()`, and translated in `web/src/lib/languages/`. Words of reports are in `crates/rakitra-control/src/report/words/`.
 - Every source file starts with `SPDX-License-Identifier: AGPL-3.0-only`.
 - A change in behavior comes with a test. Update `xtask/features.toml` when a feature's status changes, and add a line to `CHANGELOG.md` when users will notice the change.
 - Code from other projects may only be used if its license is compatible with AGPL-3.0.
@@ -94,7 +98,7 @@ Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
 Git hooks can be skipped, so the rules are also enforced on GitHub. Set this up once under **Settings › Branches** (or **Rules**) for both `main` and `develop`:
 
 - Require a pull request with at least one approval.
-- Require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `web`, `dependencies`, `packages`, and `release-check` (matrix jobs appear once per system).
+- Require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `ebpf`, `web`, `dependencies`, `packages`, and `release-check` (matrix jobs appear once per system).
 - Block force pushes and deletions.
 
 Under **Settings › General**, allow merge commits only, and set `develop` as the default branch.

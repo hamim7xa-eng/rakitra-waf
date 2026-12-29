@@ -12,10 +12,7 @@ use crate::form::Input;
 use crate::screens::app::AppView;
 use crate::screens::event::EventView;
 use crate::screens::rules::RuleView;
-use crate::screens::{
-    ACCESS, DOCTOR, EXCEPTIONS, FALSE_POSITIVES, METRICS, READINESS, REPLAY, STATISTICS, access,
-    apps, server,
-};
+use crate::screens::{self, Place, access, apps, server};
 use crate::theme::{Theme, Tone};
 use crate::ui::{Cx, Effect, Keys, Screen, clean};
 
@@ -26,13 +23,69 @@ enum Command {
     Access(Box<AccessChange>),
     Event(String),
     Rule(String),
-    Go(usize, usize),
+    Go(Place),
     Reload,
     Quit,
 }
 
 const EXAMPLES: &str = "app shop mode detect | ip block 203.0.113.9 --expires 24h | event RKT-… \
-                        | doctor";
+                        | backup | users";
+
+/// Names of the menu, and those of the commands of the CLI.
+const PLACES: [(&str, Place); 52] = [
+    ("home", screens::HOME),
+    ("applications", screens::APPS),
+    ("activity", screens::EVENTS),
+    ("events", screens::EVENTS),
+    ("event", screens::EVENTS),
+    ("incidents", screens::INCIDENTS),
+    ("incident", screens::INCIDENTS),
+    ("mistakes", screens::FALSE_POSITIVES),
+    ("false-positive", screens::FALSE_POSITIVES),
+    ("exceptions", screens::EXCEPTIONS),
+    ("exception", screens::EXCEPTIONS),
+    ("statistics", screens::STATISTICS),
+    ("stats", screens::STATISTICS),
+    ("chat", screens::CHAT),
+    ("ai chat", screens::CHAT),
+    ("protection", screens::RULES),
+    ("rules", screens::RULES),
+    ("rule", screens::RULES),
+    ("access", screens::ACCESS),
+    ("countries", screens::ACCESS),
+    ("ip", screens::ACCESS),
+    ("api", screens::API),
+    ("api protection", screens::API),
+    ("readiness", screens::READINESS),
+    ("ready", screens::READINESS),
+    ("replay", screens::REPLAY),
+    ("try", screens::REPLAY),
+    ("packages", screens::PACKAGES),
+    ("feeds", screens::PACKAGES),
+    ("server", screens::DOCTOR),
+    ("doctor", screens::DOCTOR),
+    ("security check", screens::DOCTOR),
+    ("servers", screens::SERVERS),
+    ("cluster", screens::SERVERS),
+    ("monitoring", screens::MONITORING),
+    ("metrics", screens::MONITORING),
+    ("backup", screens::BACKUP),
+    ("updates", screens::UPDATES),
+    ("update", screens::UPDATES),
+    ("settings", screens::USERS),
+    ("users", screens::USERS),
+    ("tokens", screens::TOKENS),
+    ("api tokens", screens::TOKENS),
+    ("notifications", screens::NOTIFICATIONS),
+    ("advisor", screens::ADVISOR),
+    ("ai advisor", screens::ADVISOR),
+    ("data", screens::DATA),
+    ("privacy", screens::DATA),
+    ("configuration", screens::CONFIGURATION),
+    ("config", screens::CONFIGURATION),
+    ("history", screens::CONFIGURATION),
+    ("audit", screens::AUDIT),
+];
 
 fn parse(text: &str) -> Result<Command, String> {
     let words: Vec<&str> = text.split_whitespace().collect();
@@ -55,24 +108,14 @@ fn parse(text: &str) -> Result<Command, String> {
         }
         ["event", id] => Command::Event(id.into()),
         ["rule", id] => Command::Rule(id.into()),
-        ["doctor"] => Command::Go(DOCTOR.0, DOCTOR.1),
-        ["home"] => Command::Go(0, 0),
-        ["app" | "apps"] => Command::Go(1, 0),
-        ["event" | "events" | "activity"] => Command::Go(2, 0),
-        ["false-positive"] => Command::Go(FALSE_POSITIVES.0, FALSE_POSITIVES.1),
-        ["exception" | "exceptions"] => Command::Go(EXCEPTIONS.0, EXCEPTIONS.1),
-        ["stats" | "statistics"] => Command::Go(STATISTICS.0, STATISTICS.1),
-        ["rule" | "rules"] => Command::Go(3, 0),
-        ["access" | "ip"] => Command::Go(ACCESS.0, ACCESS.1),
-        ["readiness"] => Command::Go(READINESS.0, READINESS.1),
-        ["replay"] => Command::Go(REPLAY.0, REPLAY.1),
-        ["metrics"] => Command::Go(METRICS.0, METRICS.1),
-        ["server"] => Command::Go(5, 0),
-        ["settings"] => Command::Go(6, 0),
+        ["app" | "apps"] => Command::Go(screens::APPS),
         ["reload"] => Command::Reload,
         ["quit" | "q" | "exit"] => Command::Quit,
         [] => return Err("type a command".into()),
-        _ => return Err(format!("unknown command \"{text}\"")),
+        _ => match PLACES.iter().find(|(name, _)| *name == words.join(" ")) {
+            Some((_, place)) => Command::Go(*place),
+            None => return Err(format!("unknown command \"{text}\"")),
+        },
     })
 }
 
@@ -160,7 +203,7 @@ impl Screen for Palette {
                         })),
                         Command::Event(id) => cx.push(EventView::new(&id)),
                         Command::Rule(id) => cx.push(RuleView::new(&id)),
-                        Command::Go(section, tab) => cx.effects.push(Effect::Go(section, tab)),
+                        Command::Go(place) => cx.effects.push(Effect::Go(place)),
                         Command::Reload => cx.push(server::reload()),
                         Command::Quit => cx.effects.push(Effect::Quit),
                     }
@@ -214,7 +257,9 @@ mod tests {
             parse("event RKT-7F3A-91C2"),
             Ok(Command::Event("RKT-7F3A-91C2".into()))
         );
-        assert_eq!(parse("doctor"), Ok(Command::Go(5, 1)));
+        assert_eq!(parse("doctor"), Ok(Command::Go(screens::DOCTOR)));
+        assert_eq!(parse("security check"), Ok(Command::Go(screens::DOCTOR)));
+        assert_eq!(parse("app"), Ok(Command::Go(screens::APPS)));
         for wrong in [
             "",
             "app shop mode x",

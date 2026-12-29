@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use crate::ConfigError;
+use crate::advisor::AdvisorConfig;
 use crate::config::{
     AcmeConfig, AppConfig, BackupConfig, Config, GeoIpConfig, LoggingConfig, RuleAction,
     RuleConfig, StorageConfig,
@@ -172,6 +173,32 @@ pub fn edit_backup(yaml: &str, new: &BackupConfig) -> Result<String, ConfigError
     };
     let defaults = json!({ "backup": value(&BackupConfig::default())? });
     let (before, after) = (settings(&old.backup)?, settings(new)?);
+    let mut edits = Vec::new();
+    let text = parse(yaml)
+        .filter(|root| change(yaml, root, &before, &after, &defaults, &mut edits))
+        .and_then(|_| replace(yaml, edits));
+    checked(text.ok_or(ConfigError::Edit)?, &wanted)
+}
+
+/// Changes which language model explains things, and what it gets.
+pub fn edit_advisor(yaml: &str, new: &AdvisorConfig) -> Result<String, ConfigError> {
+    let old = Config::parse(yaml)?;
+    let wanted = Config {
+        advisor: new.clone(),
+        ..old.clone()
+    }
+    .check()?;
+    let settings = |advisor: &AdvisorConfig| {
+        // As if it was not there, when it says nothing.
+        let advisor = if *advisor == AdvisorConfig::default() {
+            Value::Null
+        } else {
+            value(advisor)?
+        };
+        Ok::<_, ConfigError>(json!({ "advisor": advisor }))
+    };
+    let defaults = json!({ "advisor": value(&AdvisorConfig::default())? });
+    let (before, after) = (settings(&old.advisor)?, settings(new)?);
     let mut edits = Vec::new();
     let text = parse(yaml)
         .filter(|root| change(yaml, root, &before, &after, &defaults, &mut edits))

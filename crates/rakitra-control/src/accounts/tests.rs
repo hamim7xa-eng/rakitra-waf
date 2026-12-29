@@ -94,6 +94,16 @@ pub(crate) struct Person {
 
 impl Panel {
     pub async fn start() -> Self {
+        Self::start_with("").await
+    }
+
+    /// `more` is added to the configuration.
+    pub async fn start_with(more: &str) -> Self {
+        Self::start_in("detect", more).await
+    }
+
+    /// `mode` is that of the shop. The blog only records.
+    pub async fn start_in(mode: &str, more: &str) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let name = format!("rwaf-accounts-{}-{number}", std::process::id());
@@ -104,9 +114,9 @@ impl Panel {
 proxy: {{listen: ['127.0.0.1:1']}}
 storage: {{path: '{}'}}
 apps:
-- {{name: shop, domains: [shop.test], upstreams: ['127.0.0.1:1']}}
+- {{name: shop, domains: [shop.test], upstreams: ['127.0.0.1:1'], mode: {mode}}}
 - {{name: blog, domains: [blog.test], upstreams: ['127.0.0.1:1']}}
-",
+{more}",
             directory.join("waf.db").display()
         );
         let path = directory.join("rakitra-waf.yaml");
@@ -198,7 +208,17 @@ apps:
     }
 
     pub async fn invite(&self, admin: &Person, email: &str, role: &str) -> Person {
-        let body = json!({ "email": email, "role": role });
+        self.invite_for(admin, email, role, &[]).await
+    }
+
+    pub async fn invite_for(
+        &self,
+        admin: &Person,
+        email: &str,
+        role: &str,
+        apps: &[&str],
+    ) -> Person {
+        let body = json!({ "email": email, "role": role, "apps": apps });
         let invited = self.post("/users/invite", &admin.cookie, body).await;
         assert_eq!(invited.status, StatusCode::OK, "{}", invited.body);
         // The address of the invitation counts, not the one that is sent.
@@ -411,6 +431,117 @@ async fn roles_limit_what_people_can_do() {
 }
 
 #[tokio::test]
+async fn people_only_see_the_applications_they_may_use() {
+    let panel = Panel::start().await;
+    let admin = panel.first_admin().await;
+    for (role, apps) in [("admin", json!(["shop"])), ("viewer", json!(["missing"]))] {
+        let body = json!({ "email": "x@shop.test", "role": role, "apps": apps });
+        let refused = panel.post("/users/invite", &admin.cookie, body).await;
+        assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{role}");
+    }
+    let one = panel
+        .invite_for(&admin, "one@shop.test", "operator", &["shop"])
+        .await;
+    let both = panel
+        .invite_for(&admin, "both@shop.test", "operator", &["shop", "blog"])
+        .await;
+    let counted = ["shop", "blog"].map(|app| {
+        let tally = Tally {
+            requests: 5,
+            ..Tally::default()
+        };
+        (app.to_owned(), tally)
+    });
+    let store = panel.manager.store().unwrap();
+    store
+        .add(
+            Vec::new(),
+            HashMap::new(),
+            counted.into(),
+            HashMap::new(),
+            Used::default(),
+        )
+        .await
+        .unwrap();
+    for (person, names, requests) in [
+        (&one, json!(["shop"]), 5),
+        (&both, json!(["blog", "shop"]), 10),
+    ] {
+        let me = panel.get("/auth/me", &person.cookie).await.body;
+        assert_eq!(me["apps"], names);
+        let seen = panel.get("/apps", &person.cookie).await.body;
+        assert_eq!(
+            seen.as_array().unwrap().len(),
+            names.as_array().unwrap().len()
+        );
+        let health = panel.get("/health", &person.cookie).await.body;
+        assert_eq!(health["apps"], names.as_array().unwrap().len());
+        let counts = panel.get("/statistics?hours=1", &person.cookie).await.body;
+        assert_eq!(counts["totals"]["requests"], requests, "{counts}");
+        // Another application looks the same as one that does not exist.
+        for app in ["missing", "blog"] {
+            let expected = if person.email == both.email && app == "blog" {
+                StatusCode::OK
+            } else {
+                StatusCode::NOT_FOUND
+            };
+            let body = json!({ "app": app });
+            let answer = panel.post("/events/search", &person.cookie, body).await;
+            assert_eq!(answer.status, expected, "{} {app}", person.email);
+            let path = format!("/statistics?app={app}");
+            let answer = panel.get(&path, &person.cookie).await;
+            assert_eq!(answer.status, expected, "{} {path}", person.email);
+        }
+        for path in ["/events/search", "/replay"] {
+            let answer = panel.post(path, &person.cookie, json!({})).await;
+            assert_eq!(answer.status, StatusCode::OK, "{path} {}", answer.body);
+        }
+        for path in ["/doctor", "/users", "/config/versions"] {
+            let answer = panel.get(path, &person.cookie).await;
+            assert_eq!(answer.status, StatusCode::FORBIDDEN, "{path}");
+        }
+        let mode = json!({ "mode": "block" });
+        let answer = panel.post("/apps/blog/mode", &person.cookie, mode).await;
+        let may = person.email == both.email;
+        assert_eq!(
+            answer.status != StatusCode::NOT_FOUND,
+            may,
+            "{}",
+            answer.body
+        );
+    }
+
+    // Nor does it help to ask without signing in.
+    let health = panel.get("/health", "").await.body;
+    assert_eq!(health["apps"], 0);
+
+    // What is for all applications also changes the ones they may not use.
+    let block = json!({
+        "app": null, "kind": "ip", "list": "deny", "values": ["203.0.113.7"], "reason": "test"
+    });
+    let answer = panel.post("/access", &both.cookie, block).await;
+    assert!(answer.status.is_client_error(), "{}", answer.body);
+
+    let id = panel.id_of(&admin, "one@shop.test").await;
+    let change = async |body: Value| {
+        let path = format!("/users/{id}/role");
+        panel.post(&path, &admin.cookie, body).await.status
+    };
+    let mine = async || panel.get("/auth/me", &one.cookie).await.body["apps"].clone();
+    // Left out: only the role changes.
+    assert_eq!(change(json!({ "role": "viewer" })).await, StatusCode::OK);
+    assert_eq!(mine().await, json!(["shop"]));
+    let blog = json!({ "role": "viewer", "apps": ["blog"] });
+    assert_eq!(change(blog).await, StatusCode::OK);
+    assert_eq!(mine().await, json!(["blog"]));
+    let wrong = json!({ "role": "viewer", "apps": ["missing"] });
+    assert_eq!(change(wrong).await, StatusCode::UNPROCESSABLE_ENTITY);
+    // An admin has them all, and does not go back to a few without a choice.
+    assert_eq!(change(json!({ "role": "admin" })).await, StatusCode::OK);
+    assert_eq!(mine().await, json!([]));
+}
+
+#[tokio::test]
 async fn an_administrator_always_remains() {
     let panel = Panel::start().await;
     let admin = panel.first_admin().await;
@@ -568,7 +699,13 @@ async fn tokens_only_do_what_they_were_made_for() {
     });
     let store = panel.manager.store().unwrap();
     store
-        .add(Vec::new(), HashMap::new(), counted.into(), Used::default())
+        .add(
+            Vec::new(),
+            HashMap::new(),
+            counted.into(),
+            HashMap::new(),
+            Used::default(),
+        )
         .await
         .unwrap();
     let statistics = send("GET", "/statistics", Value::Null).await.body;
@@ -590,6 +727,26 @@ async fn tokens_only_do_what_they_were_made_for() {
         .await;
     let apps = send("GET", "/apps", Value::Null).await;
     assert_eq!(apps.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn an_approved_schema_can_be_read_again() {
+    let panel = Panel::start().await;
+    let admin = panel.first_admin().await;
+    let approved = "/apps/shop/schema/approved";
+    let none = panel.get(approved, &admin.cookie).await;
+    assert_eq!(none.status, StatusCode::NOT_FOUND);
+
+    let document = json!({ "openapi": "3.0.3", "info": { "title": "shop", "version": "1" },
+        "paths": { "/orders": { "get": { "responses": {} } } } });
+    let path = "/apps/shop/schema/approve";
+    let file = panel.post(path, &admin.cookie, document.clone()).await.body;
+    let mut change = panel.get("/apps/shop", &admin.cookie).await.body;
+    change["settings"]["api"] = json!({ "schema": { "file": file["path"] } });
+    change["dry_run"] = json!(false);
+    let saved = panel.post("/apps/shop", &admin.cookie, change).await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    assert_eq!(panel.get(approved, &admin.cookie).await.body, document);
 }
 
 /// Another service on localhost is the same site, so the browser does send the cookie.

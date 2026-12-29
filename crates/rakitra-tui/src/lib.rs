@@ -13,6 +13,7 @@ mod review;
 mod screens;
 mod theme;
 mod ui;
+mod words;
 
 use std::io::{self, IsTerminal, Write};
 use std::os::unix::fs::OpenOptionsExt;

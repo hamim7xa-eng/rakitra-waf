@@ -14,5 +14,11 @@ export default defineConfig({
   // The panel's CSP only allows its own files, so nothing may be inlined as data: URLs.
   build: { assetsInlineLimit: 0, manifest: true },
   server: { proxy: { '/api': 'http://127.0.0.1:9180' } },
-  test: { environment: 'jsdom', include: ['tests/**/*.test.ts'], globals: true },
+  test: {
+    environment: 'jsdom',
+    include: ['tests/**/*.test.ts'],
+    setupFiles: ['tests/setup.ts'],
+    testTimeout: 30_000,
+    globals: true,
+  },
 });

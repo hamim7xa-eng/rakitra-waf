@@ -1,177 +1,115 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! Servers of a cluster, and rules that a language model suggests.
+//! Servers of a cluster.
 
 use crossterm::event::{KeyCode, KeyEvent};
-use rakitra_client::{ClusterStatus, Suggestion, Suggestions};
+use rakitra_client::{ClusterStatus, Health, NodeStatus};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Constraint, Rect};
 use ratatui::text::Line;
 
-use super::moment;
-use crate::review::{Outcome, Review};
+use super::server::reload;
+use super::{duration, moment};
 use crate::theme::{Theme, Tone};
-use crate::ui::{Cx, Keys, List, Reader, Screen, Slot, clean, pair, span};
+use crate::ui::{Cx, Keys, List, Screen, Slot, above, pair, span, verdict};
 
 #[derive(Default)]
-pub struct Cluster {
+pub struct Servers {
     status: Slot<ClusterStatus>,
+    health: Slot<Health>,
     list: List,
 }
 
-fn about(theme: Theme, status: &ClusterStatus) -> Vec<Line<'static>> {
-    let role = match status.role.as_deref() {
-        Some("controller") => "Controller",
-        Some("node") => "Node",
-        _ => "Single server",
-    };
-    let mut lines = vec![pair(theme, "Role", role)];
-    if status.role.is_some() {
-        lines.push(pair(theme, "Revision", clean(&status.revision)));
-    }
-    if let Some(controller) = &status.controller {
-        lines.push(pair(theme, "Controller", clean(controller)));
-        let synced = status.synced.map_or_else(|| "never".into(), moment);
-        lines.push(pair(theme, "Last fetch", synced));
-    }
+/// How the servers are doing together.
+fn state(theme: Theme, status: &ClusterStatus) -> Vec<Line<'static>> {
     if !status.problem.is_empty() {
-        lines.push(pair(
+        return verdict(
             theme,
-            "Problem",
-            theme.span(clean(&status.problem), Tone::Bad),
-        ));
+            Tone::Attention,
+            "The servers are not in step",
+            &status.problem,
+        );
     }
-    lines
+    let total = status.nodes.len();
+    let behind = |node: &&NodeStatus| !node.current || !node.problem.is_empty();
+    let behind = status.nodes.iter().filter(behind).count();
+    match status.role.as_deref() {
+        Some("node") => {
+            let title = match status.synced {
+                Some(time) => format!("This server follows the main one, last at {}", moment(time)),
+                None => "This server follows the main one, but has not reached it yet".into(),
+            };
+            let text = "Change settings on the main server. They arrive here by themselves. When \
+                        the main server is away, this one keeps protecting with its last settings.";
+            let tone = if status.synced.is_some() {
+                Tone::Good
+            } else {
+                Tone::Attention
+            };
+            verdict(theme, tone, title, text)
+        }
+        Some(_) if total == 0 => verdict(
+            theme,
+            Tone::Note,
+            "This is the main server, without others yet",
+            "Add their names to `cluster.nodes` in the configuration file.",
+        ),
+        Some(_) if behind > 0 => verdict(
+            theme,
+            Tone::Attention,
+            format!("{behind} of {total} servers need attention"),
+            "They keep protecting with their last settings.",
+        ),
+        Some(_) => verdict(
+            theme,
+            Tone::Good,
+            if total == 1 {
+                "The other server is up to date".into()
+            } else {
+                format!("All {total} servers are up to date")
+            },
+            "This is the main server. What you change here is sent to the others.",
+        ),
+        None => verdict(
+            theme,
+            Tone::Good,
+            "This server works on its own",
+            "Fine for most websites. More servers help when there is too much traffic for one, or \
+             when it must go on when one stops. See `cluster` in the user guide.",
+        ),
+    }
 }
 
-impl Screen for Cluster {
+fn node_state(node: &NodeStatus) -> (&'static str, Tone) {
+    match (node.problem.is_empty(), node.seen, node.current) {
+        (false, ..) => ("✕ Has a problem", Tone::Bad),
+        (_, None, _) => ("○ Not connected yet", Tone::Muted),
+        (.., false) => ("◐ Uses older settings", Tone::Attention),
+        _ => ("● Up to date", Tone::Good),
+    }
+}
+
+impl Screen for Servers {
     fn title(&self) -> String {
-        "Cluster".into()
+        "Servers".into()
+    }
+
+    fn about(&self) -> &'static str {
+        "Use several servers together: you change settings on one, and all of them protect your \
+         visitors."
     }
 
     fn keys(&self) -> Keys {
-        vec![("R", "reload")]
+        vec![("R", "refresh"), ("r", "load configuration file again")]
     }
 
     fn load(&mut self, cx: &mut Cx) {
         self.status.load(cx, async |client| client.cluster().await);
+        self.health.load(cx, async |client| client.health().await);
     }
 
     fn poll(&mut self, _cx: &mut Cx) {
         self.status.poll();
-    }
-
-    fn typing(&self) -> bool {
-        self.list.typing()
-    }
-
-    fn key(&mut self, key: KeyEvent, cx: &mut Cx) -> bool {
-        if self.list.key(key) {
-            return true;
-        }
-        if key.code == KeyCode::Char('R') {
-            self.load(cx);
-            return true;
-        }
-        false
-    }
-
-    fn draw(&mut self, frame: &mut Frame, area: Rect, theme: Theme) {
-        let Some(status) = &self.status.value else {
-            let line = self.status.missing(theme).unwrap_or_default();
-            frame.render_widget(line, area);
-            return;
-        };
-        let lines = about(theme, status);
-        let [top, rest] = Layout::vertical([
-            Constraint::Length(lines.len() as u16 + 1),
-            Constraint::Fill(1),
-        ])
-        .areas(area);
-        for (line, row) in lines.iter().zip(top.rows()) {
-            frame.render_widget(line, row);
-        }
-        if status.role.as_deref() != Some("controller") {
-            return;
-        }
-        let columns = [
-            ("NODE", Constraint::Fill(2)),
-            ("CONFIG", Constraint::Length(12)),
-            ("LAST SEEN", Constraint::Length(12)),
-            ("VERSION", Constraint::Length(16)),
-            ("PROBLEM", Constraint::Fill(3)),
-        ];
-        let rows = status.nodes.iter().map(|node| {
-            vec![
-                span(clean(&node.name)),
-                if node.current {
-                    theme.span("current", Tone::Good)
-                } else {
-                    theme.span("behind", Tone::Attention)
-                },
-                span(node.seen.map_or_else(|| "not yet".into(), moment)),
-                span(clean(&node.version)),
-                span(clean(&node.problem)),
-            ]
-        });
-        self.list.draw(
-            frame,
-            rest,
-            theme,
-            &columns,
-            rows.collect(),
-            "No nodes yet.",
-        );
-    }
-}
-
-#[derive(Default)]
-pub struct Suggested {
-    suggestions: Slot<Suggestions>,
-    list: List,
-}
-
-/// The reason is written by the model and the rule may quote requests, so both are cleaned.
-fn describe(suggestion: &Suggestion) -> Vec<Line<'static>> {
-    let mut text = format!(
-        "Reason (written by the model, may be wrong):\n{}\n\n",
-        suggestion.reason
-    );
-    let rule = serde_json::to_string_pretty(&suggestion.rule).unwrap_or_default();
-    text.push_str(&format!("Rule:\n{rule}\n"));
-    if let Some(replay) = &suggestion.replay {
-        text.push_str(&format!(
-            "\nIf it blocked, of {} recordings: {} newly blocked.\n",
-            replay.examined, replay.newly_blocked
-        ));
-    }
-    if let Some(problem) = &suggestion.problem {
-        text.push_str(&format!("\nCannot be approved: {problem}\n"));
-    }
-    crate::ui::lines(&text)
-}
-
-impl Screen for Suggested {
-    fn title(&self) -> String {
-        "AI suggestions".into()
-    }
-
-    fn keys(&self) -> Keys {
-        vec![
-            ("Enter", "details"),
-            ("u", "ask"),
-            ("y", "approve"),
-            ("x", "discard"),
-            ("R", "reload"),
-        ]
-    }
-
-    fn load(&mut self, cx: &mut Cx) {
-        self.suggestions
-            .load(cx, async |client| client.suggestions().await);
-    }
-
-    fn poll(&mut self, _cx: &mut Cx) {
-        self.suggestions.poll();
+        self.health.poll();
     }
 
     fn typing(&self) -> bool {
@@ -184,107 +122,51 @@ impl Screen for Suggested {
         }
         match key.code {
             KeyCode::Char('R') => self.load(cx),
-            KeyCode::Char('u') => {
-                let about = "Masked requests are sent to the configured model. No rules are \
-                             changed.";
-                cx.push(Review::act(
-                    "Ask for suggestions",
-                    "",
-                    about,
-                    async |client| {
-                        let answer = client.suggest(None).await?;
-                        Ok(Outcome {
-                            message: format!("Suggestions: {}.", answer.items.len()),
-                            ..Outcome::default()
-                        })
-                    },
-                ));
-            }
-            KeyCode::Enter | KeyCode::Char('y' | 'x') => {
-                let items = self
-                    .suggestions
-                    .value
-                    .as_ref()
-                    .map(|found| found.items.as_slice())
-                    .unwrap_or_default();
-                let Some(suggestion) = self.list.of(items) else {
-                    return true;
-                };
-                let id = suggestion.id;
-                match key.code {
-                    KeyCode::Enter => {
-                        cx.push(Reader::new("Suggestion", describe(suggestion)).window());
-                    }
-                    KeyCode::Char('y') if suggestion.passed => {
-                        let about = "The rule is added in detect mode.";
-                        let title = format!("Approve suggestion {id}");
-                        cx.push(Review::act(
-                            title,
-                            id.to_string(),
-                            about,
-                            async move |client| client.approve_suggestion(id).await,
-                        ));
-                    }
-                    KeyCode::Char('x') => {
-                        let title = format!("Discard suggestion {id}");
-                        cx.push(Review::act(
-                            title,
-                            id.to_string(),
-                            "Suggestion discarded.",
-                            async move |client| {
-                                client.remove_suggestion(id).await?;
-                                Ok(Outcome {
-                                    message: "Suggestion discarded.".into(),
-                                    ..Outcome::default()
-                                })
-                            },
-                        ));
-                    }
-                    _ => {}
-                }
-            }
+            KeyCode::Char('r') => cx.push(reload()),
             _ => return false,
         }
         true
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect, theme: Theme) {
-        let Some(found) = &self.suggestions.value else {
-            let line = self.suggestions.missing(theme).unwrap_or_default();
+        let Some(status) = &self.status.value else {
+            let line = self.status.missing(theme).unwrap_or_default();
             frame.render_widget(line, area);
             return;
         };
-        if !found.enabled {
-            let line = theme.span(
-                "AI suggestions are not enabled. Set up the `ai` section in the configuration file.",
-                Tone::Muted,
-            );
-            frame.render_widget(Line::from(line), area);
+        let mut lines = state(theme, status);
+        lines.push(Line::default());
+        if let Some(health) = &self.health.value {
+            let running = duration(health.uptime_seconds);
+            lines.push(pair(theme, "Version", health.version.clone()));
+            lines.push(pair(theme, "Applications", health.apps.to_string()));
+            lines.push(pair(theme, "Running for", running));
+        }
+        if let Some(controller) = &status.controller {
+            lines.push(pair(theme, "Main server", controller.clone()));
+        }
+        let area = above(frame, area, theme, lines);
+        if status.nodes.is_empty() {
             return;
         }
         let columns = [
-            ("NO", Constraint::Length(5)),
-            ("PASSED", Constraint::Length(10)),
-            ("REASON", Constraint::Fill(1)),
+            ("SERVER", Constraint::Fill(2)),
+            ("STATUS", Constraint::Length(22)),
+            ("LAST SEEN", Constraint::Length(12)),
+            ("VERSION", Constraint::Length(12)),
+            ("PROBLEM", Constraint::Fill(2)),
         ];
-        let rows = found.items.iter().map(|suggestion| {
+        let rows = status.nodes.iter().map(|node| {
+            let (text, tone) = node_state(node);
             vec![
-                span(suggestion.id.to_string()),
-                if suggestion.passed {
-                    theme.span("yes", Tone::Good)
-                } else {
-                    theme.span("no", Tone::Attention)
-                },
-                span(clean(&suggestion.reason)),
+                span(node.name.clone()),
+                theme.span(text, tone),
+                span(node.seen.map_or_else(|| "never".into(), moment)),
+                span(node.version.clone()),
+                span(node.problem.clone()),
             ]
         });
-        self.list.draw(
-            frame,
-            area,
-            theme,
-            &columns,
-            rows.collect(),
-            "No suggestions yet. Press u to ask for some.",
-        );
+        self.list
+            .draw(frame, area, theme, &columns, rows.collect(), "");
     }
 }

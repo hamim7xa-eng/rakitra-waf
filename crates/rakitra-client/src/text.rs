@@ -2,10 +2,62 @@
 //! How the CLI and the TUI write text, times and numbers.
 
 use std::io::{self, Write};
+use std::sync::OnceLock;
 
-use crate::{Hit, Replay, civil_date};
+use jiff::civil::{Date, DateTime};
+use jiff::fmt::temporal::{DateTimeParser, DateTimePrinter};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
+
+use crate::{Hit, Replay};
 
 const DAY: i64 = 24 * 60 * 60 * 1000;
+
+/// Where the person is who reads. The server and its data always use UTC.
+static ZONE: OnceLock<TimeZone> = OnceLock::new();
+
+/// Sets the time zone, such as `Asia/Jakarta` or `+07:00`. Without this it is the one of this
+/// computer. Has to be called before anything is shown.
+pub fn use_zone(name: &str) -> Result<(), String> {
+    let zone = DateTimeParser::new().parse_time_zone(name.trim());
+    let zone = zone.map_err(|_| {
+        format!("\"{name}\" is not a time zone, write it like Asia/Jakarta or +07:00")
+    })?;
+    // Only fails when it was set before.
+    let _ = ZONE.set(zone);
+    Ok(())
+}
+
+fn zone() -> &'static TimeZone {
+    ZONE.get_or_init(TimeZone::system)
+}
+
+/// The name of the time zone, for the server.
+pub fn zone_name() -> String {
+    let name = DateTimePrinter::new().time_zone_to_string(zone());
+    name.unwrap_or_else(|_| offset(&at(now(), zone())))
+}
+
+/// How far the clock here is from UTC now: `UTC`, or `+07:00`.
+pub fn zone_offset() -> String {
+    offset(&at(now(), zone()))
+}
+
+fn now() -> i64 {
+    Timestamp::now().as_millisecond()
+}
+
+fn at(time: i64, zone: &TimeZone) -> ZonedDateTime {
+    let time = Timestamp::from_millisecond(time).unwrap_or(Timestamp::UNIX_EPOCH);
+    time.to_zoned_datetime(zone.clone())
+}
+
+fn offset(time: &ZonedDateTime) -> String {
+    if time.offset().is_zero() {
+        return "UTC".into();
+    }
+    time.strftime("%:z").to_string()
+}
 
 /// Visitors choose some of the text. It must not control the terminal, or hide its meaning by
 /// changing the direction of writing.
@@ -28,15 +80,79 @@ pub fn one_line(text: &str) -> String {
     text.replace('\n', "\\n").replace('\t', "\\t")
 }
 
-/// `2026-12-27 02:14 UTC`
+/// `2026-12-27 09:14 +07:00`, for the time zone of the person.
 pub fn date(time: i64) -> String {
-    let (year, month, day) = civil_date(time);
-    let minutes = time.rem_euclid(DAY) / 60_000;
-    format!(
-        "{year:04}-{month:02}-{day:02} {:02}:{:02} UTC",
-        minutes / 60,
-        minutes % 60
-    )
+    date_in(time, zone())
+}
+
+fn date_in(time: i64, zone: &TimeZone) -> String {
+    let time = at(time, zone);
+    format!("{} {}", time.strftime("%Y-%m-%d %H:%M"), offset(&time))
+}
+
+/// `09:14:09`
+pub fn clock(time: i64) -> String {
+    at(time, zone()).strftime("%H:%M:%S").to_string()
+}
+
+/// `27/12 09:14`
+pub fn moment(time: i64) -> String {
+    at(time, zone()).strftime("%d/%m %H:%M").to_string()
+}
+
+pub fn same_day(one: i64, other: i64) -> bool {
+    at(one, zone()).date() == at(other, zone()).date()
+}
+
+/// The first moment of a day such as `2027-01-31`, and of the day after it.
+pub fn day_bounds(day: &str) -> Option<(i64, i64)> {
+    day_bounds_in(day, zone())
+}
+
+fn day_bounds_in(day: &str, zone: &TimeZone) -> Option<(i64, i64)> {
+    let start = |day: Date| {
+        let first = day.to_zoned_datetime(zone.clone()).ok()?;
+        Some(first.timestamp().as_millisecond())
+    };
+    let day: Date = day.parse().ok()?;
+    Some((start(day)?, start(day.tomorrow().ok()?)?))
+}
+
+/// When limits for each day start again. The server counts days in UTC.
+pub fn next_day() -> String {
+    let now = now();
+    date(now - now.rem_euclid(DAY) + DAY)
+}
+
+/// Text of the server has times such as `2026-12-27 02:14 UTC`. This writes them for the person.
+pub fn localize(text: &str) -> String {
+    localize_in(text, zone())
+}
+
+fn localize_in(text: &str, zone: &TimeZone) -> String {
+    const END: &str = " UTC";
+    const LENGTH: usize = "2026-12-27 02:14".len();
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(end) = rest.find(END) {
+        let after = end + END.len();
+        let start = end.checked_sub(LENGTH);
+        let found = start.and_then(|start| {
+            let time = DateTime::strptime("%Y-%m-%d %H:%M", rest.get(start..end)?).ok()?;
+            let time = time.to_zoned_datetime(TimeZone::UTC).ok()?;
+            Some((start, time.timestamp().as_millisecond()))
+        });
+        match found {
+            Some((start, time)) => {
+                out.push_str(&rest[..start]);
+                out.push_str(&date_in(time, zone));
+            }
+            None => out.push_str(&rest[..after]),
+        }
+        rest = &rest[after..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// `12h` or `7d`.
@@ -176,6 +292,28 @@ mod tests {
             printable(text.as_bytes()),
             "a\u{fffd}[2J\u{fffd}\u{fffd}b\n"
         );
+    }
+
+    #[test]
+    fn writes_times_for_the_person() {
+        // 2026-12-27 02:14:09 UTC
+        let time = 1_798_337_649_000;
+        let jakarta = TimeZone::get("Asia/Jakarta").unwrap();
+        let berlin = TimeZone::get("Europe/Berlin").unwrap();
+        assert_eq!(date_in(time, &TimeZone::UTC), "2026-12-27 02:14 UTC");
+        assert_eq!(date_in(time, &jakarta), "2026-12-27 09:14 +07:00");
+        assert_eq!(
+            localize_in(
+                "UTC. Ends 2026-12-27 02:14 UTC, not é2026-13-27 02:14 UTC",
+                &jakarta
+            ),
+            "UTC. Ends 2026-12-27 09:14 +07:00, not é2026-13-27 02:14 UTC"
+        );
+        // The day on which the clock goes forward has 23 hours.
+        let (start, end) = day_bounds_in("2027-03-28", &berlin).unwrap();
+        assert_eq!(end - start, DAY / 24 * 23);
+        assert_eq!(date_in(start, &berlin), "2027-03-28 00:00 +01:00");
+        assert!(day_bounds_in("2027-02-30", &berlin).is_none());
     }
 
     #[test]

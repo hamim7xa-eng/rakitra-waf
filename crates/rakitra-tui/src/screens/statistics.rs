@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crossterm::event::{KeyCode, KeyEvent};
-use rakitra_client::text::spark;
+use rakitra_client::text::{day_bounds, spark};
 use rakitra_client::{Client, EventQuery, Pulse, Statistics, StatisticsQuery};
 use rakitra_rules::Day;
 use ratatui::Frame;
@@ -22,8 +22,15 @@ use super::{PERIODS, category, export, tab_line};
 use crate::form::{Form, FormWindow};
 use crate::theme::{Theme, Tone};
 use crate::ui::{Cx, Keys, List, Screen, Slot, bar, number, span, time};
+use crate::words::Titles;
 
-const PANELS: [&str; 5] = ["Category", "Country", "IP", "Path", "Rule performance"];
+const PANELS: [&str; 5] = [
+    "Kinds of attacks",
+    "Countries",
+    "Attackers",
+    "Pages",
+    "Rules",
+];
 /// Seconds between refreshes.
 const REFRESH: u32 = 30;
 /// Seconds that the live chart shows.
@@ -43,6 +50,7 @@ pub struct Numbers {
     list: List,
     live: Option<Live>,
     seconds: u32,
+    titles: Titles,
 }
 
 impl Default for Numbers {
@@ -58,11 +66,12 @@ impl Default for Numbers {
             list: List::default(),
             live: None,
             seconds: 0,
+            titles: Titles::default(),
         }
     }
 }
 
-/// Days in UTC, both included.
+/// Days in the time zone of the person, both included.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Range {
     from: Day,
@@ -71,10 +80,7 @@ struct Range {
 
 /// The first moment of a day, and of the day after it, in milliseconds.
 fn bounds(day: Day) -> (i64, i64) {
-    let end = day.end().duration_since(UNIX_EPOCH).map_or(0, |time| {
-        i64::try_from(time.as_millis()).unwrap_or(i64::MAX)
-    });
-    (end - 86_400_000, end)
+    day_bounds(&day.to_string()).unwrap_or_default()
 }
 
 fn range_form(range: &Rc<RefCell<Option<Range>>>) -> FormWindow {
@@ -83,7 +89,7 @@ fn range_form(range: &Rc<RefCell<Option<Range>>>) -> FormWindow {
     let form = Form::default()
         .text(
             "From",
-            "A UTC date, e.g. 2027-01-31.",
+            "A date, e.g. 2027-01-31.",
             &text(now.map(|range| range.from)),
         )
         .text(
@@ -92,7 +98,7 @@ fn range_form(range: &Rc<RefCell<Option<Range>>>) -> FormWindow {
             &text(now.map(|range| range.to)),
         );
     let range = Rc::clone(range);
-    FormWindow::new("Date range", form, move |form, cx| {
+    FormWindow::new("Choose dates", form, move |form, cx| {
         let from: Day = form.needs("From")?.parse()?;
         let to: Day = form.needs("To")?.parse()?;
         if to < from {
@@ -226,10 +232,19 @@ impl Numbers {
                 items.collect()
             }
             1 => {
-                let items = found.countries.iter();
-                items
-                    .map(|item| (item.name.clone(), item.events, blocked(item.blocked), None))
-                    .collect()
+                let items = found.countries.iter().map(|item| {
+                    let query = EventQuery {
+                        country: Some(item.name.clone()),
+                        ..query.clone()
+                    };
+                    (
+                        item.name.clone(),
+                        item.events,
+                        blocked(item.blocked),
+                        Some(query),
+                    )
+                });
+                items.collect()
             }
             2 => {
                 let items = found.clients.iter().map(|item| {
@@ -262,9 +277,9 @@ impl Numbers {
                     };
                     let note = match item.mistakes {
                         0 => blocked(item.blocked),
-                        count => format!("{}, {count} false positives", blocked(item.blocked)),
+                        count => format!("{}, {count} mistakes", blocked(item.blocked)),
                     };
-                    (item.id.clone(), item.events, note, Some(query))
+                    (self.titles.of(&item.id), item.events, note, Some(query))
                 });
                 items.collect()
             }
@@ -277,20 +292,25 @@ impl Screen for Numbers {
         "Statistics".into()
     }
 
+    fn about(&self) -> &'static str {
+        "How much traffic there is, who attacks, and how fast requests are handled."
+    }
+
     fn keys(&self) -> Keys {
         vec![
-            ("←→", "panel"),
+            ("←→", "show"),
             ("p", "period"),
             ("d", "dates"),
             ("a", "application"),
             ("l", "live"),
+            ("Enter", "events"),
             ("x", "CSV"),
             ("X", "JSON"),
-            ("Enter", "event"),
         ]
     }
 
     fn load(&mut self, cx: &mut Cx) {
+        self.titles = cx.titles.clone();
         self.ask(cx);
         self.apps.load(cx, async |client| {
             let apps = client.apps().await?;
@@ -359,11 +379,9 @@ impl Screen for Numbers {
                 }
             }
             KeyCode::Char('r') if self.panel == PANELS.len() - 1 => {
-                let rows = self.rows();
-                let known = self.statistics.value.iter().flat_map(|found| &found.rules);
-                let chosen = self.list.of(&rows).map(|(id, ..)| id);
-                let rule = known.filter(|rule| rule.name.is_some());
-                if let Some(rule) = rule.clone().find(|rule| Some(&rule.id) == chosen) {
+                let rules = self.statistics.value.as_ref().map(|found| &*found.rules);
+                let chosen = self.list.of(rules.unwrap_or_default());
+                if let Some(rule) = chosen.filter(|rule| rule.name.is_some()) {
                     cx.push(RuleView::new(&rule.id));
                 }
             }
@@ -422,7 +440,7 @@ impl Screen for Numbers {
                 span(format!("{text}   ")),
             ]
         };
-        let mut line = show("Inspection", found.totals.inspection).to_vec();
+        let mut line = show("Added delay", found.totals.inspection).to_vec();
         if area.width >= 110 {
             line.extend(show("Response time", found.totals.total));
         }
@@ -432,15 +450,15 @@ impl Screen for Numbers {
             let values: Vec<_> = pulses.iter().map(|pulse| pulse.requests).collect();
             let line = match pulses.last() {
                 Some(now) => vec![
-                    theme.span("● live ", Tone::Good),
+                    theme.span("● Live ", Tone::Good),
                     theme.span(spark(&values, PULSES), Tone::Note),
                     span(format!(" {}/s", number(now.requests))),
                 ],
-                None => vec![theme.span("◐ connecting…", Tone::Muted)],
+                None => vec![theme.span("◐ Connecting…", Tone::Muted)],
             };
             frame.render_widget(Line::from(line), live);
         }
-        frame.render_widget(tab_line(theme, PANELS.into_iter(), self.panel), panels);
+        frame.render_widget(tab_line(theme, &PANELS, self.panel, panels.width), panels);
         let rows = self.rows();
         let most = rows.iter().map(|(_, count, ..)| *count).max().unwrap_or(0);
         let columns = [

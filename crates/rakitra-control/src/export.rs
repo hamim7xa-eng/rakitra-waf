@@ -55,8 +55,13 @@ pub(crate) struct EventExport {
     category: Option<String>,
     #[param(required = false)]
     client: Option<String>,
+    /// Two letters.
+    #[param(required = false)]
+    country: Option<String>,
     #[param(required = false)]
     action: Option<String>,
+    #[param(required = false)]
+    incident: Option<String>,
     #[param(required = false)]
     since_hours: Option<u32>,
 }
@@ -129,26 +134,37 @@ pub(crate) async fn export_events(
     Query(query): Query<EventExport>,
 ) -> Result<Response, Problem> {
     let given = |text: Option<String>| text.filter(|text| !text.is_empty());
+    let app = given(query.app);
+    let apps = caller.chosen_apps(app.as_ref()).map_err(Problem)?;
     let query = EventQuery {
-        app: caller.choose_app(given(query.app)).map_err(Problem)?,
+        app,
         rule: given(query.rule),
         category: given(query.category),
         client: given(query.client),
+        country: given(query.country),
         action: given(query.action),
+        incident: given(query.incident),
         since_hours: query.since_hours,
         after: None,
         limit: None,
     };
     let place = status.exports.clone().try_acquire_owned();
     let place = place.map_err(|_| busy())?;
-    let pages = status.manager.event_pages(&query).await.map_err(Problem)?;
+    let pages = status
+        .manager
+        .event_pages(&query, &apps)
+        .await
+        .map_err(Problem)?;
     let hours = query.since_hours.map(|hours| hours.to_string());
+    let about = apps.join(" ");
     let detail = asked(&[
-        ("app", query.app.as_deref()),
+        ("app", (!apps.is_empty()).then_some(&*about)),
         ("rule", query.rule.as_deref()),
         ("category", query.category.as_deref()),
         ("client", query.client.as_deref()),
+        ("country", query.country.as_deref()),
         ("action", query.action.as_deref()),
+        ("incident", query.incident.as_deref()),
         ("since_hours", hours.as_deref()),
     ]);
     status

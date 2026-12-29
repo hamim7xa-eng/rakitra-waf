@@ -7,13 +7,16 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Subcommand, ValueEnum};
 use rakitra_client::{
     AcmeConsent, App, AppChange, AppRemoval, AppSecrets, CertificateUpload, ModeChange,
     RequestCheck, UpstreamTest,
 };
-use rakitra_rules::Profile;
+use rakitra_rules::{Profile, TECHNOLOGIES};
 use serde_json::{Map, Value, json};
+
+use rakitra_client::text::localize;
 
 use crate::manage::{Consent, Loosening, change, date, hours, one_line};
 use crate::{Server, ask, print};
@@ -28,24 +31,12 @@ pub enum Mode {
     Off,
 }
 
-#[derive(Debug, Clone, Copy, ValueEnum)]
-pub enum Kind {
-    Wordpress,
-    Laravel,
-    Api,
-    /// Any other site
-    General,
-}
-
-impl From<Kind> for Profile {
-    fn from(kind: Kind) -> Self {
-        match kind {
-            Kind::Wordpress => Self::Wordpress,
-            Kind::Laravel => Self::Laravel,
-            Kind::Api => Self::Api,
-            Kind::General => Self::General,
-        }
-    }
+fn profile() -> impl TypedValueParser<Value = Profile> {
+    PossibleValuesParser::new(Profile::ALL.map(Profile::id)).map(|id| {
+        let mut all = Profile::ALL.into_iter();
+        all.find(|profile| profile.id() == id)
+            .unwrap_or(Profile::General)
+    })
 }
 
 /// Where the certificate comes from.
@@ -190,9 +181,10 @@ pub enum AppCommand {
         /// host:port, http://host, or https://host. May be repeated
         #[arg(long, required = true)]
         upstream: Vec<String>,
-        /// Add rules for this kind of application, starting in detect mode
-        #[arg(long)]
-        profile: Option<Kind>,
+        /// Add rules for what it is built with, starting in detect mode. Not listed? Use general:
+        /// every application gets the same core protection
+        #[arg(long, value_parser = profile())]
+        profile: Option<Profile>,
         #[command(flatten)]
         tls: Tls,
         #[command(flatten)]
@@ -334,7 +326,9 @@ pub fn execute(command: &AppCommand) -> Result<bool> {
         }
         AppCommand::Unlock { name, id, server } => {
             let done = ask(server, async |client| client.unlock(name, id).await)?;
-            print(server, &done, |out| Ok(writeln!(out, "{}", done.message)?))?;
+            print(server, &done, |out| {
+                Ok(writeln!(out, "{}", localize(&done.message))?)
+            })?;
         }
         AppCommand::Add {
             name,
@@ -362,7 +356,7 @@ pub fn execute(command: &AppCommand) -> Result<bool> {
                     settings: new.clone(),
                     revision: None,
                     note: note.clone(),
-                    profile: profile.map(Into::into),
+                    profile: *profile,
                     acme: tls.consent(),
                     certificate: upload.clone(),
                     logo: None,
@@ -457,6 +451,17 @@ pub fn execute(command: &AppCommand) -> Result<bool> {
                 match &answer.problem {
                     Some(problem) => writeln!(out, "✕ {problem}"),
                     None => writeln!(out, "✓ Connected"),
+                }?;
+                let mut known = TECHNOLOGIES.iter();
+                let guess = answer.technology.as_ref();
+                match guess.and_then(|id| known.find(|item| item.id == id)) {
+                    Some(found) => writeln!(
+                        out,
+                        "? Looks like {}. For its extra rules: --profile {}",
+                        found.title,
+                        found.profile.id()
+                    ),
+                    None => Ok(()),
                 }
             })?;
             return Ok(answer.problem.is_none());

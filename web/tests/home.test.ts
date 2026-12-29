@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { session } from '../src/lib/session.svelte';
 import Home from '../src/pages/home.svelte';
 import { serve } from './server';
-import { statistics } from './statistics-fixtures';
+import { audience, statistics } from './statistics-fixtures';
 
 const health = { status: 'ok', version: '0.1.0', uptime_seconds: 7200, apps: 1 };
 const app = {
@@ -20,7 +21,15 @@ const rest = {
   'GET /readiness': { body: [] },
   'GET /apps': { body: [app] },
   'GET /statistics': { body: statistics },
+  'GET /statistics/audience': { body: audience },
+  'POST /events/search': { body: [] },
 };
+
+class Source {
+  readyState = 0;
+  close() {}
+}
+beforeEach(() => vi.stubGlobal('EventSource', Source));
 
 afterEach(() => {
   cleanup();
@@ -41,6 +50,37 @@ test('shows the state, the numbers and the applications', async () => {
   expect(screen.getByRole('cell', { name: '1,204' })).toBeTruthy();
 });
 
+test('shows where traffic comes from, and what was blocked', async () => {
+  serve({ ...rest, 'GET /health': { body: health } });
+  render(Home);
+  const access = await screen.findByRole('list', { name: 'Requests by country' });
+  expect(access.textContent).toMatch(/Indonesia\s*700\s*70%.*Singapore\s*100\s*10%/s);
+  expect(screen.getByText(/200 from unknown locations/)).toBeTruthy();
+  await fireEvent.click(screen.getByRole('radio', { name: 'Blocked' }));
+  const blocked = screen.getByRole('list', { name: 'Blocked requests by country' });
+  expect(blocked.textContent).toMatch(/Singapore\s*90\s*90%.*Indonesia/s);
+  // Leads to the attacks from there.
+  const place = screen.getByRole('link', { name: 'Singapore' });
+  expect(place.getAttribute('href')).toBe('/activity#country=SG&action=blocked&hours=24');
+  expect(screen.getByText('381')).toBeTruthy();
+  expect(screen.getByText('/products')).toBeTruthy();
+});
+
+test('says what the map needs when countries are not known', async () => {
+  serve({
+    ...rest,
+    'GET /health': { body: health },
+    'GET /statistics/audience': { body: { ...audience, country_database: false, countries: [] } },
+  });
+  render(Home);
+  // Only an admin can install one.
+  expect(await screen.findByText(/An admin can install one/)).toBeTruthy();
+  session.me = { name: 'a', role: 'admin', scopes: ['config:write'], apps: [] };
+  const link = await screen.findByRole('link', { name: 'Install a database' });
+  expect(link.getAttribute('href')).toBe('/protection/access');
+  session.me = undefined;
+});
+
 test('puts the most urgent task first', async () => {
   serve({
     ...rest,
@@ -53,7 +93,7 @@ test('puts the most urgent task first', async () => {
   const buttons = await screen.findAllByRole('button', { name: /^(Check|Review): / });
   expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
     'Check: ✕ Upstream for shop is not responding',
-    'Review: ⚑ Possible false positive groups: 2',
+    'Review: ⚑ Possibly blocked by mistake: 2',
   ]);
 });
 

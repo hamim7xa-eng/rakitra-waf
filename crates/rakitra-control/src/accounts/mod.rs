@@ -14,7 +14,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rakitra_client::{
     ApiToken, Authenticator, Confirmation, CreatedToken, Done, Enrolled, Enrollment, Invitation,
-    Invited, Login, NewInvitation, NewToken, PasswordChange, Setup, Ticket, User, Verification,
+    Invited, Login, NewInvitation, NewToken, PasswordChange, RoleChange, Setup, Ticket, User,
+    Verification,
 };
 use tokio::sync::Mutex;
 
@@ -23,7 +24,7 @@ use crate::manager::{Manager, Refusal};
 use crate::store::{self, Account, DAY, Hash, Store, now};
 use throttle::{Key, Throttle};
 
-pub(crate) use secret::{hash, new_secret};
+pub(crate) use secret::{hash, new_id, new_secret};
 
 const INVITATION: i64 = DAY;
 const TICKET: Duration = Duration::from_secs(5 * 60);
@@ -126,10 +127,12 @@ impl Accounts {
         {
             return invalid(format!("{email} already has an account"));
         }
+        let apps = self.check_apps(role, new.apps.clone(), &[])?;
         self.add_invitation(store::Invitation {
             email,
             name,
             role: role.name().into(),
+            apps,
             ..store::Invitation::default()
         })
         .await
@@ -209,6 +212,7 @@ impl Accounts {
             email,
             name,
             role: &invitation.role,
+            apps: &invitation.apps,
             password,
             secret: key,
             last_code: period,
@@ -326,7 +330,10 @@ impl Accounts {
 
     /// Who a cookie belongs to.
     pub async fn by_session(&self, secret: &str, caller: Caller) -> Outcome<Caller> {
-        let session = hash(secret);
+        self.of_session(hash(secret), caller).await
+    }
+
+    async fn of_session(&self, session: Hash, caller: Caller) -> Outcome<Caller> {
         let Some(user) = self.store()?.session(&session).await? else {
             return Ok(caller);
         };
@@ -341,18 +348,38 @@ impl Accounts {
                 recovery_codes: user.recovery_codes,
             },
             name: user.email,
-            scopes: role.scopes(),
+            scopes: role.scopes_for(&user.apps),
+            apps: user.apps,
             ..caller
         })
     }
 
     /// Who an API token belongs to.
     pub async fn by_token(&self, secret: &str, caller: Caller) -> Outcome<Caller> {
-        let Some(token) = self.store()?.token(&hash(secret)).await? else {
+        self.of_token(hash(secret), caller).await
+    }
+
+    /// The same caller with the rights of this moment. Nobody when access ended.
+    pub async fn again(&self, caller: &Caller) -> Outcome<Caller> {
+        let nobody = Caller {
+            tls: caller.tls,
+            problem: caller.problem.clone(),
+            ..Caller::nobody(caller.interface, caller.address.clone())
+        };
+        match caller.who {
+            Who::Nobody => Ok(nobody),
+            Who::Local => Ok(caller.clone()),
+            Who::User { session, .. } => self.of_session(session, nobody).await,
+            Who::Token { hash } => self.of_token(hash, nobody).await,
+        }
+    }
+
+    async fn of_token(&self, hash: Hash, caller: Caller) -> Outcome<Caller> {
+        let Some(token) = self.store()?.token(&hash).await? else {
             return Ok(caller);
         };
         Ok(Caller {
-            who: Who::Token,
+            who: Who::Token { hash },
             name: format!("token {}", token.name),
             scopes: token
                 .scopes
@@ -402,9 +429,42 @@ impl Accounts {
             .ok_or_else(|| Refusal::NotFound(format!("there is no user {id}")))
     }
 
-    pub async fn set_role(&self, caller: &Caller, id: i64, role: &str) -> Outcome<Done> {
+    /// Applications that someone with this role may use. All when the list is empty.
+    /// Names that someone `had` may stay, also when that application was deleted.
+    fn check_apps(
+        &self,
+        role: Role,
+        mut apps: Vec<String>,
+        had: &[String],
+    ) -> Outcome<Vec<String>> {
+        if role == Role::Admin && !apps.is_empty() {
+            return invalid("an admin may always use all applications. Choose another role");
+        }
+        let added = apps.iter().filter(|name| !had.contains(name)).cloned();
+        self.known_apps(&added.collect::<Vec<_>>())?;
+        apps.sort();
+        apps.dedup();
+        Ok(apps)
+    }
+
+    fn known_apps(&self, apps: &[String]) -> Outcome<()> {
+        let known = self.manager.apps();
+        match apps
+            .iter()
+            .find(|name| known.iter().all(|app| app.name != **name))
+        {
+            Some(app) => invalid(format!("there is no application \"{app}\"")),
+            None => Ok(()),
+        }
+    }
+
+    /// Without `apps`, the applications stay the same, except that an admin may use all.
+    ///
+    /// Names of applications that were deleted stay in the list. Without them it could become
+    /// empty, which means all applications.
+    pub async fn set_role(&self, caller: &Caller, id: i64, change: &RoleChange) -> Outcome<Done> {
         let _changes = self.changes.lock().await;
-        let Some(role) = Role::parse(role) else {
+        let Some(role) = Role::parse(&change.role) else {
             return invalid("the role must be viewer, operator, or admin");
         };
         let user = self.user(id).await?;
@@ -412,9 +472,18 @@ impl Accounts {
         if role != Role::Admin {
             self.keep_an_admin(&user).await?;
         }
-        self.store()?.set_role(id, role.name()).await?;
+        let apps = match &change.apps {
+            Some(apps) => self.check_apps(role, apps.clone(), &user.apps)?,
+            None if role == Role::Admin => Vec::new(),
+            None => user.apps,
+        };
+        self.store()?.set_role(id, role.name(), &apps).await?;
+        let about = match &apps[..] {
+            [] => "all applications".into(),
+            some => some.join(", "),
+        };
         Ok(Done {
-            message: format!("{} is now {}.", user.email, role.name()),
+            message: format!("{} is now {} for {about}.", user.email, role.name()),
         })
     }
 
@@ -448,6 +517,7 @@ impl Accounts {
             email: Some(user.email),
             name: Some(user.name),
             role: user.role,
+            apps: user.apps,
             ..store::Invitation::default()
         })
         .await
@@ -496,14 +566,7 @@ impl Accounts {
                 scopes.push(text.clone());
             }
         }
-        let known = self.manager.apps();
-        if let Some(app) = new
-            .apps
-            .iter()
-            .find(|name| known.iter().all(|app| app.name != **name))
-        {
-            return invalid(format!("there is no application \"{app}\""));
-        }
+        self.known_apps(&new.apps)?;
         if !(1..=MAX_TOKEN_DAYS).contains(&new.expires_days) {
             return invalid(format!("a token can last 1 to {MAX_TOKEN_DAYS} days"));
         }
@@ -588,6 +651,7 @@ fn describe(user: store::User) -> User {
         name: user.name,
         email: user.email,
         role: user.role,
+        apps: user.apps,
         state: state.into(),
         created: user.created,
         last_login: user.last_login,

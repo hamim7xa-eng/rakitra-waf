@@ -488,6 +488,7 @@ mod tests {
             found: false,
             inspection: Duration::from_micros(20),
             total: Some(Duration::from_millis(40)),
+            visitor: rakitra_proxy::Visitor::default(),
         }
     }
 

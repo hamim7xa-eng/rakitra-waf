@@ -202,7 +202,8 @@ pub(crate) async fn invite(
     Json(request): Json<NewInvitation>,
 ) -> Answer<Invited> {
     let object = match &request.email {
-        Some(email) => format!("{email} ({})", request.role),
+        Some(email) if request.apps.is_empty() => format!("{email} ({})", request.role),
+        Some(email) => format!("{email} ({} for {})", request.role, request.apps.join(", ")),
         None => "first admin".into(),
     };
     status
@@ -228,8 +229,14 @@ pub(crate) async fn set_role(
     Path(id): Path<i64>,
     Json(request): Json<RoleChange>,
 ) -> Answer<Done> {
-    let object = format!("{} becomes {}", describe(&status, id).await, request.role);
-    let change = status.accounts.set_role(&caller, id, &request.role);
+    let about = match request.apps.as_deref() {
+        None => String::new(),
+        Some([]) => " for all applications".into(),
+        Some(apps) => format!(" for {}", apps.join(", ")),
+    };
+    let email = describe(&status, id).await;
+    let object = format!("{email} becomes {}{about}", request.role);
+    let change = status.accounts.set_role(&caller, id, &request);
     status.audited(&caller, "user.role", &object, change).await
 }
 

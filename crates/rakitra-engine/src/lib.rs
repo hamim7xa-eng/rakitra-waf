@@ -717,5 +717,17 @@ mod tests {
         assert_eq!((evidence.start, evidence.end), (6, 7));
         let other = Location::parse("query:a").unwrap();
         assert_eq!(policy.evidence(&request, "r", &other), None);
+
+        // At the very beginning of a long value, and at its end.
+        for (value, start) in [("xhelloworldhello", 0), ("helloworldhellox", 15)] {
+            let query_text = format!("b={value}");
+            let evidence = policy.evidence(&query("/", &query_text), "r", &location);
+            let evidence = evidence.unwrap();
+            assert_eq!(
+                (evidence.start, evidence.end),
+                (start, start + 1),
+                "{value}"
+            );
+        }
     }
 }

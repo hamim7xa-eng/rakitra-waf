@@ -6,20 +6,28 @@ use rakitra_client::{
     AppRemoval, Readiness, ReplayRequest, RuleChange, RuleDetail, RuleSummary, RuleTrial,
     RuleTrialRequest,
 };
-use rakitra_rules::{RuleAction, RuleConfig};
+use rakitra_rules::RuleConfig;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::Line;
 use serde_json::Value;
 
+use super::advice::AdviceView;
 use super::app::AppView;
-use super::packages::Packages;
+use super::apps::change_mode;
 use super::replay::Run;
-use super::{MODES, category, read};
+use super::{category, read};
 use crate::form::{Form, FormWindow};
 use crate::review::{Review, Step};
-use crate::theme::{Theme, Tone};
+use crate::theme::{Theme, Tone, rule_mode};
 use crate::ui::{Cx, Keys, List, Reader, Screen, Slot, Text, clean, lines, number, pair, span};
+use crate::words::{action_text, count, detector_about, detector_of, readiness};
+
+const MODES: [(&str, &str); 3] = [
+    ("detect", "Only record"),
+    ("block", "Block"),
+    ("off", "Off"),
+];
 
 /// Where a new rule starts.
 const TEMPLATE: &str = "\
@@ -77,9 +85,9 @@ fn set(id: &str, settings: Value, revision: String) -> Review {
     })
 }
 
-fn set_mode(id: &str, mode: &str) -> Review {
+pub fn set_mode(id: &str, mode: &str) -> Review {
     let (id, mode) = (id.to_owned(), mode.to_owned());
-    let title = format!("{id}: {}", crate::theme::badge(&mode).0);
+    let title = format!("{id}: {}", rule_mode(&mode).0);
     Review::new(title, id.clone(), async move |client, step: Step| {
         let detail = client.rule(&id).await?;
         let mut settings = serde_json::to_value(&detail.settings).unwrap_or_default();
@@ -97,9 +105,14 @@ fn set_mode(id: &str, mode: &str) -> Review {
 
 fn mode_form(id: &str, mode: &str) -> FormWindow {
     let id = id.to_owned();
-    let form = Form::default().choice("Mode", "", MODES, mode);
-    FormWindow::new(format!("Mode {id}"), form, move |form, cx| {
-        cx.push(set_mode(&id, form.get("Mode")));
+    let form = Form::default().choice(
+        "When it matches",
+        "\"Only record\" blocks nobody. It shows what the rule would find.",
+        MODES,
+        mode,
+    );
+    FormWindow::new(format!("Rule {id}"), form, move |form, cx| {
+        cx.push(set_mode(&id, form.get("When it matches")));
         Ok(())
     })
 }
@@ -128,15 +141,19 @@ impl Screen for Rules {
         "Rules".into()
     }
 
+    fn about(&self) -> &'static str {
+        "What Rakitra WAF looks for in every request. A rule can block what it finds, or only \
+         record it."
+    }
+
     fn keys(&self) -> Keys {
         vec![
             ("Enter", "open"),
             ("n", "new"),
             ("i", "import"),
+            ("m", "block or record"),
             ("space", "on/off"),
-            ("m", "mode"),
             ("d", "delete"),
-            ("c", "CRS/patch"),
             ("/", "search"),
         ]
     }
@@ -158,10 +175,6 @@ impl Screen for Rules {
             return true;
         }
         match key.code {
-            KeyCode::Char('c') => {
-                cx.push(Packages::default());
-                return true;
-            }
             KeyCode::Char('n') => {
                 cx.edit(".yaml", TEMPLATE.into(), |text, cx| {
                     cx.push(add(text)?);
@@ -206,36 +219,42 @@ impl Screen for Rules {
             frame.render_widget(line, area);
             return;
         }
+        let [table, below] =
+            Layout::vertical([Constraint::Fill(1), Constraint::Length(3)]).areas(area);
         let columns = [
+            ("RULE", Constraint::Fill(4)),
+            ("WHEN IT MATCHES", Constraint::Length(15)),
+            ("FOUND 7D", Constraint::Length(9)),
             ("ID", Constraint::Fill(2)),
-            ("NAME", Constraint::Fill(3)),
-            ("ACTION", Constraint::Length(9)),
-            ("MODE", Constraint::Length(12)),
-            ("HITS 7D", Constraint::Length(9)),
         ];
         let rules = self.rules.value.iter().flatten();
         let rows = rules.map(|rule| {
-            let action = match rule.action {
-                RuleAction::Score => format!("score {}", rule.score),
-                RuleAction::Block => "block".into(),
-                RuleAction::Allow => "allow".into(),
-            };
             let mode = if rule.ended {
                 theme.badge("expired")
             } else {
-                theme.badge(&rule.mode.to_string())
+                theme.rule_mode(&rule.mode.to_string())
             };
             vec![
-                span(rule.id.clone()),
                 span(rule.name.clone()),
-                span(action),
                 mode,
                 span(format!("{:>9}", rule.hits.map_or("?".into(), number))),
+                span(rule.id.clone()),
             ]
         });
         let empty = "No rules yet. Press n to create the first one.";
         self.list
-            .draw(frame, area, theme, &columns, rows.collect(), empty);
+            .draw(frame, table, theme, &columns, rows.collect(), empty);
+        let rules = self.rules.value.as_deref().unwrap_or_default();
+        if let Some(rule) = self.list.of(rules) {
+            let what = detector_about(&detector_of(rule).unwrap_or_default());
+            let apps = match rule.apps.as_slice() {
+                [] => String::new(),
+                apps => format!(" Only for {}.", apps.join(", ")),
+            };
+            let text = format!("{what} {}{apps}", action_text(rule.action, rule.score));
+            let line = theme.span(clean(&text), Tone::Muted);
+            Text::new(vec![Line::default(), line.into()]).draw(frame, below, theme);
+        }
     }
 }
 
@@ -258,10 +277,14 @@ impl RuleView {
     fn trial_form(&self, settings: Value) -> FormWindow {
         let form = Form::default()
             .text("Method", "", "GET")
-            .text("Path", "Path and query, e.g. /search?q=a", "/")
+            .text(
+                "Address",
+                "The page and what follows, e.g. /search?q=a",
+                "/",
+            )
             .text("Header", "One \"Name: value\".", "")
             .text("Body", "", "")
-            .text("Client IP", "", "");
+            .text("IP", "Of the visitor. Optional.", "");
         let title = format!("Test {}", self.id);
         FormWindow::new(title, form, move |form, cx| {
             let header = form.some("Header").map(|text| match text.split_once(':') {
@@ -271,10 +294,10 @@ impl RuleView {
             let request = RuleTrialRequest {
                 settings: settings.clone(),
                 method: form.get("Method").into(),
-                target: form.get("Path").into(),
+                target: form.get("Address").into(),
                 headers: header.transpose()?.into_iter().collect(),
                 body: form.get("Body").into(),
-                client: form.some("Client IP"),
+                client: form.some("IP"),
             };
             cx.push(Trial {
                 request,
@@ -282,7 +305,7 @@ impl RuleView {
             });
             Ok(())
         })
-        .about("This request is not sent anywhere.")
+        .about("Try the rule on a request that you make up. It is not sent anywhere.")
     }
 }
 
@@ -294,9 +317,9 @@ impl Screen for RuleView {
     fn keys(&self) -> Keys {
         vec![
             ("e", "edit in $EDITOR"),
-            ("m", "mode"),
+            ("m", "block or record"),
             ("t", "test"),
-            ("r", "replay"),
+            ("r", "who would be blocked"),
             ("d", "delete"),
             ("Esc", "back"),
         ]
@@ -314,19 +337,28 @@ impl Screen for RuleView {
         {
             let theme = cx.theme;
             let rule = &detail.settings;
-            let looks_for = match &rule.detector {
-                Some(detector) => {
-                    let name = serde_json::to_value(detector).unwrap_or_default();
-                    category(name.as_str().unwrap_or_default()).to_owned()
-                }
-                None => "custom conditions".into(),
+            let detector = serde_json::to_value(rule.detector).unwrap_or_default();
+            let detector = detector.as_str().unwrap_or_default();
+            let looks_for = match detector {
+                "" => "your own conditions, see below",
+                name => category(name),
             };
+            let action = action_text(rule.action, rule.score);
             let mut text = vec![
                 pair(theme, "Name", rule.name.clone()),
-                pair(theme, "Mode", theme.badge(&rule.mode.to_string())),
-                pair(theme, "Looks for", looks_for),
+                pair(theme, "Looks for", looks_for.to_owned()),
+                pair(
+                    theme,
+                    "When it finds",
+                    theme.rule_mode(&rule.mode.to_string()),
+                ),
+                pair(theme, "Then", action),
                 Line::default(),
             ];
+            if !detector.is_empty() {
+                let about = theme.span(detector_about(detector), Tone::Muted);
+                text.extend([about.into(), Line::default()]);
+            }
             text.extend(lines(&detail.yaml));
             self.text = Text::new(text);
         }
@@ -425,7 +457,7 @@ impl Screen for Trial {
                         theme.span(format!("✓ Matches in {}", clean(place)), Tone::Good)
                     }
                     (None, true) => theme.span("✓ Matches", Tone::Good),
-                    (None, false) => theme.span("✕ No match", Tone::Attention),
+                    (None, false) => theme.span("✕ Does not match", Tone::Attention),
                 }
                 .into(),
             );
@@ -444,29 +476,52 @@ impl Screen for Trial {
 #[derive(Default)]
 pub struct Ready {
     rules: Slot<Vec<Readiness>>,
+    /// Applications that are not in Protect mode, where no rule blocks.
+    quiet: Slot<Vec<String>>,
     list: List,
+}
+
+impl Ready {
+    fn is_quiet(&self, app: &str) -> bool {
+        let quiet = self.quiet.value.as_deref().unwrap_or_default();
+        quiet.iter().any(|name| name == app)
+    }
 }
 
 impl Screen for Ready {
     fn title(&self) -> String {
-        "Readiness".into()
+        "Ready to block?".into()
+    }
+
+    fn about(&self) -> &'static str {
+        "Some rules only record. This page tells when it is safe to let them block, so that no \
+         real visitor is turned away by mistake."
     }
 
     fn keys(&self) -> Keys {
         vec![
+            ("b", "start to block"),
+            ("i", "AI Advisor"),
             ("Enter", "open rule"),
             ("a", "open application"),
-            ("b", "start blocking"),
             ("/", "search"),
         ]
     }
 
     fn load(&mut self, cx: &mut Cx) {
         self.rules.load(cx, async |client| client.readiness().await);
+        self.quiet.load(cx, async |client| {
+            let apps = client.apps().await?.into_iter();
+            Ok(apps
+                .filter(|app| app.mode != "block")
+                .map(|app| app.name)
+                .collect())
+        });
     }
 
     fn poll(&mut self, _cx: &mut Cx) {
         self.rules.poll();
+        self.quiet.poll();
     }
 
     fn typing(&self) -> bool {
@@ -484,7 +539,15 @@ impl Screen for Ready {
         match key.code {
             KeyCode::Enter => cx.push(RuleView::new(&item.rule)),
             KeyCode::Char('a') => cx.push(AppView::new(&item.app)),
+            // The application decides there, so another mode of the rule would not block.
+            KeyCode::Char('b') if self.is_quiet(&item.app) => {
+                cx.push(change_mode(item.app.clone(), "block", "", None));
+            }
             KeyCode::Char('b') => cx.push(set_mode(&item.rule, "block")),
+            KeyCode::Char('i') if self.is_quiet(&item.app) => {
+                cx.push(AdviceView::app(&item.app));
+            }
+            KeyCode::Char('i') => cx.push(AdviceView::rule(&item.rule)),
             _ => return false,
         }
         true
@@ -496,30 +559,52 @@ impl Screen for Ready {
             return;
         }
         let [table, why] =
-            Layout::vertical([Constraint::Fill(1), Constraint::Length(3)]).areas(area);
+            Layout::vertical([Constraint::Fill(1), Constraint::Length(4)]).areas(area);
         let columns = [
-            ("APPLICATION", Constraint::Fill(1)),
-            ("RULE", Constraint::Fill(1)),
-            ("SUGGESTION", Constraint::Length(19)),
-            ("REQUEST", Constraint::Length(9)),
-            ("EVENT", Constraint::Length(7)),
+            ("APPLICATION", Constraint::Fill(2)),
+            ("RULE", Constraint::Fill(3)),
+            ("CAN IT BLOCK?", Constraint::Length(26)),
+            ("FOUND", Constraint::Length(7)),
         ];
         let rules = self.rules.value.as_deref().unwrap_or_default();
         let rows = rules.iter().map(|item| {
             vec![
                 span(item.app.clone()),
-                span(item.rule.clone()),
-                theme.badge(&item.state),
-                span(format!("{:>9}", number(item.requests))),
+                span(item.name.clone()),
+                theme.span(readiness(&item.state).0, readiness(&item.state).1),
                 span(format!("{:>7}", number(item.events))),
             ]
         });
-        let empty = "No rules are in record-only mode.";
+        let empty = "Nothing is waiting. No rule only records.";
         self.list
             .draw(frame, table, theme, &columns, rows.collect(), empty);
         if let Some(item) = self.list.of(rules) {
-            let line = theme.span(clean(&item.why), Tone::Muted);
-            Text::new(vec![Line::default(), line.into()]).draw(frame, why, theme);
+            let found = format!(
+                "Found {} in {}. ",
+                number(item.events),
+                count(item.requests, "request", "requests")
+            );
+            let text = match &*item.state {
+                "ready" => format!("No possible mistakes in {} days.", item.days),
+                "review" => format!(
+                    "It may have found real visitors ({}). Look at \"Blocked by mistake?\" under \
+                     Activity first.",
+                    item.why
+                ),
+                _ => format!("Not enough to judge yet: {}.", item.why),
+            };
+            let mut lines = vec![
+                Line::default(),
+                theme.span(clean(&(found + &text)), Tone::Muted).into(),
+            ];
+            if self.is_quiet(&item.app) {
+                let text = format!(
+                    "{} itself only records, so b starts to block for the whole application.",
+                    item.app
+                );
+                lines.push(theme.span(clean(&text), Tone::Note).into());
+            }
+            Text::new(lines).draw(frame, why, theme);
         }
     }
 }

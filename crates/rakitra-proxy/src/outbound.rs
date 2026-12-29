@@ -31,7 +31,7 @@ async fn connect(host: &str, port: u16, tls: bool) -> Result<Box<dyn Stream>, St
     let failed = |error: openssl::error::ErrorStack| format!("TLS: {error}");
     let mut builder = SslConnector::builder(SslMethod::tls_client()).map_err(failed)?;
     // The OpenSSL in this binary does not know where the system keeps the authorities.
-    if let Some(file) = openssl_probe::probe().cert_file {
+    if let Some(file) = rakitra_rules::system_authorities() {
         builder.set_ca_file(file).map_err(failed)?;
     }
     let ssl = builder.build().configure().map_err(failed)?;
