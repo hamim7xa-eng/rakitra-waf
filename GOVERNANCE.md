@@ -14,7 +14,7 @@ How decisions are made in Rakitra WAF, and who makes them.
 
 | Name | GitHub | Area |
 |---|---|---|
-| Ibnu Surkati | [@ibnusurkati](https://github.com/ibnusurkati) | Everything, and lead maintainer |
+| Saipul Hidayat | [@ibnusurkati](https://github.com/ibnusurkati) | Everything, and lead maintainer |
 
 [CODEOWNERS](.github/CODEOWNERS) says who is asked to review a change.
 
