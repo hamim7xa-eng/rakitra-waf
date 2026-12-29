@@ -223,13 +223,13 @@ pub fn metrics(command: &MetricsCommand) -> Result<bool> {
                 Some(metrics) => {
                     writeln!(out, "Address  http://{}/metrics", metrics.listen)?;
                     let token = if metrics.token { "required" } else { "none" };
-                    writeln!(out, "Token   {token}")?;
+                    writeln!(out, "Token    {token}")?;
                     let state = match (&metrics.error, metrics.listening) {
                         (Some(error), _) => format!("✕ {}", one_line(error)),
                         (None, true) => "✓ ready".into(),
                         (None, false) => "opening".into(),
                     };
-                    writeln!(out, "Status  {state}")
+                    writeln!(out, "Status   {state}")
                 }
             })?;
             return Ok(true);
@@ -465,9 +465,9 @@ pub fn syslog(command: &SyslogCommand) -> Result<bool> {
                         (None, false) => "connecting".into(),
                     };
                     writeln!(out, "Status   {state}")?;
-                    writeln!(out, "Sent    {}", status.sent)?;
+                    writeln!(out, "Sent     {}", status.sent)?;
                     writeln!(out, "Queued   {}", status.waiting)?;
-                    writeln!(out, "Dropped {}", status.dropped)
+                    writeln!(out, "Dropped  {}", status.dropped)
                 }
             })?;
             return Ok(true);

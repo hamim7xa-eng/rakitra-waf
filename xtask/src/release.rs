@@ -88,8 +88,7 @@ pub fn check(
     })
 }
 
-/// Items that version 1.0 does not wait for (docs/AI-ADVISOR.md, section 12, and
-/// docs/AI-ASSISTANT.md, section 9).
+/// Items that version 1.0 does not wait for: the AI Advisor and the AI chat, which are optional.
 const MAY_BE_OPEN: [&str; 2] = ["EZ-13", "EZ-15"];
 
 /// IDs in the first column of the BRD's tables. Problems (P1) are not deliverables.

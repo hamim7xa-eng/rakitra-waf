@@ -508,7 +508,7 @@ pub fn audit(arguments: &AuditArgs) -> Result<bool> {
             let take = |bytes: &[u8]| file.write_all(bytes);
             client.export_audit(&query, take).await
         });
-        saved(&arguments.server, output, written, "entries")?;
+        saved(&arguments.server, output, written, "Entries")?;
         return Ok(true);
     }
     let entries = ask(&arguments.server, async |client| client.audit(&query).await)?;

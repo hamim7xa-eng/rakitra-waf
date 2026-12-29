@@ -80,7 +80,7 @@ enum Task {
     /// Run the regression tests of an unpacked OWASP CRS release, and write a report
     CrsRegression {
         crs: PathBuf,
-        #[arg(long, default_value = "target/HASIL-REGRESI-CRS.md")]
+        #[arg(long, default_value = "target/crs-regression.md")]
         report: PathBuf,
     },
     /// Sign a virtual patch package for a patch feed
@@ -185,7 +185,7 @@ fn release_check(root: &Path, as_version: Option<Version>) -> Result<ExitCode> {
         Some(version) => version,
         None => Version::parse(env!("CARGO_PKG_VERSION"))?,
     };
-    let brd = std::fs::read_to_string(root.join("docs/BUSINESS-REQUIREMENTS.md"))?;
+    let brd = std::fs::read_to_string(root.join("xtask/BUSINESS-REQUIREMENTS.md"))?;
     let features = std::fs::read_to_string(root.join("xtask/features.toml"))?;
     let report = release::check(&brd, &features, &version, &|path| root.join(path).is_file())?;
 

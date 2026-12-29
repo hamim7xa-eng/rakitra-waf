@@ -79,7 +79,7 @@ pub(crate) fn problems(config: &Config) -> Vec<String> {
 
 fn rule(rule: &RuleConfig, problems: &mut Vec<String>) {
     if rule.score == 0 {
-        problems.push("score minimal 1".into());
+        problems.push("score must be at least 1".into());
     }
     match (&rule.detector, &rule.when) {
         (Some(_), Some(_)) => problems.push("set only one of detector or when".into()),
@@ -137,7 +137,7 @@ fn protection(app: &AppConfig, config: &Config, problems: &mut Vec<String>) {
         limits.response_bytes,
     ];
     if sizes.contains(&0) || limits.inspection_ms == 0 {
-        problems.push("limits minimal 1".into());
+        problems.push("limits must be at least 1".into());
     }
     // Documents are read recursively.
     if limits.depth > 128 {
@@ -252,7 +252,7 @@ fn general(config: &Config, problems: &mut Vec<String>) {
         problems.push("proxy.https_port must not be 0".into());
     }
     if proxy.body_memory_mb == 0 {
-        problems.push("proxy.body_memory_mb minimal 1".into());
+        problems.push("proxy.body_memory_mb must be at least 1".into());
     }
     let storage = &config.storage;
     if storage.max_mb < 10 || storage.event_days == 0 || storage.recording.days == 0 {
@@ -261,7 +261,7 @@ fn general(config: &Config, problems: &mut Vec<String>) {
         );
     }
     if storage.audit_days < 30 {
-        problems.push("storage.audit_days minimal 30".into());
+        problems.push("storage.audit_days must be at least 30".into());
     }
     if storage.recording.sample_percent > 100 {
         problems.push("storage.recording.sample_percent is at most 100".into());
@@ -343,7 +343,7 @@ fn application(app: &AppConfig, config: &Config, problems: &mut Vec<String>) {
         problems.push("use a-z, 0-9, and - for the name".into());
     }
     if app.threshold == 0 {
-        problems.push("threshold minimal 1".into());
+        problems.push("threshold must be at least 1".into());
     }
     if app.domains.is_empty() {
         problems.push("domains is empty".into());

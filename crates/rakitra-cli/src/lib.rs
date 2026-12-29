@@ -54,7 +54,13 @@ const DEFAULT_SOCKET: &str = "/run/rakitra-waf/admin.sock";
 #[command(name = BINARY, version, about = "Web application firewall that is safe to run in block mode")]
 pub struct Cli {
     /// Show times for this time zone, e.g. Asia/Jakarta. The one of this computer when absent
-    #[arg(long, global = true, env = "RAKITRA_WAF_TIME_ZONE")]
+    // Last: otherwise it stands between the options of a command.
+    #[arg(
+        long,
+        global = true,
+        env = "RAKITRA_WAF_TIME_ZONE",
+        display_order = 900
+    )]
     pub time_zone: Option<String>,
     #[command(subcommand)]
     pub command: Command,
@@ -303,8 +309,13 @@ pub fn execute(command: &Command) -> Result<bool> {
         Command::Schema { command } => protocols::schema(command).map(|()| true),
         Command::Cluster { command } => cluster::cluster(command).map(|()| true),
         Command::Completions { shell } => {
-            clap_complete::generate(*shell, &mut Cli::command(), BINARY, &mut io::stdout());
-            Ok(true)
+            // Writing to stdout directly would panic when nobody reads all of it.
+            let mut script = Vec::new();
+            clap_complete::generate(*shell, &mut Cli::command(), BINARY, &mut script);
+            io::stdout()
+                .write_all(&script)
+                .map(|()| true)
+                .map_err(Into::into)
         }
     };
     // For example `rakitra-waf events list | head`.
@@ -359,7 +370,7 @@ fn status(server: &Server) -> Result<()> {
     let health = ask(server, async |client| client.health().await)?;
     print(server, &health, |out| {
         writeln!(out, "● Online")?;
-        writeln!(out, "Version   {}", health.version)?;
+        writeln!(out, "Version       {}", health.version)?;
         writeln!(out, "Applications  {}", health.apps)?;
         writeln!(out, "Uptime        {} seconds", health.uptime_seconds)
     })

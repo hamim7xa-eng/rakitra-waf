@@ -177,9 +177,9 @@ impl Remote {
             .map_err(failed)?;
         let stream = TcpStream::connect((host, self.url.port))
             .await
-            .map_err(|source| ClientError::Connect {
+            .map_err(|reason| ClientError::Connect {
                 server: server.clone(),
-                source,
+                reason,
             })?;
         let mut stream = SslStream::new(ssl, stream).map_err(failed)?;
         Pin::new(&mut stream)
@@ -240,9 +240,9 @@ impl Target {
         match self {
             Self::Local(path) => match UnixStream::connect(path).await {
                 Ok(stream) => Ok(Stream::Local(stream)),
-                Err(source) => Err(ClientError::Connect {
+                Err(reason) => Err(ClientError::Connect {
                     server: self.to_string(),
-                    source,
+                    reason,
                 }),
             },
             Self::Remote(remote) => Ok(Stream::Remote(Box::new(remote.connect().await?))),

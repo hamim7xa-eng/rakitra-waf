@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
+- Every package and the Docker image contain `THIRD-PARTY-LICENSES.txt`, with the licenses of all libraries and fonts that are part of the program.
+- A [security policy](SECURITY.md) with response times and what counts, a page to [get help](SUPPORT.md), the [governance](GOVERNANCE.md) of the project, and a [roadmap](ROADMAP.md).
+- New [documentation](docs/README.md) in the repository: background, installation, configuration, the HTTP API, development, and troubleshooting. Its tutorials explain every function of the command line, the TUI, and the web panel, with examples. It replaces the user guide.
 - The web panel and its reports in Indonesian, Chinese, Russian, and Hindi, next to English. The language of reports is a choice of its own (Settings, Language and time). The command line, the TUI, and the documentation stay in English.
 - Times in the panel, command line, TUI, and reports are in the time zone of the person who reads them. Choose another one in the panel, or with `--time-zone` or `RAKITRA_WAF_TIME_ZONE`. The server, its data, JSON output, and the API stay in UTC.
 - The menu of the panel can be made narrow, and shows the version at the bottom. The conversations of the AI chat are now on the right, and closed at first.
@@ -13,7 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - Incidents: suspicious requests of one visitor are put together, so that you see how far an attack went, from looking around to leaking data. Under Activity in the panel and TUI, and with `rakitra-waf incident list` and `incident show`. They are made with fixed rules, without AI, and never block anything by themselves. The database is upgraded, and events from before the upgrade are included.
 - Reports of an incident as PDF, HTML, or Markdown, in plain words, with what to do now (`rakitra-waf incident report ID --output report.pdf`).
 - `--incident` for `events list` and `events export`.
-- AI Advisor: "Was this a real visitor?" on an event and in "Blocked by mistake?". A language model of OpenAI, Anthropic, Google Cloud, or DeepSeek explains what it thinks, with your own API key. It is off by default, sensitive data is masked before it leaves the server, and it cannot change anything. `deepseek-flash` was measured with made-up cases ([results](docs/AI-ADVISOR.md#results)). The database is upgraded, and a copy of the old one is kept.
+- AI Advisor: "Was this a real visitor?" on an event and in "Blocked by mistake?". A language model of OpenAI, Anthropic, Google Cloud, or DeepSeek explains what it thinks, with your own API key. It is off by default, sensitive data is masked before it leaves the server, and it cannot change anything. `deepseek-flash` was measured with made-up cases ([results](docs/development/testing.md#ai-advisor)). The database is upgraded, and a copy of the old one is kept.
 - "What should I do first?" on Home and the security check, with `rakitra-waf advisor next`, and with `i` in the TUI. The AI Advisor puts open tasks in order and says why. Rakitra WAF makes the list of tasks and decides what is urgent.
 - "Can this rule start to block?" on "Ready to block?", with `rakitra-waf advisor ready RULE` or `--app NAME`, and with `i` in the TUI. The AI Advisor reads what a rule found and says whether real visitors would be stopped. It can only be more careful than the page itself.
 - The AI Advisor on the command line (`rakitra-waf advisor event ID`, and `status`, `set`, `test`, `helped`, and `off`) and in the TUI (`i` on an event, and a tab under Settings).
@@ -115,6 +118,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Fixed
 
+- The TUI ends normally when its window is closed. It crashed before.
+- The columns of `status`, `app list`, `events show`, `incident show`, `stats`, `metrics status`, `syslog status`, and `cluster status` are in line.
+- `completions`, `schema show`, and `rule-set check` no longer crash when only a part of their output is read, as with `| head`.
+- The backup list in the TUI shows the whole time zone, and the list of keys on Statistics, Rules has `r`.
+- Clearer messages: some were partly in Indonesian, a failed connection gave its reason twice, and `rule-set list` said nothing when there are none. The panel now translates a wrong IP, country, or network.
 - Answers of the AI Advisor about rules and applications lost what they were about at every restart, because two upgrades of the SQLite database ran again each time.
 - People who may read answers of the AI Advisor but not ask saw every task of "What should I do first?" as "Done".
 - On macOS, connections to other services, such as notifications and the AI Advisor, failed because the certificates of the system were not found.

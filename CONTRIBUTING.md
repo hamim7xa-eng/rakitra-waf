@@ -43,6 +43,8 @@ develop      ●──●──●──●──●───●─────�
 - Never force push to `main` or `develop`.
 - Delete a branch after it is merged.
 
+- Dependabot makes branches named `dependabot/...` for newer versions of libraries. They also go into `develop`. CI does not run there, so start it by hand before you merge one: `gh workflow run ci.yml --ref <branch>`.
+
 ## Commits
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
@@ -59,6 +61,7 @@ Signed-off-by: Your Name <you@example.com>
 - **Scope** is optional, for example `proxy`, `engine`, `web`, `tui`.
 - The first line is at most 72 characters and does not end with a period.
 - A breaking change has `!` after the type or scope: `feat(rules)!: rename threshold`.
+- Only commits of Dependabot may have a longer first line.
 
 ## Developer Certificate of Origin
 
@@ -82,9 +85,9 @@ This runs the checks of CI on your machine, with the same tests. Commit first, b
 
 Add `--packages` to also build and try the packages with Docker. The eBPF test only runs on Linux, so only CI runs it, see [ebpf/README.md](ebpf/README.md).
 
-CI on GitHub only runs for releases and hotfixes: on pull requests into `main`, on `main` itself, and on version tags. For a change that your machine cannot check, such as eBPF or packages, start it by hand: `gh workflow run ci.yml --ref <branch>`.
+CI on GitHub only runs for releases and hotfixes, apart from two weekly [security checks](docs/development/testing.md#all-checks-at-once): on pull requests into `main`, on `main` itself, and on version tags. For a change that your machine cannot check, such as eBPF or packages, start it by hand: `gh workflow run ci.yml --ref <branch>`.
 
-Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
+Releases are described in [docs/development/releasing.md](docs/development/releasing.md).
 
 ## Code and documentation
 
@@ -93,6 +96,7 @@ Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
 - Every source file starts with `SPDX-License-Identifier: AGPL-3.0-only`.
 - A change in behavior comes with a test. Update `xtask/features.toml` when a feature's status changes, and add a line to `CHANGELOG.md` when users will notice the change.
 - Code from other projects may only be used if its license is compatible with AGPL-3.0.
+- A new license of a library has to fit the AGPL-3.0. Add it to both `deny.toml` and `about.toml`.
 - After changing the API, run `UPDATE_OPENAPI=1 cargo test -p rakitra-control`, then `pnpm api` in `web/`.
 
 ## Repository settings for maintainers
@@ -103,4 +107,8 @@ Git hooks can be skipped, so the rules are also enforced on GitHub. Set this up 
 - For `main` only, require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `ebpf`, `web`, `dependencies`, `packages`, and `release-check` (matrix jobs appear once per system). Do not require them for `develop`: CI does not run there, so its pull requests could never be merged.
 - Block force pushes and deletions.
 
-Under **Settings › General**, allow merge commits only, and set `develop` as the default branch.
+Under **Settings › General**, allow merge commits only, and set `develop` as the default branch. Dependabot opens security updates against the default branch, and reads its settings there.
+
+Under **Settings › General › Features**, keep Discussions on. Under **Social preview**, upload [`.github/social-preview.png`](.github/social-preview.png).
+
+Under **Settings › Advanced Security**, turn on private vulnerability reporting, Dependabot alerts and security updates, secret scanning, and push protection.

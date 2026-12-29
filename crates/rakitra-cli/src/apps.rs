@@ -594,7 +594,7 @@ fn describe(out: &mut dyn Write, app: &App) -> io::Result<()> {
             "✕ failing"
         };
         let backup = if upstream.backup { "  backup" } else { "" };
-        writeln!(out, "  upstream    {}  {health}{backup}", upstream.address)?;
+        writeln!(out, "  upstream     {}  {health}{backup}", upstream.address)?;
     }
     if let Some(certificate) = &app.certificate {
         match certificate.days_left {
@@ -603,7 +603,7 @@ fn describe(out: &mut dyn Write, app: &App) -> io::Result<()> {
             None => writeln!(out, "  certificate  ✕ none yet")?,
         }
         if let Some(error) = &certificate.error {
-            writeln!(out, "  ACME        ✕ {error}")?;
+            writeln!(out, "  ACME         ✕ {error}")?;
         }
     }
     Ok(())

@@ -6,7 +6,7 @@
   "license": "AGPL-3.0-only",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/check-size.js",
+    "build": "vite build && node scripts/check-size.js && node scripts/licenses.js",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "api": "openapi-typescript openapi.json -o src/lib/api/schema.d.ts"

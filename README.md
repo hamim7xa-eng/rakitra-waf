@@ -14,17 +14,18 @@
 See why a request was flagged, try a change on recorded traffic first, and undo it when needed.
 
 [![CI](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml?query=branch%3Amain)
-[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](docs/PROGRESS.md)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rakitra-apps/rakitra-waf/badge)](https://scorecard.dev/viewer/?uri=github.com/rakitra-apps/rakitra-waf)
+[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](xtask/PROGRESS.md)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 [![Rust 1.100](https://img.shields.io/badge/rust-1.100-b7410e?logo=rust&logoColor=white)](rust-toolchain.toml)
 [![Linux: amd64 and arm64](https://img.shields.io/badge/linux-amd64%20%7C%20arm64-555?logo=linux&logoColor=white)](#quick-start)
 
-[Quick start](#quick-start) · [Features](#features) · [User guide](docs/USER-GUIDE.md) · [Changelog](CHANGELOG.md) · [Contributing](#contributing)
+[Quick start](#quick-start) · [Features](#features) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](#contributing)
 
 </div>
 
 > [!WARNING]
-> **Rakitra WAF is in pre-alpha. Do not use it to protect a production application yet.** The features work in tests, but have not been proven on real servers. [Progress](docs/PROGRESS.md) says what was measured and what was not.
+> **Rakitra WAF is in pre-alpha. Do not use it to protect a production application yet.** The features work in tests, but have not been proven on real servers. [Progress](xtask/PROGRESS.md) says what was measured and what was not.
 
 ## What it does
 
@@ -53,6 +54,24 @@ Why
 ```
 
 <sub>Output shortened.</sub>
+
+## See it
+
+The home page shows who visits, what was blocked, and what needs your attention:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-home-dark.png">
+  <img src="docs/images/panel-home-light.png" alt="Home page of the web panel: requests, visitors, and blocked attacks of the last 24 hours, a world map of where traffic comes from, live requests per second, and the latest attacks">
+</picture>
+
+An incident puts the requests of one attacker together, and shows how far the attack went:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-incident-dark.png">
+  <img src="docs/images/panel-incident-light.png" alt="Page of an incident in the web panel: 13 requests of one visitor, the five stages of an attack with the number of blocked requests, buttons to download a report, and a timeline">
+</picture>
+
+<sub>The web panel with made-up data. The command line and the terminal interface work with the same data.</sub>
 
 ## Features
 
@@ -114,15 +133,15 @@ Your application starts in **detect** mode: attacks are recorded, and nothing is
 sudo rakitra-waf app mode shop block       # go back with: app mode shop detect
 ```
 
-Read [Move from detect to block](docs/USER-GUIDE.md#6-move-from-detect-to-block) before you do this, and [Turn on HTTPS](docs/USER-GUIDE.md#5-turn-on-https) for certificates.
+Read [Move from detect to block](docs/installation/first-setup.md#step-6-move-from-detect-to-block) before you do this, and [Turn on HTTPS](docs/installation/first-setup.md#step-5-turn-on-https) for certificates.
 
 ### Other ways to install
 
 | Where | How |
 |---|---|
-| Docker Compose | [User guide](docs/USER-GUIDE.md#docker-compose) |
-| Kubernetes | [Helm chart](deploy/helm/rakitra-waf/README.md) |
-| Older Linux, or a server without internet | [Offline package](docs/USER-GUIDE.md#older-linux-or-a-server-without-internet) |
+| Docker Compose | [Docker](docs/installation/docker.md) |
+| Kubernetes | [Kubernetes](docs/installation/kubernetes.md) |
+| Older Linux, or a server without internet | [Offline package](docs/installation/offline-package.md) |
 | Your own computer, to try it or to develop | [Run from source](#run-from-source) |
 
 ## Measurements
@@ -134,19 +153,24 @@ Read [Move from detect to block](docs/USER-GUIDE.md#6-move-from-detect-to-block)
 | Added delay at 1,000 requests per second, p99 | 0.34 ms for HTTP GET, 2.47 ms for HTTPS GET |
 | Memory in that test | at most 55 MB |
 
-These are our own measurements, in block mode with the [example configuration](examples/rakitra-waf.yaml). Delay and memory were measured in a virtual machine with 2 vCPUs and 4 GB. No firewall catches everything: keep your application updated too. [How this was measured, and which attacks still get through](docs/PROGRESS.md#measurements).
+These are our own measurements, in block mode with the [example configuration](examples/rakitra-waf.yaml). Delay and memory were measured in a virtual machine with 2 vCPUs and 4 GB. No firewall catches everything: keep your application updated too. [How this was measured, and which attacks still get through](xtask/PROGRESS.md#measurements).
 
 ## Documentation
 
+The [documentation](docs/README.md) is in this repository, and you can read it on GitHub.
+
 | I want to | Read |
 |---|---|
-| Install and use it | [User guide](docs/USER-GUIDE.md) |
-| Look up a setting | [Example configuration](examples/rakitra-waf.yaml) |
-| Solve a problem | [Troubleshooting](docs/USER-GUIDE.md#20-troubleshooting) |
+| Know what it solves, and whether it fits me | [Background](docs/background.md) |
+| Install it and protect my first application | [Installation](docs/installation/README.md) |
+| Learn every function, step by step | [Tutorials](docs/tutorial/README.md) for the web panel, TUI, and command line |
+| Look up a setting | [Configuration](docs/configuration/README.md) |
+| Connect my own program | [HTTP API](docs/api/README.md) |
+| Solve a problem | [Troubleshooting](docs/troubleshooting.md) |
+| Understand or change the code | [Development](docs/development/README.md) |
 | Know what is new | [Changelog](CHANGELOG.md) |
-| Know what is finished and what is not | [Progress](docs/PROGRESS.md) |
-| Understand the code and its limits | [Architecture](docs/ARCHITECTURE.md) |
-| Know how releases are made | [Releasing](docs/RELEASING.md) |
+| Know what comes next | [Roadmap](ROADMAP.md) |
+| Know what is finished and what is not | [Progress](xtask/PROGRESS.md) |
 
 ## Run from source
 
@@ -171,9 +195,13 @@ target/release/rakitra-waf events list
 
 Normal requests go to `127.0.0.1:3000`, so start an application there to see them arrive.
 
+## Get help
+
+Ask questions and share ideas in [Discussions](https://github.com/rakitra-apps/rakitra-waf/discussions). [SUPPORT.md](SUPPORT.md) says where to go with what.
+
 ## Contributing
 
-Bug reports, ideas, and pull requests are welcome. Start with an [issue](https://github.com/rakitra-apps/rakitra-waf/issues), and read [CONTRIBUTING.md](CONTRIBUTING.md) before you write code: it explains the branches, the commit messages, and how to run all checks on your own computer.
+Bug reports, ideas, and pull requests are welcome. Start with an [issue](https://github.com/rakitra-apps/rakitra-waf/issues), and read [CONTRIBUTING.md](CONTRIBUTING.md) before you write code: it explains the branches, the commit messages, and how to run all checks on your own computer. [GOVERNANCE.md](GOVERNANCE.md) says who decides, and how to become a maintainer.
 
 Thank you to everyone who has contributed:
 
@@ -183,8 +211,8 @@ Thank you to everyone who has contributed:
 
 ## Security
 
-Did you find a security problem, or a way to get past the detection? Please do not open a public issue. [SECURITY.md](SECURITY.md) says how to report it.
+Did you find a security problem, or a way to get past the detection? Please do not open a public issue. [SECURITY.md](SECURITY.md) says how to report it in private, and what happens next.
 
 ## License
 
-[AGPL-3.0-only](LICENSE). You may use, change, and share Rakitra WAF. If you change it and let people use it over a network, you must offer them your source code.
+[AGPL-3.0-only](LICENSE). You may use, change, and share Rakitra WAF. If you change it and let people use it over a network, you must offer them your source code. The packages contain the [licenses of the parts made by others](docs/license.md#parts-made-by-others).

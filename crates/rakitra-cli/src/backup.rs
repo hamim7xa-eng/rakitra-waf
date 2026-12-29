@@ -145,7 +145,7 @@ pub fn execute(command: &BackupCommand) -> Result<bool> {
             })
             .and_then(|()| Ok(out.flush()?))
             .map(|()| bytes);
-            saved(server, output, written, "backup bytes")?;
+            saved(server, output, written, "Bytes")?;
         }
         BackupCommand::Remove { name, yes, server } => {
             if !*yes

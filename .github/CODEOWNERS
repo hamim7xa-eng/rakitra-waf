@@ -1,0 +1,12 @@
+# Who is asked to review a change. The last line that matches a file counts.
+# See GOVERNANCE.md for the maintainers.
+*                       @ibnusurkati
+
+# Changes here can affect what people download, or who may do what. Look twice.
+/.github/               @ibnusurkati
+/.githooks/             @ibnusurkati
+/deploy/                @ibnusurkati
+/deny.toml              @ibnusurkati
+/GOVERNANCE.md          @ibnusurkati
+/LICENSE                @ibnusurkati
+/SECURITY.md            @ibnusurkati

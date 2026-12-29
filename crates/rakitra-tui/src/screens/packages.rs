@@ -178,7 +178,7 @@ impl Screen for Packages {
             let title = "Nothing is used yet";
             let text = "You can add fixes for known holes and lists of dangerous IPs under `feeds` in \
                         the configuration file, and public rules such as OWASP CRS under \
-                        `rule_sets`. The user guide has an example of each.";
+                        `rule_sets`. The documentation has an example of each.";
             above(frame, area, theme, verdict(theme, Tone::Muted, title, text));
             return;
         }

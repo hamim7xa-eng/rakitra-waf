@@ -26,6 +26,8 @@ assets = [
     ["../../deploy/package/rakitra-waf.yaml", "usr/share/rakitra-waf/", "644"],
     ["../../examples/rakitra-waf.yaml", "usr/share/doc/rakitra-waf/example.yaml", "644"],
     ["../../LICENSE", "usr/share/doc/rakitra-waf/copyright", "644"],
+    # Made by deploy/package/licenses.sh.
+    ["../../target/THIRD-PARTY-LICENSES.txt", "usr/share/doc/rakitra-waf/", "644"],
 ]
 
 [package.metadata.generate-rpm]
@@ -41,6 +43,7 @@ assets = [
     { source = "deploy/package/rakitra-waf.yaml", dest = "/usr/share/rakitra-waf/rakitra-waf.yaml", mode = "644" },
     { source = "examples/rakitra-waf.yaml", dest = "/usr/share/doc/rakitra-waf/example.yaml", mode = "644", doc = true },
     { source = "LICENSE", dest = "/usr/share/licenses/rakitra-waf/LICENSE", mode = "644" },
+    { source = "target/THIRD-PARTY-LICENSES.txt", dest = "/usr/share/licenses/rakitra-waf/THIRD-PARTY-LICENSES.txt", mode = "644" },
 ]
 
 [dependencies]

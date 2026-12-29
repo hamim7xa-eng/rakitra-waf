@@ -26,6 +26,10 @@ getent passwd rakitra-waf >/dev/null || fail "user was not created"
 config=/etc/rakitra-waf/rakitra-waf.yaml
 [ "$(stat -c '%U %a' $config)" = "rakitra-waf 640" ] || fail "configuration owner: $(stat -c '%U %a' $config)"
 rakitra-waf config check
+if [ "$kind" != offline ]; then
+    find /usr/share/doc/rakitra-waf /usr/share/licenses/rakitra-waf -name THIRD-PARTY-LICENSES.txt \
+        -size +0 2>/dev/null | grep -q . || fail "the licenses of the libraries are missing"
+fi
 
 # As the service user, on high ports because there are no systemd capabilities.
 sed -i 's/0.0.0.0:80"/127.0.0.1:8080"/; s/0.0.0.0:443"/127.0.0.1:8443"/' $config

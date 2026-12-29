@@ -35,7 +35,7 @@ evidence = []
 title = "Light: added p99 latency below 5 ms on the reference test machine"
 milestone = "M4"
 status = "done"
-evidence = ["tests/load.sh", "docs/PROGRESS.md"]
+evidence = ["tests/load.sh", "xtask/PROGRESS.md"]
 
 [items.G5]
 title = "Trustworthy: anyone can reproduce the test results"
@@ -711,7 +711,7 @@ evidence = []
 title = "The Lite data plane uses under 256 MB of RAM at 1,000 RPS (target)"
 milestone = "M4"
 status = "done"
-evidence = ["tests/load.sh", "docs/PROGRESS.md"]
+evidence = ["tests/load.sh", "xtask/PROGRESS.md"]
 
 [items.NF-09]
 title = "Average inspection CPU under 0.5 ms per small GET request (target)"

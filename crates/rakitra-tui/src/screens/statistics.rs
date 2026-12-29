@@ -297,7 +297,7 @@ impl Screen for Numbers {
     }
 
     fn keys(&self) -> Keys {
-        vec![
+        let mut keys = vec![
             ("←→", "show"),
             ("p", "period"),
             ("d", "dates"),
@@ -306,7 +306,11 @@ impl Screen for Numbers {
             ("Enter", "events"),
             ("x", "CSV"),
             ("X", "JSON"),
-        ]
+        ];
+        if self.panel == PANELS.len() - 1 {
+            keys.insert(6, ("r", "open rule"));
+        }
+        keys
     }
 
     fn load(&mut self, cx: &mut Cx) {

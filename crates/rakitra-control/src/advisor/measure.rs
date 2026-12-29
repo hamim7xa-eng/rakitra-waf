@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! Whether a model is good enough (docs/AI-ADVISOR.md, section 8). `cargo xtask advisor` runs
+//! Whether a model is good enough (docs/development/testing.md). `cargo xtask advisor` runs
 //! `measure` with a real model, which costs money. The other tests need nobody.
 
 use std::collections::{BTreeMap, HashMap};
