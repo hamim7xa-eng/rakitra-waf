@@ -91,6 +91,8 @@ COPY LICENSE /usr/share/doc/rakitra-waf/LICENSE
 COPY --from=licenses /THIRD-PARTY-LICENSES.txt /usr/share/doc/rakitra-waf/THIRD-PARTY-LICENSES.txt
 COPY --from=musl --chown=nonroot:nonroot /out/run/rakitra-waf /run/rakitra-waf
 COPY --from=musl --chown=nonroot:nonroot /out/var/lib/rakitra-waf /var/lib/rakitra-waf
+# Huge pages made the program use about 25 MB more memory, and not faster.
+ENV MIMALLOC_ALLOW_THP=0
 VOLUME /var/lib/rakitra-waf
 EXPOSE 8080 8443
 ENTRYPOINT ["/usr/bin/rakitra-waf"]

@@ -113,3 +113,121 @@ codegen-units = 1
 strip = "symbols"
 # The engine relies on unwinding to turn a panic into a rejected request.
 panic = "unwind"
+
+# Smaller instead of faster, for what does not inspect or forward requests.
+[profile.release.package.annotate-snippets]
+opt-level = "s"
+[profile.release.package.aya]
+opt-level = "s"
+[profile.release.package.aya-obj]
+opt-level = "s"
+[profile.release.package.brotli]
+opt-level = "s"
+[profile.release.package.clap]
+opt-level = "s"
+[profile.release.package.clap_builder]
+opt-level = "s"
+[profile.release.package.clap_complete]
+opt-level = "s"
+[profile.release.package.cranelift-assembler-x64]
+opt-level = "s"
+[profile.release.package.cranelift-bforest]
+opt-level = "s"
+[profile.release.package.cranelift-codegen]
+opt-level = "s"
+[profile.release.package.cranelift-entity]
+opt-level = "s"
+[profile.release.package.cranelift-frontend]
+opt-level = "s"
+[profile.release.package.cranelift-native]
+opt-level = "s"
+[profile.release.package.crossterm]
+opt-level = "s"
+[profile.release.package.gimli]
+opt-level = "s"
+[profile.release.package.globset]
+opt-level = "s"
+[profile.release.package.granit-parser]
+opt-level = "s"
+[profile.release.package.harfrust]
+opt-level = "s"
+[profile.release.package.icu_normalizer]
+opt-level = "s"
+[profile.release.package.icu_properties]
+opt-level = "s"
+[profile.release.package.instant-acme]
+opt-level = "s"
+[profile.release.package.jiff]
+opt-level = "s"
+[profile.release.package.kasuari]
+opt-level = "s"
+[profile.release.package.maxminddb]
+opt-level = "s"
+[profile.release.package.object]
+opt-level = "s"
+[profile.release.package.pdf-writer]
+opt-level = "s"
+[profile.release.package.petgraph]
+opt-level = "s"
+[profile.release.package.qrcode]
+opt-level = "s"
+[profile.release.package.rakitra-cli]
+opt-level = "s"
+[profile.release.package.rakitra-client]
+opt-level = "s"
+[profile.release.package.rakitra-cluster]
+opt-level = "s"
+[profile.release.package.rakitra-control]
+opt-level = "s"
+[profile.release.package.rakitra-tui]
+opt-level = "s"
+[profile.release.package.ratatui]
+opt-level = "s"
+[profile.release.package.ratatui-core]
+opt-level = "s"
+[profile.release.package.ratatui-crossterm]
+opt-level = "s"
+[profile.release.package.ratatui-widgets]
+opt-level = "s"
+[profile.release.package.rcgen]
+opt-level = "s"
+[profile.release.package.read-fonts]
+opt-level = "s"
+[profile.release.package.regalloc2]
+opt-level = "s"
+[profile.release.package.serde-saphyr]
+opt-level = "s"
+[profile.release.package.serde_yaml]
+opt-level = "s"
+[profile.release.package.skrifa]
+opt-level = "s"
+[profile.release.package.sqlx]
+opt-level = "s"
+[profile.release.package.sqlx-core]
+opt-level = "s"
+[profile.release.package.sqlx-postgres]
+opt-level = "s"
+[profile.release.package.sqlx-sqlite]
+opt-level = "s"
+[profile.release.package.subsetter]
+opt-level = "s"
+[profile.release.package.tonic]
+opt-level = "s"
+[profile.release.package.utoipa]
+opt-level = "s"
+[profile.release.package.wasmparser]
+opt-level = "s"
+[profile.release.package.wasmprinter]
+opt-level = "s"
+[profile.release.package.wasmtime]
+opt-level = "s"
+[profile.release.package.wasmtime-environ]
+opt-level = "s"
+[profile.release.package.wasmtime-internal-cranelift]
+opt-level = "s"
+[profile.release.package.wast]
+opt-level = "s"
+[profile.release.package.wat]
+opt-level = "s"
+[profile.release.package.write-fonts]
+opt-level = "s"

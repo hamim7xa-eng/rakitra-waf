@@ -14,6 +14,8 @@ ExecReload=/usr/bin/rakitra-waf reload
 Restart=on-failure
 RestartSec=2
 LimitNOFILE=1048576
+# For the static program: less memory, at the same speed.
+Environment=MIMALLOC_ALLOW_THP=0
 
 ConfigurationDirectory=rakitra-waf
 ConfigurationDirectoryMode=0750

@@ -16,6 +16,8 @@ respawn_delay=2
 rc_ulimit="-n 1048576"
 output_log=/var/log/rakitra-waf/rakitra-waf.log
 error_log=/var/log/rakitra-waf/rakitra-waf.log
+# Less memory, at the same speed.
+export MIMALLOC_ALLOW_THP=0
 
 depend() {
     use net

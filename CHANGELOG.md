@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
+- A smaller image: a download of 25 MB instead of 40 MB, without a C library.
 - Install with one line: `curl -fsSL https://waf.rakitra.app/install.sh | sudo sh`. There are signed package repositories for `apt`, `dnf`, and `apk`, a new package for Alpine, an image at `ghcr.io/rakitra-apps/rakitra-waf`, and a Helm chart at `ghcr.io/rakitra-apps/charts`.
 - `rakitra-waf panel open waf.example.com` opens the web panel on your own domain, with a certificate from Let's Encrypt (`admin.remote.acme`). `panel status` and `panel close` belong to it.
 - Every package and the Docker image contain `THIRD-PARTY-LICENSES.txt`, with the licenses of all libraries and fonts that are part of the program.

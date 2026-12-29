@@ -2,7 +2,7 @@
 
 [Rakitra WAF documentation](../README.md) › [Installation](README.md)
 
-The Docker image has only the program, without a shell. It runs as a normal user (uid 65532) with a read-only file system. The same setup works with Podman.
+The Docker image has only the program, without a shell or a C library. The download is about 25 MB. It runs as a normal user (uid 65532) with a read-only file system. The same setup works with Podman.
 
 The image is `ghcr.io/rakitra-apps/rakitra-waf`, for amd64 and arm64. `latest` is the newest version. On a server, use a version such as the ones on the [releases page](https://github.com/rakitra-apps/rakitra-waf/releases), without the `v`, so that you decide when to upgrade.
 
