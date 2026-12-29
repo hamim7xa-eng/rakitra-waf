@@ -13,7 +13,7 @@
 
 See why a request was flagged, try a change on recorded traffic first, and undo it when needed.
 
-[![CI](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml?query=branch%3Adevelop)
+[![CI](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml?query=branch%3Amain)
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](docs/PROGRESS.md)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 [![Rust 1.100](https://img.shields.io/badge/rust-1.100-b7410e?logo=rust&logoColor=white)](rust-toolchain.toml)
