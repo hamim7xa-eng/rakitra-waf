@@ -6,7 +6,8 @@
   import Button from '$lib/components/ui/button.svelte';
   import Dialog from '$lib/components/ui/dialog.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
-  import { formatNumber } from '$lib/format';
+
+  import { n, t } from '$lib/i18n';
 
   type Props = {
     name: string;
@@ -29,8 +30,7 @@
   const found = $derived(
     all.filter(({ key }) => key.toLowerCase().includes(search.trim().toLowerCase())),
   );
-  const addresses = (count: number) =>
-    count === 1 ? '1 address' : `${formatNumber(count)} addresses`;
+  const addresses = (count: number) => n(count, '1 address', '{count} addresses');
 
   async function approve(event: SubmitEvent) {
     event.preventDefault();
@@ -50,27 +50,26 @@
   }
 </script>
 
-<Dialog title="Addresses of {name}" {onclose} drawer>
+<Dialog title={t('Addresses of {name}', { name })} {onclose} drawer>
   <form onsubmit={approve} class="space-y-4">
     <p class="text-muted-foreground">
       {#if approved}
-        Only these addresses fit. Everything else is recorded or blocked.
-        {#if onapprove}Untick an address to take it off the list.{/if}
+        {t('Only these addresses fit. Everything else is recorded or blocked.')}
+        {#if onapprove}{t('Untick an address to take it off the list.')}{/if}
       {:else}
-        These addresses answered normally. Untick what does not belong to your API. What you leave
-        out will not fit later.
+        {t('These addresses answered normally. Untick what does not belong to your API. What you leave out will not fit later.')}
       {/if}
     </p>
     {#if all.length > 8}
       <input
         type="search"
         class="field"
-        aria-label="Search the addresses"
-        placeholder="Search, for example orders"
+        aria-label={t('Search the addresses')}
+        placeholder={t('Search, for example orders')}
         bind:value={search}
       />
     {/if}
-    <ul class="divide-y rounded-card border" aria-label="Addresses">
+    <ul class="divide-y rounded-card border" aria-label={t('Addresses')}>
       {#each found as { key, method, path, requests, fields } (key)}
         <li class="flex items-start gap-3 px-4 py-3">
           {#if onapprove}
@@ -90,14 +89,14 @@
             {#if fields.length}
               <details class="mt-1">
                 <summary class="w-fit cursor-pointer text-muted-foreground">
-                  {fields.length === 1 ? '1 field' : `${fields.length} fields`}
+                  {n(fields.length, '1 field', '{count} fields')}
                 </summary>
                 <ul class="mt-1 space-y-0.5">
                   {#each fields as field, index (index)}
                     <li class="wrap-anywhere">
                       <span class="font-mono text-xs/5">{field.name}</span>
                       <span class="text-muted-foreground"
-                        >{field.kind}, {field.place}{field.required ? ', always needed' : ''}</span
+                        >{field.kind}, {field.place}{field.required ? t(', always needed') : ''}</span
                       >
                     </li>
                   {/each}
@@ -107,18 +106,19 @@
           </div>
           {#if requests !== undefined}
             <p class={['shrink-0 text-right', requests < RARE ? 'text-warning' : 'text-muted-foreground']}>
-              {requests < RARE ? '⚠ only ' : ''}{formatNumber(requests)}
-              {requests === 1 ? 'request' : 'requests'}
+              {requests < RARE
+                ? n(requests, '⚠ only 1 request', '⚠ only {count} requests')
+                : n(requests, '1 request', '{count} requests')}
             </p>
           {/if}
         </li>
       {:else}
-        <li class="px-4 py-6 text-center text-muted-foreground">No addresses.</li>
+        <li class="px-4 py-6 text-center text-muted-foreground">{t('No addresses.')}</li>
       {/each}
     </ul>
     {#if all.some(({ path }) => path.includes('{'))}
       <p class="text-muted-foreground">
-        A part between &#123; &#125; can be anything, for example the number of an order.
+        {t('A part between { } can be anything, for example the number of an order.')}
       </p>
     {/if}
     {#if error}<Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>{/if}
@@ -128,7 +128,7 @@
           type="submit"
           disabled={busy || !chosen.length || (approved && chosen.length === all.length)}
         >
-          {approved ? `Keep ${addresses(chosen.length)}` : `Approve ${addresses(chosen.length)}`}
+          {approved ? t('Keep {count}', { count: addresses(chosen.length) }) : t('Approve {count}', { count: addresses(chosen.length) })}
         </Button>
       </div>
     {/if}

@@ -20,6 +20,7 @@
   import Mail from '@lucide/svelte/icons/mail';
   import Smartphone from '@lucide/svelte/icons/smartphone';
   import User from '@lucide/svelte/icons/user';
+  import { t } from '$lib/i18n';
 
   const command = 'sudo rakitra-waf init --web';
   /** Whether this is the first account of the server. */
@@ -42,48 +43,48 @@
 
   const steps = $derived([
     {
-      title: first ? 'Setup token' : 'Invitation token',
-      text: first ? 'Shows that this server is yours.' : 'Shows that the invitation is yours.',
+      title: first ? t('Setup token') : t('Invitation token'),
+      text: first ? t('Shows that this server is yours.') : t('Shows that the invitation is yours.'),
     },
-    { title: 'Your details', text: 'Your name, email, and a strong password.' },
-    { title: 'Authenticator app', text: 'A second lock, on your phone.' },
-    { title: 'Recovery codes', text: 'Your way back in if you lose that phone.' },
+    { title: t('Your details'), text: t('Your name, email, and a strong password.') },
+    { title: t('Authenticator app'), text: t('A second lock, on your phone.') },
+    { title: t('Recovery codes'), text: t('Your way back in if you lose that phone.') },
   ]);
   const screens = $derived([
     {
-      title: 'Start with your token',
+      title: t('Start with your token'),
       text: first
-        ? 'Run this command on the server. It prints a token that works once.'
-        : 'Paste the token you got from your admin. It works once.',
-      action: 'Continue',
-      busy: 'Checking…',
+        ? t('Run this command on the server. It prints a token that works once.')
+        : t('Paste the token you got from your admin. It works once.'),
+      action: t('Continue'),
+      busy: t('Checking…'),
     },
     {
-      title: 'Tell us who you are',
-      text: `This account will have the ${roleNames[invitation?.role ?? ''] ?? invitation?.role} role.`,
-      action: 'Continue',
-      busy: 'Saving…',
+      title: t('Tell us who you are'),
+      text: t('This account will have the {role} role.', { role: roleNames[invitation?.role ?? ''] ?? invitation?.role }),
+      action: t('Continue'),
+      busy: t('Saving…'),
     },
     {
-      title: 'Connect your phone',
-      text: 'You will need a code from it each time you sign in.',
-      action: 'Create account',
-      busy: 'Creating account…',
+      title: t('Connect your phone'),
+      text: t('You will need a code from it each time you sign in.'),
+      action: t('Create account'),
+      busy: t('Creating account…'),
     },
     {
-      title: 'Save your recovery codes',
-      text: 'Each code works once in place of your phone. You will not see them again.',
-      action: 'Open the panel',
-      busy: 'Opening…',
+      title: t('Save your recovery codes'),
+      text: t('Each code works once in place of your phone. You will not see them again.'),
+      action: t('Open the panel'),
+      busy: t('Opening…'),
     },
   ]);
   const screen = $derived(screens[step]!);
 
   // The server checks these too, and also refuses passwords close to the name or email.
   const rules = $derived([
-    { text: '12 characters or more', met: [...password].length >= 12 },
-    { text: '6 different characters or more', met: new Set(password.toLowerCase()).size >= 6 },
-    { text: 'Both passwords match', met: password !== '' && password === repeated },
+    { text: t('12 characters or more'), met: [...password].length >= 12 },
+    { text: t('6 different characters or more'), met: new Set(password.toLowerCase()).size >= 6 },
+    { text: t('Both passwords match'), met: password !== '' && password === repeated },
   ]);
 
   const focus = (field: HTMLElement) => field.focus();
@@ -93,7 +94,7 @@
     event.preventDefault();
     error = '';
     if (step === 1 && password !== repeated) {
-      error = 'The two passwords do not match.';
+      error = t('The two passwords do not match.');
       return;
     }
     busy = true;
@@ -132,7 +133,7 @@
   const save = () =>
     download(
       'rakitra-waf-recovery-codes.txt',
-      `Rakitra WAF recovery codes for ${enrolled?.email}\n\n${codes}\n`,
+      `${t('Rakitra WAF recovery codes for {email}', { email: enrolled?.email })}\n\n${codes}\n`,
       'text/plain',
     );
 
@@ -142,28 +143,28 @@
   }
 </script>
 
-<svelte:head><title>Set up your account · Rakitra WAF</title></svelte:head>
+<svelte:head><title>{t('Set up your account · Rakitra WAF')}</title></svelte:head>
 <svelte:window onbeforeunload={leaving} />
 
 {#snippet aside()}
   <div class="rise px-10">
     <p class="text-[40px]/[48px] font-semibold tracking-tight">
-      {#if first}Your firewall is ready.<br />Now make it yours.{:else}Good to have you<br />on the team.{/if}
+      {first ? t('Your firewall is ready. Now make it yours.') : t('Good to have you on the team.')}
     </p>
     <p class="mt-4 mb-10 max-w-[440px] text-base/6 text-muted-foreground">
-      Four short steps to an account that a stolen password alone cannot open.
+      {t('Four short steps to an account that a stolen password alone cannot open.')}
     </p>
     <SetupSteps {steps} current={step} />
   </div>
   <p class="flex items-center gap-3 px-10 text-muted-foreground">
     <Smartphone class="size-5 shrink-0 text-brand" aria-hidden="true" />
-    Keep your phone nearby. You will need an authenticator app.
+    {t('Keep your phone nearby. You will need an authenticator app.')}
   </p>
 {/snippet}
 
 {#snippet progress()}
   <p class="mt-8 text-xs/4 font-semibold text-muted-foreground">
-    Step {step + 1} of {steps.length} · {steps[step]!.title}
+    {t('Step {value} of {count} · {title}', { value: step + 1, count: steps.length, title: steps[step]!.title })}
   </p>
   <div class="mt-3 flex gap-2" aria-hidden="true">
     {#each steps as { title }, index (title)}
@@ -184,14 +185,14 @@
         {#if first}
           <div class="flex items-center gap-2 rounded-card border bg-background p-2 pl-4 lg:bg-card">
             <code class="min-w-0 flex-1 font-mono text-xs/4 break-words">{command}</code>
-            <CopyButton text={command} label="Copy" />
+            <CopyButton text={command} label={t('Copy')} />
           </div>
         {/if}
         <AuthField
           label={steps[0]!.title}
           icon={KeyRound}
           class="font-mono"
-          placeholder="Paste it here"
+          placeholder={t('Paste it here')}
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -201,7 +202,7 @@
         />
       {:else if step === 1}
         <AuthField
-          label="Name"
+          label={t('Name')}
           icon={User}
           autocomplete="name"
           required
@@ -209,8 +210,8 @@
           bind:value={name}
         />
         <AuthField
-          label="Email"
-          hint={invitation?.email ? 'Set by your admin.' : undefined}
+          label={t('Email')}
+          hint={invitation?.email ? t('Set by your admin.') : undefined}
           icon={Mail}
           type="email"
           autocomplete="username"
@@ -219,8 +220,8 @@
           bind:value={email}
         />
         <AuthField
-          label="Password"
-          hint="A few random words are strong and easy to remember."
+          label={t('Password')}
+          hint={t('A few random words are strong and easy to remember.')}
           icon={Lock}
           type="password"
           autocomplete="new-password"
@@ -230,7 +231,7 @@
           bind:value={password}
         />
         <AuthField
-          label="Repeat password"
+          label={t('Repeat password')}
           icon={Lock}
           type="password"
           autocomplete="new-password"
@@ -255,7 +256,7 @@
                 {#if met}<Check class="size-3" aria-hidden="true" />{/if}
               </span>
               {text}
-              {#if met}<span class="sr-only">(done)</span>{/if}
+              {#if met}<span class="sr-only">{t('(done)')}</span>{/if}
             </li>
           {/each}
         </ul>
@@ -263,27 +264,27 @@
         <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
           <Qr rows={authenticator.qr} class="size-44 shrink-0 self-center rounded-card border" />
           <ol class="list-decimal space-y-3 pl-4 marker:font-semibold marker:text-brand">
-            <li>Open your authenticator app and add an account.</li>
-            <li>Scan this QR code.</li>
-            <li>Type the 6 digits it shows below.</li>
+            <li>{t('Open your authenticator app and add an account.')}</li>
+            <li>{t('Scan this QR code.')}</li>
+            <li>{t('Type the 6 digits it shows below.')}</li>
           </ol>
         </div>
         <a
           href={authenticator.uri}
           class="flex min-h-12 items-center justify-center gap-2 rounded-control border font-semibold sm:hidden"
         >
-          <Smartphone class="size-4" aria-hidden="true" /> Open in my authenticator app
+          <Smartphone class="size-4" aria-hidden="true" /> {t('Open in my authenticator app')}
         </a>
         <details class="rounded-card border px-4 py-3">
-          <summary class="cursor-pointer font-semibold">Cannot scan it?</summary>
-          <p class="mt-3 text-muted-foreground">Type this key into the app instead:</p>
+          <summary class="cursor-pointer font-semibold">{t('Cannot scan it?')}</summary>
+          <p class="mt-3 text-muted-foreground">{t('Type this key into the app instead:')}</p>
           <div class="mt-2 flex items-center gap-3">
             <span class="min-w-0 flex-1 font-mono text-xs/4 break-all select-all">{authenticator.secret}</span>
-            <CopyButton text={authenticator.secret} label="Copy key" />
+            <CopyButton text={authenticator.secret} label={t('Copy key')} />
           </div>
         </details>
         <AuthField
-          label="6-digit code"
+          label={t('6-digit code')}
           icon={KeyRound}
           class="font-mono tracking-[0.3em]"
           inputmode="numeric"
@@ -299,14 +300,14 @@
             {#each enrolled.recovery_codes as item (item)}<li class="select-all">{item}</li>{/each}
           </ul>
           <div class="grid grid-cols-2 gap-2 border-t p-2">
-            <CopyButton text={codes} label="Copy all" />
+            <CopyButton text={codes} label={t('Copy all')} />
             <Button variant="outline" onclick={save}>
-              <Download class="size-4" aria-hidden="true" /> Download
+              <Download class="size-4" aria-hidden="true" /> {t('Download')}
             </Button>
           </div>
         </div>
         <p class="text-muted-foreground">
-          A password manager is a good place for them. Keep them away from your phone.
+          {t('A password manager is a good place for them. Keep them away from your phone.')}
         </p>
         <label
           class={[
@@ -315,7 +316,7 @@
           ]}
         >
           <input type="checkbox" class="size-4 accent-primary" required bind:checked={saved} />
-          I have saved them
+          {t('I have saved them')}
         </label>
       {/if}
       {#if error}<Notice kind="danger">{error}</Notice>{/if}
@@ -326,10 +327,10 @@
 
   {#if step === 0 && !first}
     <div class="mt-8 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t pt-6">
-      <span class="text-muted-foreground">Already have an account?</span>
-      <a href="/" class="link" onclick={router.follow}>Sign in</a>
+      <span class="text-muted-foreground">{t('Already have an account?')}</span>
+      <a href="/" class="link" onclick={router.follow}>{t('Sign in')}</a>
     </div>
   {:else if step === 1 || step === 2}
-    <Button variant="ghost" class="mt-2 h-12 w-full" disabled={busy} onclick={back}>Back</Button>
+    <Button variant="ghost" class="mt-2 h-12 w-full" disabled={busy} onclick={back}>{t('Back')}</Button>
   {/if}
 </AuthLayout>

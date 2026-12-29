@@ -27,6 +27,7 @@
   import { router } from '$lib/router.svelte';
   import { session } from '$lib/session.svelte';
   import { categoryNames, eventsPath, periods } from '$lib/statistics';
+  import { n, t } from '$lib/i18n';
 
   type App = Schemas['App'];
 
@@ -108,20 +109,24 @@
     const expiring = list.filter((app) => (app.certificate?.days_left ?? 99) < 14);
     return [
       ...list.filter(isDown).map((app) => ({
-        text: `✕ Upstream for ${app.name} is not responding`,
-        action: 'Check',
+        text: t('✕ Upstream for {name} is not responding', { name: app.name }),
+        action: t('Check'),
         path: page(app),
       })),
       ...expiring.map((app) => {
         const days = app.certificate?.days_left ?? 0;
-        const left = days < 0 ? 'has expired' : `expires in ${days} days`;
-        return { text: `⚠ Certificate for ${app.name} ${left}`, action: 'Renew', path: page(app) };
+        const { name } = app;
+        const text =
+          days < 0
+            ? t('⚠ Certificate for {name} has expired', { name })
+            : n(days, '⚠ Certificate for {name} expires in 1 day', '⚠ Certificate for {name} expires in {count} days', { name });
+        return { text, action: t('Renew'), path: page(app) };
       }),
       ...(groups
         ? [
             {
-              text: `⚑ Possibly blocked by mistake: ${formatNumber(groups)}`,
-              action: 'Review',
+              text: t('⚑ Possibly blocked by mistake: {count}', { count: formatNumber(groups) }),
+              action: t('Review'),
               path: '/activity/false-positive',
             },
           ]
@@ -129,8 +134,8 @@
       ...(ready
         ? [
             {
-              text: `✓ Rules ready to block: ${formatNumber(ready)}`,
-              action: 'View',
+              text: t('✓ Rules ready to block: {count}', { count: formatNumber(ready) }),
+              action: t('View'),
               path: '/protection/readiness',
             },
           ]
@@ -143,28 +148,28 @@
     const list = apps.data ?? [];
     const count = (mode: string) => list.filter((app) => app.mode === mode).length;
     const [down, off, detect] = [list.filter(isDown).length, count('off'), count('detect')];
-    if (health.error) return { icon: CircleX, text: 'Server disconnected', color: 'text-danger' };
-    if (down) return { icon: CircleX, text: `Applications offline: ${down}`, color: 'text-danger' };
+    if (health.error) return { icon: CircleX, text: t('Server disconnected'), color: 'text-danger' };
+    if (down) return { icon: CircleX, text: t('Applications offline: {down}', { down }), color: 'text-danger' };
     if (off)
-      return { icon: ShieldOff, text: `Applications without protection: ${off}`, color: 'text-warning' };
+      return { icon: ShieldOff, text: t('Applications without protection: {off}', { off }), color: 'text-warning' };
     if (detect)
-      return { icon: Eye, text: `Applications in detect only: ${detect}`, color: 'text-warning' };
-    return { icon: ShieldCheck, text: 'Everything is protected', color: 'text-success' };
+      return { icon: Eye, text: t('Applications in detect only: {detect}', { detect }), color: 'text-warning' };
+    return { icon: ShieldCheck, text: t('Everything is protected'), color: 'text-success' };
   });
 
   const statusNames: Record<string, string> = {
     '200': 'OK',
-    '301': 'Moved permanently',
-    '302': 'Found',
-    '304': 'Not modified',
-    '401': 'Not signed in',
-    '403': 'Forbidden',
-    '404': 'Not found',
-    '429': 'Too many requests',
-    '500': 'Server error',
-    '502': 'Bad gateway',
-    '503': 'Unavailable',
-    '504': 'Gateway timeout',
+    '301': t('Moved permanently'),
+    '302': t('Found#http'),
+    '304': t('Not modified'),
+    '401': t('Not signed in'),
+    '403': t('Forbidden'),
+    '404': t('Not found'),
+    '429': t('Too many requests'),
+    '500': t('Server error'),
+    '502': t('Bad gateway'),
+    '503': t('Unavailable'),
+    '504': t('Gateway timeout'),
   };
   const statusName = (code: string) => statusNames[code];
   const top = (list: Schemas['Counted'][], note?: (name: string) => string | undefined) =>
@@ -179,19 +184,19 @@
 
   function duration(seconds: number): string {
     const minutes = Math.floor(seconds / 60);
-    if (minutes < 1) return 'less than 1 minute';
-    if (minutes < 60) return `${minutes} min`;
+    if (minutes < 1) return t('less than 1 minute');
+    if (minutes < 60) return t('{minutes} min', { minutes });
     const hours = Math.floor(minutes / 60);
-    return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} d`;
+    return hours < 24 ? t('{hours} h', { hours }) : t('{days} d', { days: Math.floor(hours / 24) });
   }
 </script>
 
 <svelte:document bind:visibilityState={visibility} />
 
-<Title text="Home">
+<Title text={t('Home')}>
   <!-- Countries and visitors are counted by the hour, so an hour is only on the statistics page. -->
   <Choice
-    label="Time range"
+    label={t('Time range')}
     options={periods.slice(1)}
     bind:value={period}
     onchange={() => {
@@ -200,7 +205,7 @@
     }}
   />
   {#if session.can('config:write')}
-    <Button onclick={() => router.go(newApp)}>+ Application</Button>
+    <Button onclick={() => router.go(newApp)}>{t('+ Application')}</Button>
   {/if}
 </Title>
 <div class="space-y-4">
@@ -208,9 +213,9 @@
     {#snippet children(data)}
       {#if data.apps === 0}
         <Card class="space-y-4 text-center">
-          <p>No applications are protected yet.</p>
+          <p>{t('No applications are protected yet.')}</p>
           {#if session.can('config:write')}
-            <Button onclick={() => router.go(newApp)}>Add your first application</Button>
+            <Button onclick={() => router.go(newApp)}>{t('Add your first application')}</Button>
           {/if}
         </Card>
       {:else if apps.data}
@@ -220,9 +225,9 @@
             {overall.text}
           </p>
           <p class="text-xs/5 text-muted-foreground">
-            Applications: {data.apps} · Needs attention: {tasks.length} · Uptime: {duration(
+            {t('Applications: {apps} · Needs attention: {count} · Uptime: {uptime_seconds} · Version {version}', { apps: data.apps, count: tasks.length, uptime_seconds: duration(
               data.uptime_seconds,
-            )} · Version {data.version}
+            ), version: data.version })}
           </p>
         </Card>
       {/if}
@@ -256,7 +261,7 @@
     <div class="grid gap-4 xl:grid-cols-[1fr_340px]">
       {#if statistics.data}<TrafficCharts data={statistics.data} />{/if}
       <Card class="min-w-0">
-        <h2 class="mb-4 text-section-title font-semibold">To do</h2>
+        <h2 class="mb-4 text-section-title font-semibold">{t('To do')}</h2>
         <Load resource={reviews}>
           {#snippet children()}
             <ul class="space-y-2">
@@ -270,7 +275,7 @@
                   >
                 </li>
               {:else}
-                <li class="text-muted-foreground">Nothing.</li>
+                <li class="text-muted-foreground">{t('Nothing.')}</li>
               {/each}
             </ul>
           {/snippet}
@@ -280,7 +285,7 @@
     <div class="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
       {#if statistics.data}
         <Ranking
-          title="Top attacks"
+          title={t('Top attacks')}
           items={statistics.data.categories.slice(0, 5).map((item) => ({
             key: item.name,
             name: categoryNames[item.name] ?? item.name,
@@ -290,9 +295,9 @@
         />
       {/if}
       {#if audience.data}
-        <Ranking title="Response status" series={1} items={top(audience.data.statuses, statusName)} />
+        <Ranking title={t('Response status')} series={1} items={top(audience.data.statuses, statusName)} />
         <Ranking
-          title="Popular pages"
+          title={t('Popular pages')}
           series={1}
           code
           items={audience.data.pages.slice(0, 5).map((item) => ({
@@ -303,30 +308,30 @@
           }))}
         />
         <Ranking
-          title="Referring sites"
+          title={t('Referring sites')}
           series={1}
           items={top(audience.data.referrers)}
-          empty="No visitor came from another site."
+          empty={t('No visitor came from another site.')}
         />
-        <Ranking title="Browsers and clients" series={1} items={top(audience.data.browsers)} />
-        <Ranking title="Operating systems" series={1} items={top(audience.data.systems)} />
+        <Ranking title={t('Browsers and clients')} series={1} items={top(audience.data.browsers)} />
+        <Ranking title={t('Operating systems')} series={1} items={top(audience.data.systems)} />
       {/if}
     </div>
     <Load resource={apps}>
       {#snippet children(list)}
-        <h2 class="pt-2 text-section-title font-semibold">Applications</h2>
+        <h2 class="pt-2 text-section-title font-semibold">{t('Applications')}</h2>
         <table class="table">
           <thead>
-            <tr><th>Name</th><th>Status</th><th>RPS</th><th>Blocked 24 h</th><th>Upstream</th></tr>
+            <tr><th>{t('Name')}</th><th>{t('Status')}</th><th>{t('RPS')}</th><th>{t('Blocked 24 h')}</th><th>{t('Upstream')}</th></tr>
           </thead>
           <tbody>
             {#each list as app (app.name)}
               <tr>
                 <td><a href={page(app)} class="link font-semibold" onclick={router.follow}>{app.name}</a></td>
-                <td data-label="Status"><Badge name={isDown(app) ? 'offline' : badge(app.mode)} /></td>
-                <td data-label="RPS">{formatNumber(rate(app.requests_per_second))}</td>
-                <td data-label="Blocked 24 h">{formatNumber(app.blocked)}</td>
-                <td data-label="Upstream">{healthy(app)}/{app.upstreams.length}</td>
+                <td data-label={t('Status')}><Badge name={isDown(app) ? 'offline' : badge(app.mode)} /></td>
+                <td data-label={t('RPS')}>{formatNumber(rate(app.requests_per_second))}</td>
+                <td data-label={t('Blocked 24 h')}>{formatNumber(app.blocked)}</td>
+                <td data-label={t('Upstream')}>{healthy(app)}/{app.upstreams.length}</td>
               </tr>
             {/each}
           </tbody>

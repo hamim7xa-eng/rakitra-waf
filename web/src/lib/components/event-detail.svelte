@@ -21,6 +21,8 @@
   import { RuleTitles } from '$lib/rule-titles.svelte';
   import { session } from '$lib/session.svelte';
   import { countryName, eventsPath } from '$lib/statistics';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = {
     id: string;
@@ -37,7 +39,7 @@
   const heading = $derived(
     detail.data?.event.rules.length
       ? titles.all(detail.data.event.rules.map((hit) => hit.rule))
-      : 'Request',
+      : t('Request'),
   );
 
   let allowing = $state(false);
@@ -55,8 +57,8 @@
       await ask(api.POST('/api/v1/events/{id}/judge', { params, body: { verdict } }));
       done =
         verdict === 'attack'
-          ? 'Marked as an attack. Similar requests are no longer listed as possible mistakes.'
-          : 'Added to the possible mistakes, so that someone can decide later.';
+          ? t('Marked as an attack. Similar requests are no longer listed as possible mistakes.')
+          : t('Added to the possible mistakes, so that someone can decide later.');
       onchange?.();
     } catch (problem) {
       error = message(problem);
@@ -98,43 +100,43 @@
           </p>
           <p>
             {#if event.action === 'blocked'}
-              This request was stopped and never reached {event.app}. The visitor got a block page{event.status
-                ? ` (HTTP ${event.status})`
-                : ''}.
+              {t('This request was stopped and never reached {app}.', { app: event.app })}
+              {event.status
+                ? t('The visitor got a block page (HTTP {status}).', { status: event.status })
+                : t('The visitor got a block page.')}
             {:else}
-              This request got through to {event.app}. It matched a rule, but that rule or application
-              only records, or the score was too low.
+              {t('This request got through to {app}. It matched a rule, but that rule or application only records, or the score was too low.', { app: event.app })}
             {/if}
           </p>
           <div class="flex flex-wrap items-center gap-3 rounded-card border bg-background px-4 py-2">
             <p class="min-w-0 flex-1">
-              <span class="text-muted-foreground">Block ID</span>
+              <span class="text-muted-foreground">{t('Block ID')}</span>
               <span class="font-mono font-semibold">{event.id}</span>
             </p>
-            <CopyButton text={event.id} label="Copy" />
+            <CopyButton text={event.id} label={t('Copy')} />
           </div>
           {#if event.incident && !router.path.endsWith(event.incident)}
             <p>
               <a href={incidentPath(event.incident)} class="link" onclick={router.follow}>
-                See what else this visitor did
+                {t('See what else this visitor did')}
               </a>
             </p>
           {/if}
         </div>
-        {#if event.error}<Notice kind="warning">Inspection failed: {event.error}</Notice>{/if}
+        {#if event.error}<Notice kind="warning">{t('Inspection failed: {error}', { error: said(event.error) })}</Notice>{/if}
 
         {#if reasons.length}
           <section>
             <h3 class="mb-3 text-base/6 font-semibold">
-              {event.action === 'blocked' ? 'Why it was blocked' : 'Why it was flagged'}
+              {event.action === 'blocked' ? t('Why it was blocked') : t('Why it was flagged')}
             </h3>
             <ul class="space-y-4">
               {#each reasons as reason, index (index)}
                 <li class="space-y-2">
-                  <p>{reason.text}</p>
+                  <p>{said(reason.text)}</p>
                   {#if !settingOf(reason.rule, event.app)}<Evidence {reason} />{/if}
                   <p class="text-xs/4 text-muted-foreground">
-                    Rule {reason.name ?? titles.of(reason.rule)}
+                    {t('Rule {name}', { name: titles.named(reason.rule, reason.name) })}
                     <span class="font-mono">({reason.rule})</span>
                   </p>
                 </li>
@@ -142,7 +144,7 @@
             </ul>
             {#if event.score}
               <p class="mt-3 text-muted-foreground">
-                Score {event.score}. {event.app} blocks from {event.threshold}.
+                {t('Score {score}. {app} blocks from {threshold}.', { score: event.score, app: event.app, threshold: event.threshold })}
               </p>
             {/if}
           </section>
@@ -151,7 +153,7 @@
         {#if event.rules.length > 0}
           <section class="rounded-card border border-brand/40 bg-brand/5 p-4">
             <h3 class="font-semibold">
-              {setting ? 'Was this right?' : 'Was this a real visitor?'}
+              {setting ? t('Was this right?') : t('Was this a real visitor?')}
             </h3>
             {#if done}
               <p class="mt-2" role="status">
@@ -160,14 +162,14 @@
               </p>
             {:else if setting}
               <p class="mt-1 text-muted-foreground">
-                This comes from your settings and not from what was sent, so change it there.
+                {t('This comes from your settings and not from what was sent, so change it there.')}
               </p>
               <Button variant="outline" class="mt-3" onclick={() => router.go(setting.path)}>
                 {setting.text}
               </Button>
             {:else}
               <p class="mt-1 text-muted-foreground">
-                If so, let this value through. If not, there is nothing you need to do.
+                {t('If so, let this value through. If not, there is nothing you need to do.')}
               </p>
               <div class="mt-3 flex flex-wrap gap-2">
                 <Button
@@ -175,24 +177,24 @@
                   onclick={() => {
                     days = '30';
                     allowing = true;
-                  }}>Yes, let it through</Button
+                  }}>{t('Yes, let it through')}</Button
                 >
                 <span class="contents" bind:this={attackButton}>
                   <Button
                     variant="outline"
                     disabled={busy || !session.can('events:write')}
-                    onclick={() => judge('attack')}>No, an attack</Button
+                    onclick={() => judge('attack')}>{t('No, an attack')}</Button
                   >
                 </span>
                 <Button
                   variant="ghost"
                   class="font-normal"
                   disabled={busy || !session.can('events:write')}
-                  onclick={() => judge('mistake')}>Not sure, decide later</Button
+                  onclick={() => judge('mistake')}>{t('Not sure, decide later')}</Button
                 >
               </div>
               {#if !session.can('events:write')}
-                <p class="mt-2 text-muted-foreground">Only an Operator or Admin can answer.</p>
+                <p class="mt-2 text-muted-foreground">{t('Only an Operator or Admin can answer.')}</p>
               {/if}
             {/if}
             <div class="mt-4 empty:hidden">
@@ -204,9 +206,9 @@
         {#if error}<Notice kind="danger">{error}</Notice>{/if}
 
         <section>
-          <h3 class="mb-2 text-base/6 font-semibold">Who sent it</h3>
+          <h3 class="mb-2 text-base/6 font-semibold">{t('Who sent it')}</h3>
           <p>
-            <span class="font-mono">{event.client ?? 'Unknown IP'}</span>
+            <span class="font-mono">{event.client ?? t('Unknown IP')}</span>
             <span class="text-muted-foreground">
               {[event.country && countryName(event.country), event.asn && `AS${event.asn}`]
                 .filter(Boolean)
@@ -217,12 +219,12 @@
           {#if event.client}
             {const ip = $derived(event.client)}
             <div class="mt-3 flex flex-wrap gap-2">
-              <Button variant="outline" onclick={() => showClient(ip)}>Everything from this IP</Button>
+              <Button variant="outline" onclick={() => showClient(ip)}>{t('Everything from this IP')}</Button>
               {#if session.can('access:write')}
-                <Button variant="outline" onclick={() => (refusing = 'ip')}>Block IP</Button>
+                <Button variant="outline" onclick={() => (refusing = 'ip')}>{t('Block IP')}</Button>
                 {#if event.country}
                   <Button variant="outline" onclick={() => (refusing = 'country')}>
-                    Block country
+                    {t('Block country')}
                   </Button>
                 {/if}
               {/if}
@@ -231,14 +233,14 @@
         </section>
 
         <section>
-          <h3 class="text-base/6 font-semibold">What was sent</h3>
+          <h3 class="text-base/6 font-semibold">{t('What was sent')}</h3>
           {#if request}
-            <p class="text-muted-foreground">Passwords, tokens, and cookies are hidden.</p>
+            <p class="text-muted-foreground">{t('Passwords, tokens, and cookies are hidden.')}</p>
             <pre
               class="mt-2 rounded-control border bg-background p-3 font-mono text-xs/5 break-all whitespace-pre-wrap">{request.method} {request.target}
 {request.headers.map(([name, value]) => `${name}: ${value}`).join('\n')}{request.body ? `\n\n${request.body}` : ''}</pre>
           {:else}
-            <p class="text-muted-foreground">It was not recorded, or was deleted already.</p>
+            <p class="text-muted-foreground">{t('It was not recorded, or was deleted already.')}</p>
           {/if}
         </section>
       </div>
@@ -249,7 +251,7 @@
           start={{
             app: event.app,
             values: [(refusing === 'ip' ? event.client : event.country) ?? ''],
-            reason: `Event ${event.id}`,
+            reason: t('Event {id}', { id: event.id }),
           }}
           onclose={() => (refusing = undefined)}
           ondone={(text) => (done = text)}

@@ -5,6 +5,7 @@
   import Card from '$lib/components/ui/card.svelte';
   import { formatNumber, formatSpan } from '$lib/format';
   import { finished, type Statistics } from '$lib/statistics';
+  import { t } from '$lib/i18n';
 
   let { data, errors = false }: { data: Statistics; errors?: boolean } = $props();
   let chosen = $state<number>();
@@ -15,13 +16,13 @@
 </script>
 
 <Card class="min-w-0">
-  <h2 class="mb-4 text-section-title font-semibold">Traffic</h2>
+  <h2 class="mb-4 text-section-title font-semibold">{t('Traffic')}</h2>
   <div class="grid gap-6 {errors ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}">
-    <LineChart title="Request" points={of((p) => p.requests)} step={data.step} series={1} bind:chosen />
-    <LineChart title="Blocked" points={of((p) => p.blocked)} step={data.step} series={2} bind:chosen />
+    <LineChart title={t('Request')} points={of((p) => p.requests)} step={data.step} series={1} bind:chosen />
+    <LineChart title={t('Blocked')} points={of((p) => p.blocked)} step={data.step} series={2} bind:chosen />
     {#if errors}
       <LineChart
-        title="Error 4xx and 5xx"
+        title={t('Error 4xx and 5xx')}
         points={of((p) => p.client_errors + p.server_errors)}
         step={data.step}
         series={3}
@@ -30,13 +31,13 @@
     {/if}
   </div>
   <details class="mt-4">
-    <summary class="link cursor-pointer">View as a table</summary>
+    <summary class="link cursor-pointer">{t('View as a table')}</summary>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="mt-3 max-h-80 overflow-auto" role="region" aria-label="Traffic table" tabindex="0">
+    <div class="mt-3 max-h-80 overflow-auto" role="region" aria-label={t('Traffic table')} tabindex="0">
       <table class="w-full text-left tabular-nums [&_:is(td,th)]:px-3 [&_:is(td,th)]:py-1.5">
         <thead class="text-muted-foreground">
           <tr>
-            <th>Time</th><th>Request</th><th>Blocked</th><th>Flagged</th><th>4xx</th><th>5xx</th>
+            <th>{t('Time')}</th><th>{t('Request')}</th><th>{t('Blocked')}</th><th>{t('Flagged')}</th><th>{t('4xx')}</th><th>{t('5xx')}</th>
           </tr>
         </thead>
         <tbody>

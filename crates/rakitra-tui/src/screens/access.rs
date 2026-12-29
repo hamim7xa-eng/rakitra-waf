@@ -232,7 +232,7 @@ impl Screen for Access {
             ("WHAT HAPPENS", Constraint::Length(20)),
             ("WHO", Constraint::Fill(2)),
             ("FOR", Constraint::Fill(1)),
-            ("ENDS UTC", Constraint::Length(11)),
+            ("ENDS", Constraint::Length(11)),
             ("USED", Constraint::Length(8)),
         ];
         let rows = access.entries.iter().map(|entry| entry_cells(theme, entry));

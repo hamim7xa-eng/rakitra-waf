@@ -123,6 +123,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/advisor/chat-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What would be sent of a message to the AI chat, masked. Sends nothing. */
+        post: operations["preview_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversations of the caller with the AI chat, the newest first. Nobody can see those of others. */
+        get: operations["chats"];
+        put?: never;
+        /** Starts a conversation. The answer comes later, see `/api/v1/advisor/chats/{id}`. */
+        post: operations["start_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/chats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_chat"];
+        put?: never;
+        /** Sends the next message of a conversation. All of it is sent again, masked. */
+        post: operations["continue_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/chats/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deletes a conversation of the caller from this server. The company may keep what it received. */
+        post: operations["delete_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/chats/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends the answer to the last message. Nothing more is sent. */
+        post: operations["stop_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/advisor/events/{id}": {
         parameters: {
             query?: never;
@@ -1885,6 +1971,7 @@ export interface components {
         AdvisorChange: {
             /** @description Agrees that data goes to this company. */
             accept_loosening?: boolean;
+            chat?: components["schemas"]["ChatChange"] | null;
             /** @description Only show what would change. */
             dry_run?: boolean;
             enabled: boolean;
@@ -1909,6 +1996,7 @@ export interface components {
         AdvisorProvider: "openai" | "anthropic" | "google_vertex" | "deepseek";
         /** @description Whether the Advisor can be asked, and how it is set up. Never contains the API key. */
         AdvisorState: {
+            chat: components["schemas"]["ChatState"];
             enabled: boolean;
             /** @description Whether there is an API key that can be read. */
             key: boolean;
@@ -2439,6 +2527,140 @@ export interface components {
             error?: string | null;
             /** Format: int64 */
             last_sent?: number | null;
+        };
+        /** @description A conversation. It belongs to one person. */
+        Chat: {
+            /**
+             * Format: int64
+             * @description When it can no longer be continued.
+             */
+            ends: number;
+            id: string;
+            /** @description The oldest first. */
+            messages: components["schemas"]["ChatMessage"][];
+            /** @description Who is who in the facts. Never sent. */
+            names: components["schemas"]["KnownAs"][];
+            /**
+             * Format: int32
+             * @description Messages that still fit.
+             */
+            room: number;
+            /** Format: int64 */
+            started: number;
+            /** @description `open`, `full` or `ended`. */
+            state: string;
+            title: string;
+        };
+        ChatChange: {
+            /** Format: int32 */
+            keep_days: number;
+            /**
+             * Format: int32
+             * @description For everyone together.
+             */
+            messages_per_day: number;
+            /** Format: int32 */
+            messages_per_person: number;
+            mode: components["schemas"]["ChatMode"];
+        };
+        /** @description What a person wrote, and the answer. */
+        ChatMessage: {
+            answer: components["schemas"]["ChatPart"][];
+            /** @description What went wrong and what to do, when it failed. */
+            error?: string | null;
+            /** @description What was sent for this message, masked. The numbers go on during a conversation. */
+            facts: components["schemas"]["Fact"][];
+            /** @description What the model looked at for this message. */
+            looked: string[];
+            model: string;
+            /**
+             * Format: int32
+             * @description Counted from 1.
+             */
+            number: number;
+            provider: string;
+            /**
+             * @description The same as it was sent. For people who may only see some applications, it does not show which
+             *     words are names of something else, but those were replaced too.
+             */
+            sent: string;
+            /** @description `thinking`, `done`, `failed` or `stopped`. */
+            state: string;
+            /** @description Whether this model passed the tests of the plan. */
+            tested: boolean;
+            /** @description What the person wrote. Passwords and the like were not stored. */
+            text: string;
+            /** Format: int64 */
+            time: number;
+        };
+        /**
+         * @description What the AI chat may do. It is a choice of its own, also when the Advisor is on.
+         * @enum {string}
+         */
+        ChatMode: "off" | "look";
+        /** @description A part of an answer. Always plain text, without links. */
+        ChatPart: {
+            /** @description The numbers of the facts it is based on. */
+            facts: number[];
+            /**
+             * @description `found`: facts show it. `guess`: the model suspects it. `general`: what is true everywhere,
+             *     not only on this server. `advice`: what a person could do.
+             */
+            kind: string;
+            text: string;
+            /** @description Numbers in the text that are not in those facts. The model may have counted them itself. */
+            unknown?: string[];
+        };
+        /** @description What would be sent of a message. Nothing was sent. */
+        ChatPreview: {
+            /** @description Who is who. Never sent. */
+            names: components["schemas"]["KnownAs"][];
+            sent: string;
+        };
+        ChatPreviewRequest: {
+            /** @description The conversation that the message would be a part of. */
+            chat?: string | null;
+            text: string;
+        };
+        ChatRequest: {
+            /** @description At most 2,000 characters. */
+            text: string;
+        };
+        /** @description Whether someone can chat, and what the limits are. */
+        ChatState: {
+            /** Format: int32 */
+            keep_days: number;
+            /** @description Whether the person who asks this may chat. */
+            may_chat: boolean;
+            /**
+             * Format: int32
+             * @description For the person who asks this, until midnight, UTC.
+             */
+            messages_left: number;
+            /** Format: int32 */
+            messages_per_day: number;
+            /** Format: int32 */
+            messages_per_person: number;
+            mode: components["schemas"]["ChatMode"];
+            /** @description Whether it works: it is turned on, and so is the Advisor. */
+            on: boolean;
+        };
+        /** @description A conversation in a list. */
+        ChatSummary: {
+            id: string;
+            /** Format: int64 */
+            last: number;
+            /** Format: int32 */
+            messages: number;
+            /** Format: int64 */
+            started: number;
+            /**
+             * @description `open`; `full` after the last message that fits; `ended` after 24 hours; or `locked` when it
+             *     used something that this person may no longer see.
+             */
+            state: string;
+            /** @description The beginning of the first message. Empty when it is locked. */
+            title: string;
         };
         ClientIpConfig: {
             /** @default x-forwarded-for */
@@ -4456,6 +4678,215 @@ export interface operations {
             };
         };
     };
+    preview_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatPreviewRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPreview"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    chats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSummary"][];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    start_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    read_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    continue_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    delete_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    stop_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
     about: {
         parameters: {
             query?: never;
@@ -6300,8 +6731,10 @@ export interface operations {
             query?: {
                 /** @description `pdf`, `html`, or `md`. */
                 format?: string;
-                /** @description Times are written for this distance from UTC, in minutes. */
-                utc_offset?: number;
+                /** @description Times are written for this time zone, such as `Asia/Jakarta` or `+07:00`. UTC when absent. */
+                time_zone?: string;
+                /** @description `en`, `id`, `zh`, `ru`, or `hi`. English when absent. */
+                language?: string;
             };
             header?: never;
             path: {

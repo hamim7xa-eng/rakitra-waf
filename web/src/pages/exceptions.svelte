@@ -16,6 +16,8 @@
   import { router } from '$lib/router.svelte';
   import { RuleTitles } from '$lib/rule-titles.svelte';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
 
   type Item = Schemas['Exception'];
   const DAY = 24 * 3600 * 1000;
@@ -57,12 +59,27 @@
     if (action === 'extend') {
       const body = { expires_hours: Number(days) * 24 };
       await ask(api.POST('/api/v1/exceptions/{id}/extend', { params, body }));
-      done = `It now gets through for ${days} more days.`;
+      done = t('It now gets through for {days} more days.', { days });
     } else {
       await ask(api.POST('/api/v1/exceptions/{id}/revoke', { params }));
-      done = 'The exception ended. This value is checked again.';
+      done = t('The exception ended. This value is checked again.');
     }
     await exceptions.refresh();
+  }
+
+  function notChecked(item: Item, running: boolean, many: boolean) {
+    const values = {
+      rules: titles.all(item.rules),
+      place: item.location ? placeText(item.location) : t('the whole request'),
+    };
+    if (many) {
+      return running
+        ? t('{rules} are not checked in {place}', values)
+        : t('{rules} were not checked in {place}', values);
+    }
+    return running
+      ? t('{rules} is not checked in {place}', values)
+      : t('{rules} was not checked in {place}', values);
   }
 </script>
 
@@ -71,38 +88,37 @@
 {/snippet}
 
 <Title
-  text="Exceptions"
-  about="What you decided to let through, because it was blocked by mistake. Each one covers a single value on a single page, and ends by itself."
+  text={t('Exceptions')}
+  about={t('What you decided to let through, because it was blocked by mistake. Each one covers a single value on a single page, and ends by itself.')}
 />
 {#if done}<Notice kind="success" class="mb-4">{done}</Notice>{/if}
 <Load resource={exceptions}>
   {#snippet children()}
     {#if all.length === 0}
       <Card class="py-12 text-center">
-        <h2 class="text-section-title font-semibold">No exceptions yet</h2>
+        <h2 class="text-section-title font-semibold">{t('No exceptions yet')}</h2>
         <p class="mx-auto mt-2 max-w-md text-muted-foreground">
-          Every rule checks everything. When a real visitor is blocked, open that event and choose
-          “Yes, let it through”.
+          {t('Every rule checks everything. When a real visitor is blocked, open that event and choose “Yes, let it through”.')}
         </p>
         <Button class="mt-4" onclick={() => router.go('/activity/false-positive')}>
-          See possible mistakes
+          {t('See possible mistakes')}
         </Button>
       </Card>
     {:else}
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <Choice
-          label="State"
+          label={t('State')}
           options={[
-            { value: 'active', label: `Active (${active.length})` },
-            { value: 'ended', label: `Ended (${all.length - active.length})` },
+            { value: 'active', label: t('Active ({count})', { count: active.length }) },
+            { value: 'ended', label: t('Ended ({value})', { value: all.length - active.length }) },
           ]}
           bind:value={part}
         />
         <input
           type="search"
           class="field w-auto min-w-0 flex-1 basis-56"
-          aria-label="Search exceptions"
-          placeholder="Search page, field, reason, or person"
+          aria-label={t('Search exceptions')}
+          placeholder={t('Search page, field, reason, or person')}
           bind:value={search}
         />
       </div>
@@ -115,13 +131,11 @@
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                   <h2 class="text-base/6 font-semibold wrap-anywhere">
-                    {titles.all(item.rules)}
-                    {running ? (many ? 'are' : 'is') : many ? 'were' : 'was'} not checked in
-                    {item.location ? placeText(item.location) : 'the whole request'}
+                    {notChecked(item, running, many)}
                   </h2>
-                  {#if running && soon(item)}{@render label('Ends soon', 'text-warning')}{/if}
-                  {#if running && unused(item)}{@render label('Not used', 'text-info')}{/if}
-                  {#if running && !item.location}{@render label('Broad', 'text-warning')}{/if}
+                  {#if running && soon(item)}{@render label(t('Ends soon'), 'text-warning')}{/if}
+                  {#if running && unused(item)}{@render label(t('Not used'), 'text-info')}{/if}
+                  {#if running && !item.location}{@render label(t('Broad'), 'text-warning')}{/if}
                 </div>
                 <p class="mt-1 wrap-anywhere text-muted-foreground">
                   <span class="font-mono text-xs/4">{item.methods.join(', ')} {item.path}</span>
@@ -132,7 +146,7 @@
                   {item.owner}, {formatDate(item.created)}
                   {#if item.event && session.can('events:read')}
                     · <button type="button" class="link" onclick={() => (open = item.event ?? '')}>
-                      See the request
+                      {t('See the request')}
                     </button>
                   {/if}
                 </p>
@@ -141,7 +155,7 @@
                 <div>
                   {#if running}
                     <p title={formatExact(item.expires)}>
-                      Ends <strong>{formatAway(item.expires)}</strong>
+                      <Say text={t('Ends <b>{time}</b>')} values={{ time: formatAway(item.expires) }} />
                     </p>
                     <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-border/60" aria-hidden="true">
                       <div
@@ -151,29 +165,28 @@
                     </div>
                   {:else}
                     <p>
-                      {item.state === 'revoked' ? 'Ended early by someone' : `Ended ${formatAway(item.expires)}`}
+                      {item.state === 'revoked' ? t('Ended early by someone') : t('Ended {expires}', { expires: formatAway(item.expires) })}
                     </p>
                   {/if}
                 </div>
                 <p class="text-muted-foreground">
                   {#if item.used}
-                    Let {formatNumber(item.used)}
-                    {item.used === 1 ? 'request' : 'requests'} through{item.last_used
-                      ? `, last ${formatAway(item.last_used)}`
-                      : ''}
+                    {item.last_used
+                      ? n(item.used, 'Let 1 request through, last {time}', 'Let {count} requests through, last {time}', { time: formatAway(item.last_used) })
+                      : n(item.used, 'Let 1 request through', 'Let {count} requests through')}
                   {:else if running && unused(item)}
-                    Never needed so far. You can probably end it.
+                    {t('Never needed so far. You can probably end it.')}
                   {:else}
-                    {running ? 'Not needed yet' : 'Was never needed'}
+                    {running ? t('Not needed yet') : t('Was never needed')}
                   {/if}
                 </p>
                 {#if running && session.can('exceptions:write')}
                   <div class="mt-auto flex flex-wrap gap-2">
                     <Button variant="outline" onclick={() => (asking = { item, action: 'extend' })}>
-                      More time
+                      {t('More time')}
                     </Button>
                     <Button variant="ghost" onclick={() => (asking = { item, action: 'end' })}>
-                      End now
+                      {t('End now')}
                     </Button>
                   </div>
                 {/if}
@@ -184,10 +197,10 @@
           <li>
             <Card class="py-10 text-center text-muted-foreground">
               {search
-                ? 'Nothing matches your search.'
+                ? t('Nothing matches your search.')
                 : part === 'active'
-                  ? 'No active exceptions, so every rule checks everything.'
-                  : 'Nothing has ended yet.'}
+                  ? t('No active exceptions, so every rule checks everything.')
+                  : t('Nothing has ended yet.')}
             </Card>
           </li>
         {/each}
@@ -199,27 +212,32 @@
 {#if open}<EventDetail id={open} {titles} onclose={() => (open = '')} />{/if}
 {#if asking}
   <Confirm
-    title={asking.action === 'extend' ? 'Give it more time' : 'End this exception now?'}
-    action={asking.action === 'extend' ? 'Save' : 'End now'}
+    title={asking.action === 'extend' ? t('Give it more time') : t('End this exception now?')}
+    action={asking.action === 'extend' ? t('Save') : t('End now')}
     onclose={() => (asking = undefined)}
     onconfirm={change}
   >
     {#if asking.action === 'extend'}
-      <p class="text-muted-foreground">Counted from today, and not from the old end.</p>
+      <p class="text-muted-foreground">{t('Counted from today, and not from the old end.')}</p>
       <div class="flex">
         <Choice
-          label="For how long?"
-          options={['7', '30', '90'].map((value) => ({ value, label: `${value} days` }))}
+          label={t('For how long?')}
+          options={['7', '30', '90'].map((value) => ({ value, label: n(Number(value), '1 day', '{count} days') }))}
           bind:value={days}
         />
       </div>
     {:else}
       <p>
-        {titles.all(asking.item.rules)} will be checked again in
-        {asking.item.location ? placeText(asking.item.location) : 'the whole request'} on
-        <span class="font-mono text-xs/4">{asking.item.path}</span>.
+        <Say
+          text={t('{rules} will be checked again in {place} on <code>{path}</code>.')}
+          values={{
+            rules: titles.all(asking.item.rules),
+            place: asking.item.location ? placeText(asking.item.location) : t('the whole request'),
+            path: asking.item.path,
+          }}
+        />
         {#if asking.item.used}
-          Requests like the {formatNumber(asking.item.used)} that it let through can be blocked again.
+          {t('Requests like the {used} that it let through can be blocked again.', { used: formatNumber(asking.item.used) })}
         {/if}
       </p>
     {/if}

@@ -3,6 +3,7 @@
 <script lang="ts">
   import { formatNumber } from '$lib/format';
   import { columns, places, rows } from '$lib/world';
+  import { t } from '$lib/i18n';
 
   type Props = {
     /** Requests by country code. */
@@ -147,7 +148,7 @@
       <span class="text-muted-foreground">{unit}</span><br />
       {nameOf(chosen)}
       {#if onopen && counts.get(chosen)}
-        <br /><span class="text-xs/4 text-muted-foreground">Select to see attacks</span>
+        <br /><span class="text-xs/4 text-muted-foreground">{t('Select to see attacks')}</span>
       {/if}
     </p>
   {/if}

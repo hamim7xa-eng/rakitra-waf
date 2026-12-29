@@ -7,13 +7,14 @@ use axum::extract::{Path, Query, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
+use jiff::fmt::temporal::DateTimeParser;
 use rakitra_client::{Failure, Incident, IncidentDetail, IncidentQuery};
 
 use crate::Status;
 use crate::access::Caller;
 use crate::api::{Answer, Problem};
 use crate::manager::Refusal;
-use crate::report::Format;
+use crate::report::{Format, Language};
 
 type Shared = State<Arc<Status>>;
 
@@ -46,9 +47,12 @@ pub(crate) struct ReportQuery {
     /// `pdf`, `html`, or `md`.
     #[param(required = false)]
     format: Option<String>,
-    /// Times are written for this distance from UTC, in minutes.
+    /// Times are written for this time zone, such as `Asia/Jakarta` or `+07:00`. UTC when absent.
     #[param(required = false)]
-    utc_offset: Option<i32>,
+    time_zone: Option<String>,
+    /// `en`, `id`, `zh`, `ru`, or `hi`. English when absent.
+    #[param(required = false)]
+    language: Option<String>,
 }
 
 /// A report for people who do not use Rakitra WAF.
@@ -64,13 +68,22 @@ pub(crate) async fn report(
         let text = format!("format \"{name}\": use pdf, html, or md");
         Problem(Refusal::Invalid(text))
     })?;
+    let zone = query.time_zone.as_deref().unwrap_or("UTC");
+    let zone = DateTimeParser::new().parse_time_zone(zone).map_err(|_| {
+        let text = format!("time_zone \"{zone}\": write it like Asia/Jakarta or +07:00");
+        Problem(Refusal::Invalid(text))
+    })?;
+    let language = query.language.as_deref().unwrap_or("en");
+    let language = Language::parse(language).ok_or_else(|| {
+        let text = format!("language \"{language}\": use en, id, zh, ru, or hi");
+        Problem(Refusal::Invalid(text))
+    })?;
     let place = status.exports.clone().try_acquire_owned();
     let _place =
         place.map_err(|_| Problem(Refusal::Throttled("too many exports are running".into())))?;
-    let offset = query.utc_offset.unwrap_or(0);
     let made = status
         .manager
-        .incident_report(&id, &caller, format, offset)
+        .incident_report(&id, &caller, format, zone, language)
         .await
         .map_err(Problem)?;
     // It exists, so the id has no characters that a header cannot hold.

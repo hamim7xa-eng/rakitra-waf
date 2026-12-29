@@ -6,6 +6,7 @@ mod access;
 mod accounts;
 mod advice;
 mod audience;
+mod chat;
 mod incidents;
 mod pauses;
 mod recorder;
@@ -31,6 +32,7 @@ pub(crate) use access::StoredAccess;
 pub(crate) use accounts::{Account, Audit, AuditFilter, Hash, Invitation, SESSION, Token, User};
 pub(crate) use advice::StoredAdvice;
 pub(crate) use audience::Breakdown;
+pub(crate) use chat::{Counted, StoredChat, StoredMessage};
 pub(crate) use incidents::{IncidentFilter, Moment, StoredIncident, StoredStage};
 pub(crate) use pauses::Pause;
 pub use recorder::Recorder;
@@ -40,7 +42,7 @@ pub(crate) use similar::Similar;
 pub(crate) use statistics::{HOUR, Histogram, MINUTE, MINUTES_KEPT, PULSES, Slice, Tally, Tops};
 
 /// Each script brings the database to the next version.
-const SCHEMA: [&str; 11] = [
+const SCHEMA: [&str; 12] = [
     include_str!("schema.sql"),
     include_str!("accounts.sql"),
     include_str!("pauses.sql"),
@@ -52,6 +54,7 @@ const SCHEMA: [&str; 11] = [
     include_str!("advice_next.sql"),
     include_str!("advice_about.sql"),
     include_str!("incidents.sql"),
+    include_str!("chat.sql"),
 ];
 /// Version of the database that this program writes.
 pub(crate) const SCHEMA_VERSION: i64 = SCHEMA.len() as i64;
@@ -76,7 +79,7 @@ pub struct Store {
 }
 
 /// PostgreSQL began with version 5. Later scripts bring it to the next version.
-const POSTGRES: [&str; 7] = [
+const POSTGRES: [&str; 8] = [
     include_str!("postgres.sql"),
     include_str!("audience_postgres.sql"),
     include_str!("user_apps.sql"),
@@ -84,6 +87,7 @@ const POSTGRES: [&str; 7] = [
     include_str!("advice_next.sql"),
     include_str!("advice_about.sql"),
     include_str!("incidents.sql"),
+    include_str!("chat.sql"),
 ];
 const POSTGRES_START: i64 = 5;
 /// Keeps two control planes from creating the tables at the same time.
@@ -578,6 +582,7 @@ impl Store {
             .await?;
         self.clean_advice(before(config.event_days)).await?;
         self.clean_incidents(before(config.event_days)).await?;
+        self.clean_chats(before(config.event_days)).await?;
         self.clean_statistics(time).await?;
         self.clean_audience(time).await?;
         self.clean_accounts(config.audit_days).await?;
@@ -597,7 +602,7 @@ impl Store {
             .execute(&self.pool)
             .await?
             .rows_affected();
-            if deleted == 0 {
+            if deleted == 0 && self.shrink_chats().await? == 0 {
                 sqlx::query(
                     "DELETE FROM events WHERE id IN (SELECT id FROM events ORDER BY id
                      LIMIT (SELECT COUNT(*) / 10 + 1 FROM events))",

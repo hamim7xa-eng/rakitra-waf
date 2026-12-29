@@ -3,9 +3,7 @@
 
 use std::fmt::Write;
 
-use rakitra_client::level_name;
-
-use super::{ABOUT, ADDRESS, Block, Document, Line, Look, PRODUCT, State};
+use super::{ADDRESS, Block, Document, Language, Line, Look, PRODUCT, State};
 
 const STYLE: &str = include_str!("report.css");
 /// The symbol of the logo.
@@ -38,7 +36,7 @@ fn inline(line: &Line) -> String {
     parts.collect()
 }
 
-fn block(out: &mut String, block: &Block) {
+fn block(out: &mut String, block: &Block, language: Language) {
     // Writing to a string cannot fail.
     let _ = match block {
         Block::Heading(text) => writeln!(out, "<h2>{text}</h2>"),
@@ -61,12 +59,13 @@ fn block(out: &mut String, block: &Block) {
                     "<li class=\"{class}\"><b>{}</b><span>{}</span><i>{}</i></li>",
                     link.name,
                     link.requests,
-                    link.state.text()
+                    link.state.text(language)
                 )
             });
             writeln!(
                 out,
-                "<ol class=\"chain\" aria-label=\"Stages of the attack\">{}</ol>",
+                "<ol class=\"chain\" aria-label=\"{}\">{}</ol>",
+                language.say("stages"),
                 items.collect::<String>()
             )
         }
@@ -98,34 +97,44 @@ fn block(out: &mut String, block: &Block) {
 
 pub(super) fn write(document: &Document) -> String {
     let id = escape(&document.id);
-    let level = level_name(&document.level);
+    let language = document.language;
+    let title = language.say("title");
+    let level = document.level.as_str();
+    let severity = language.fill("severity", &[("level", language.level(level))]);
     let mut out = format!(
         "<!doctype html>
-<html lang=\"en\">
+<html lang=\"{}\">
 <head>
 <meta charset=\"utf-8\">
 <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
 <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">
 <meta name=\"generator\" content=\"{PRODUCT}\">
-<title>Incident report {id}</title>
+<title>{title} {id}</title>
 <style>{STYLE}</style>
 </head>
 <body>
 <main>
 <header>
 <p class=\"brand\">{SYMBOL}{PRODUCT}</p>
-<h1>Incident report</h1>
-<p class=\"id\"><code>{id}</code> <span class=\"level {}\">Severity: {level}</span></p>
+<h1>{title}</h1>
+<p class=\"id\"><code>{id}</code> <span class=\"level {}\">{severity}</span></p>
 </header>
 ",
-        level.to_ascii_lowercase()
+        language.code(),
+        match level {
+            "critical" | "high" | "medium" => level,
+            _ => "low",
+        }
     );
     for item in &document.blocks {
-        block(&mut out, item);
+        block(&mut out, item, language);
     }
+    let link = format!("<a href=\"{ADDRESS}\" rel=\"noreferrer\">{PRODUCT}</a>");
+    let about = language.say("about");
+    let made = language.fill("made", &[("product", &link), ("about", about)]);
     let _ = write!(
         out,
-        "<footer>Made with <a href=\"https://{ADDRESS}\" rel=\"noreferrer\">{PRODUCT}</a>, {ABOUT}.</footer>
+        "<footer>{made}</footer>
 </main>
 </body>
 </html>

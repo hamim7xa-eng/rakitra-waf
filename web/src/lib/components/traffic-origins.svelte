@@ -8,6 +8,7 @@
   import { router } from '$lib/router.svelte';
   import { session } from '$lib/session.svelte';
   import { countryName, eventsPath, share, short } from '$lib/statistics';
+  import { n, t } from '$lib/i18n';
 
   type Props = {
     data: Schemas['Audience'];
@@ -44,17 +45,17 @@
 <Card class="flex min-w-0 flex-col" style="--series: var(--series-{series})">
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h2 class="text-section-title font-semibold">Where traffic comes from</h2>
+      <h2 class="text-section-title font-semibold">{t('Where traffic comes from')}</h2>
       <p class="text-muted-foreground">
-        {known.length === 1 ? '1 country' : `${known.length} countries`}{#if unknown}
-          · {short(unknown)} from unknown locations{/if}
+        {n(known.length, '1 country', '{count} countries')}{#if unknown}
+          {t('· {unknown} from unknown locations', { unknown: short(unknown) })}{/if}
       </p>
     </div>
     <Choice
-      label="Show on the map"
+      label={t('Show on the map')}
       options={[
-        { value: 'requests', label: 'Access' },
-        { value: 'blocked', label: 'Blocked' },
+        { value: 'requests', label: t('Access') },
+        { value: 'blocked', label: t('Blocked') },
       ]}
       bind:value={kind}
     />
@@ -63,7 +64,7 @@
     <div class="relative min-w-0">
       <WorldMap
         {counts}
-        unit={blocked ? 'blocked' : 'requests'}
+        unit={blocked ? t('blocked') : t('requests')}
         {series}
         nameOf={countryName}
         {pings}
@@ -74,26 +75,26 @@
       {#if !data.country_database}
         <div class="absolute inset-0 grid place-items-center p-4">
           <p class="max-w-xs rounded-card border bg-card p-4 text-center shadow-lg">
-            <strong>Add a country database to fill this map.</strong><br />
+            <strong>{t('Add a country database to fill this map.')}</strong><br />
             <span class="text-muted-foreground">
-              Rakitra WAF cannot ship one because of its license.
+              {t('Rakitra WAF cannot ship one because of its license.')}
             </span><br />
             {#if session.can('config:write')}
-              <a href="/protection/access" class="link" onclick={router.follow}>Install a database</a>
+              <a href="/protection/access" class="link" onclick={router.follow}>{t('Install a database')}</a>
             {:else}
-              An admin can install one.
+              {t('An admin can install one.')}
             {/if}
           </p>
         </div>
       {:else if known.length}
         <div class="mt-2 flex items-center gap-2 text-xs/4 text-muted-foreground" aria-hidden="true">
-          Fewer <span class="scale h-1.5 w-24 rounded-full"></span> More
+          {t('Fewer')} <span class="scale h-1.5 w-24 rounded-full"></span> {t('More')}
         </div>
       {/if}
     </div>
     <ol
       class="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4"
-      aria-label="{blocked ? 'Blocked requests' : 'Requests'} by country"
+      aria-label={blocked ? t('Blocked requests by country') : t('Requests by country')}
     >
       {#each known.slice(0, SHOWN) as { code, count } (code)}
         <li
@@ -119,7 +120,7 @@
         </li>
       {:else}
         <li class="text-muted-foreground">
-          {data.country_database ? 'Nothing with a known country yet.' : 'No country data.'}
+          {data.country_database ? t('Nothing with a known country yet.') : t('No country data.')}
         </li>
       {/each}
     </ol>

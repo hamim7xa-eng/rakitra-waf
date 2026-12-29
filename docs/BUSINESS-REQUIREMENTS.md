@@ -134,6 +134,7 @@ Every feature below **must be in the 1.0 release**.
 | EZ-12 | GraphQL protection (depth, complexity) | Limits can be set per application |
 | EZ-13 | AI Advisor: explains what was found and what to do next | Changes nothing by itself. Sees only what the person who asks may see, always masked. Only official providers. Off by default ([plan](AI-ADVISOR.md)) |
 | EZ-14 | Incidents: events of one visitor as an attack chain, with reports in PDF, HTML, and Markdown | Made with fixed rules, without AI. Never blocks by itself. People only see the part about their own applications ([plan](AI-ASSISTANT.md)) |
+| EZ-15 | AI chat: questions in your own words about attacks, visitors, and settings | Only looks, and changes nothing. Sees only what the person who asks may see, always masked. Each conversation belongs to one person. Off by default, and turned on apart from the Advisor ([plan](AI-ASSISTANT.md)) |
 
 ### 6.5 Operations and observability
 

@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crossterm::event::{KeyCode, KeyEvent};
+use rakitra_client::text::same_day;
 use rakitra_client::{Event, EventQuery};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -295,16 +296,12 @@ impl EventTable<'_> {
     pub fn draw(self, list: &mut List, frame: &mut Frame, area: Rect, theme: Theme) {
         /// Narrower than this, the application makes way for the rest.
         const WIDE: u16 = 100;
-        const DAY: i64 = 24 * 60 * 60 * 1000;
         let events = self.events;
-        let today = events.first().map_or(0, |event| event.time) / DAY;
-        let same_day = events.iter().all(|event| event.time / DAY == today);
+        let today = events.first().map_or(0, |event| event.time);
+        let one_day = events.iter().all(|event| same_day(event.time, today));
         let wide = area.width >= WIDE;
         let mut columns = vec![
-            (
-                "TIME UTC",
-                Constraint::Length(if same_day { 8 } else { 11 }),
-            ),
+            ("TIME", Constraint::Length(if one_day { 8 } else { 11 })),
             ("ACTION", Constraint::Length(9)),
             ("WHAT WAS FOUND", Constraint::Fill(6)),
             ("REQUEST", Constraint::Fill(5)),
@@ -315,7 +312,7 @@ impl EventTable<'_> {
             columns.push(("APPLICATION", Constraint::Fill(2)));
         }
         let rows = events.iter().map(|event| {
-            let time = if event.time / DAY == today {
+            let time = if same_day(event.time, today) {
                 clock(event.time)
             } else {
                 super::moment(event.time)

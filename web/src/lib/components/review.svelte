@@ -16,6 +16,8 @@
   import Dialog from '$lib/components/ui/dialog.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import { formatNumber } from '$lib/format';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = {
     title: string;
@@ -38,8 +40,8 @@
     impact,
     impactNote,
     consent = {
-      title: 'Protection is being weakened:',
-      accept: 'I accept this weaker protection',
+      title: t('Protection is being weakened:'),
+      accept: t('I accept this weaker protection'),
     },
     onclose,
     ondone,
@@ -69,7 +71,7 @@
   const confirm = () =>
     attempt(async () => {
       const result = await send({ dry_run: false, accept_loosening: accepted });
-      await ondone([`Version ${result.version} is active.`, ...result.warnings].join(' '));
+      await ondone([t('Version {version} is active.', { version: result.version }), ...result.warnings.map(said)].join(' '));
       onclose();
     });
 </script>
@@ -78,18 +80,17 @@
   <div class="space-y-4">
     {#if plan.diff}
       <p class="text-muted-foreground">
-        These lines change in the configuration. Nothing happens until you choose Apply, and you can
-        go back to an earlier version later.
+        {t('These lines change in the configuration. Nothing happens until you choose Apply, and you can go back to an earlier version later.')}
       </p>
       <Diff text={plan.diff} />
     {:else}
-      <p>Nothing differs from the active configuration.</p>
+      <p>{t('Nothing differs from the active configuration.')}</p>
     {/if}
     {#if plan.loosened.length}
       <Notice kind="warning">
         <p class="font-semibold">{consent.title}</p>
         <ul class="list-disc pl-5">
-          {#each plan.loosened as line (line)}<li>{line}</li>{/each}
+          {#each plan.loosened as line (line)}<li>{said(line)}</li>{/each}
         </ul>
         <label class="mt-2 flex items-center gap-2">
           <input type="checkbox" bind:checked={accepted} />
@@ -97,18 +98,14 @@
         </label>
       </Notice>
     {/if}
-    {#each plan.warnings as line (line)}<Notice kind="warning">{line}</Notice>{/each}
+    {#each plan.warnings as line (line)}<Notice kind="warning">{said(line)}</Notice>{/each}
     {#if replay}
       <div role="status" class="rounded-card border p-3">
         {#if replay.examined === 0}
-          No requests were recorded in the last 24 hours.
+          {t('No requests were recorded in the last 24 hours.')}
         {:else}
           <p>
-            Out of {formatNumber(replay.examined)} requests recorded in the last 24 hours:
-            {formatNumber(replay.newly_blocked)} would be newly blocked,
-            {formatNumber(replay.newly_allowed)} would get through,
-            {formatNumber(replay.newly_flagged)} would be newly flagged.
-            {impactNote}
+            {t('Out of {examined} requests recorded in the last 24 hours: {newly_blocked} would be newly blocked, {newly_allowed} would get through, {newly_flagged} would be newly flagged. {impactNote}', { examined: formatNumber(replay.examined), newly_blocked: formatNumber(replay.newly_blocked), newly_allowed: formatNumber(replay.newly_allowed), newly_flagged: formatNumber(replay.newly_flagged), impactNote })}
           </p>
           {#if replay.samples.length}
             <ul class="mt-2 max-h-48 space-y-1 overflow-y-auto">
@@ -122,7 +119,7 @@
           {/if}
           {#if replay.allowed_attacks}
             <p class="text-danger">
-              ✕ {formatNumber(replay.allowed_attacks)} of them were marked as attacks.
+              {t('✕ {allowed_attacks} of them were marked as attacks.', { allowed_attacks: formatNumber(replay.allowed_attacks) })}
             </p>
           {/if}
         {/if}
@@ -134,13 +131,13 @@
     <div class="flex flex-wrap justify-end gap-2">
       {#if impact && plan.diff}
         <Button variant="outline" class="mr-auto" disabled={busy} onclick={tryOut}>
-          Preview impact
+          {t('Preview impact')}
         </Button>
       {/if}
-      <Button variant="outline" onclick={onclose}>Cancel</Button>
+      <Button variant="outline" onclick={onclose}>{t('Cancel')}</Button>
       <Button
         disabled={busy || !plan.diff || (plan.loosened.length > 0 && !accepted)}
-        onclick={confirm}>Apply</Button
+        onclick={confirm}>{t('Apply')}</Button
       >
     </div>
   </div>

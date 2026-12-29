@@ -5,6 +5,7 @@
   import CopyButton from '$lib/components/copy-button.svelte';
   import Button from '$lib/components/ui/button.svelte';
   import Dialog from '$lib/components/ui/dialog.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = { title: string; secret: string; about: string; onclose: () => void; children?: Snippet };
   let { title, secret, about, onclose, children }: Props = $props();
@@ -15,9 +16,9 @@
     <p>{about}</p>
     <div class="flex flex-wrap items-center gap-3 rounded-control border bg-background p-3">
       <p class="min-w-0 flex-1 basis-56 font-mono text-xs/5 break-all select-all">{secret}</p>
-      <CopyButton text={secret} label="Copy" />
+      <CopyButton text={secret} label={t('Copy')} />
     </div>
     {@render children?.()}
-    <div class="flex justify-end"><Button onclick={onclose}>I have saved it</Button></div>
+    <div class="flex justify-end"><Button onclick={onclose}>{t('I have saved it')}</Button></div>
   </div>
 </Dialog>

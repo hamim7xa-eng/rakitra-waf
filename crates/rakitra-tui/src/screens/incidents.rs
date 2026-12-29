@@ -13,6 +13,7 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::Line;
 
+use super::chat::ChatView;
 use super::event::EventView;
 use super::events::Events;
 use super::{PERIODS, moment};
@@ -148,7 +149,7 @@ impl Screen for Incidents {
         };
         let columns = [
             ("SEVERITY", Constraint::Length(10)),
-            ("LAST UTC", Constraint::Length(11)),
+            ("LAST", Constraint::Length(11)),
             ("IP", Constraint::Length(15)),
             ("FROM", Constraint::Length(4)),
             ("STAGES", Constraint::Fill(4)),
@@ -195,24 +196,14 @@ impl IncidentView {
     /// Asks for a format and a file, and writes a report that only this person can read.
     fn report(&self, cx: &mut Cx) {
         let id = self.id.clone();
-        let form = Form::default()
-            .choice("Format", "", FORMATS, "pdf")
-            .text(
-                "File",
-                "A new file on this computer. The ending is added.",
-                &format!("incident-report-{id}"),
-            )
-            .text("UTC offset", "Hours, e.g. 7 for UTC+07:00.", "0");
+        let form = Form::default().choice("Format", "", FORMATS, "pdf").text(
+            "File",
+            "A new file on this computer. The ending is added.",
+            &format!("incident-report-{id}"),
+        );
         cx.push(FormWindow::new("Report", form, move |form, cx| {
             let format = form.get("Format").to_owned();
             let path = format!("{}.{format}", form.needs("File")?);
-            let hours: i32 = form
-                .get("UTC offset")
-                .trim()
-                .parse()
-                .ok()
-                .filter(|hours| (-12..=14).contains(hours))
-                .ok_or("UTC offset: a whole number from -12 to 14")?;
             let id = id.clone();
             let about = format!("The report is written to {path}. It holds IPs and addresses.");
             cx.push(Review::act("Report", "", about, async move |client| {
@@ -221,9 +212,7 @@ impl IncidentView {
                     report.extend_from_slice(bytes);
                     Ok(())
                 };
-                client
-                    .incident_report(&id, &format, hours * 60, take)
-                    .await?;
+                client.incident_report(&id, &format, take).await?;
                 let mut file = crate::new_file(Path::new(&path)).map_err(ClientError::Write)?;
                 std::io::Write::write_all(&mut file, &report).map_err(ClientError::Write)?;
                 Ok(Done {
@@ -284,6 +273,7 @@ impl Screen for IncidentView {
             ("Enter", "open event"),
             ("r", "report"),
             ("e", "all events"),
+            ("i", "ask the AI chat"),
             ("/", "search"),
         ]
     }
@@ -311,6 +301,10 @@ impl Screen for IncidentView {
         }
         match key.code {
             KeyCode::Char('r') => self.report(cx),
+            // Only a text to begin with. Nothing is sent before the person presses Enter.
+            KeyCode::Char('i') => {
+                cx.push(ChatView::new(&format!("What happened in {}?", self.id)));
+            }
             KeyCode::Char('e') => cx.push(Events::with(EventQuery {
                 incident: Some(self.id.clone()),
                 ..EventQuery::default()
@@ -340,7 +334,7 @@ impl Screen for IncidentView {
             Layout::vertical([Constraint::Length(tall), Constraint::Fill(1)]).areas(area);
         frame.render_widget(ratatui::widgets::Paragraph::new(lines), top);
         let columns = [
-            ("TIME UTC", Constraint::Length(11)),
+            ("TIME", Constraint::Length(11)),
             ("STAGE", Constraint::Length(18)),
             ("WHAT WAS FOUND", Constraint::Fill(3)),
             ("FIRST REQUEST", Constraint::Fill(3)),

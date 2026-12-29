@@ -2,6 +2,8 @@
 import { api, ask, type Schemas } from './api/client';
 import { ruleTitle } from './events';
 import { session } from './session.svelte';
+import { nameLocale } from './i18n';
+import { said } from './server-text';
 
 /** Names for the ids of rules. Pages work without them, for people who may not see rules. */
 export class RuleTitles {
@@ -20,7 +22,9 @@ export class RuleTitles {
   }
 
   of = (id: string) => ruleTitle(id, this.rules);
+  /** With the name that a rule had back then, when it is known. */
+  named = (id: string, name?: string | null) => (name ? said(name) : this.of(id));
   /** `SQL injection and XSS` */
   all = (ids: string[]) =>
-    new Intl.ListFormat('en').format(new Set(ids.map((id) => this.of(id))));
+    new Intl.ListFormat(nameLocale).format(new Set(ids.map((id) => this.of(id))));
 }

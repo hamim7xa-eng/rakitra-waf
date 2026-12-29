@@ -5,7 +5,9 @@ import House from "@lucide/svelte/icons/house";
 import Server from "@lucide/svelte/icons/server";
 import Settings from "@lucide/svelte/icons/settings";
 import Shield from "@lucide/svelte/icons/shield";
+import Sparkles from "@lucide/svelte/icons/sparkles";
 import type { Component } from "svelte";
+import { t } from './i18n';
 
 export type Page = {
   path: string;
@@ -14,6 +16,8 @@ export type Page = {
   scope?: string;
   /** Loaded when it is opened (UI-05). Absent when it does not exist yet. */
   load?: () => Promise<{ default: Component }>;
+  /** Fills the window and scrolls by itself. */
+  full?: boolean;
 };
 
 type Section = {
@@ -29,159 +33,173 @@ type Section = {
 export const navigation: Section[] = [
   {
     path: "/",
-    label: "Home",
+    label: t('Home'),
     icon: House,
     pages: [
       {
         path: "/",
-        label: "Home",
+        label: t('Home'),
         load: () => import("../pages/home.svelte"),
       },
     ],
   },
   {
+    path: "/chat",
+    label: t('AI chat'),
+    icon: Sparkles,
+    pages: [
+      {
+        path: "/chat",
+        label: t('AI chat'),
+        scope: "advisor:chat",
+        load: () => import("../pages/chat.svelte"),
+        full: true,
+      },
+    ],
+  },
+  {
     path: "/apps",
-    label: "Applications",
+    label: t('Applications'),
     icon: AppWindow,
     pages: [
       {
         path: "/apps",
-        label: "Applications",
+        label: t('Applications'),
         scope: "apps:read",
         load: () => import("../pages/apps.svelte"),
       },
     ],
     detail: {
       path: "/apps/",
-      label: "Applications",
+      label: t('Applications'),
       scope: "apps:read",
       load: () => import("../pages/app-detail.svelte"),
     },
   },
   {
     path: "/activity",
-    label: "Activity",
+    label: t('Activity'),
     icon: Activity,
     pages: [
       {
         path: "/activity",
-        label: "Events",
+        label: t('Events'),
         scope: "events:read",
         load: () => import("../pages/event.svelte"),
       },
       {
         path: "/activity/incidents",
-        label: "Incidents",
+        label: t('Incidents'),
         scope: "events:read",
         load: () => import("../pages/incidents.svelte"),
       },
       {
         path: "/activity/false-positive",
-        label: "Blocked by mistake?",
+        label: t('Blocked by mistake?'),
         scope: "events:read",
         load: () => import("../pages/false-positive.svelte"),
       },
       {
         path: "/activity/exceptions",
-        label: "Exceptions",
+        label: t('Exceptions'),
         scope: "exceptions:read",
         load: () => import("../pages/exceptions.svelte"),
       },
       {
         path: "/activity/statistics",
-        label: "Statistics",
+        label: t('Statistics'),
         scope: "events:read",
         load: () => import("../pages/statistics.svelte"),
       },
     ],
     detail: {
       path: "/activity/incidents/",
-      label: "Incidents",
+      label: t('Incidents'),
       scope: "events:read",
       load: () => import("../pages/incident-detail.svelte"),
     },
   },
   {
     path: "/protection",
-    label: "Protection",
+    label: t('Protection'),
     icon: Shield,
     pages: [
       {
         path: "/protection",
-        label: "Rules",
+        label: t('Rules'),
         scope: "rules:read",
         load: () => import("../pages/rules.svelte"),
       },
       {
         path: "/protection/access",
-        label: "IPs and countries",
+        label: t('IPs and countries'),
         scope: "access:read",
         load: () => import("../pages/access.svelte"),
       },
       {
         path: "/protection/api",
-        label: "API protection",
+        label: t('API protection'),
         scope: "config:read",
         load: () => import("../pages/api-schema.svelte"),
       },
       {
         path: "/protection/readiness",
-        label: "Ready to block?",
+        label: t('Ready to block?'),
         scope: "apps:read",
         load: () => import("../pages/readiness.svelte"),
       },
       {
         path: "/protection/replay",
-        label: "Try a change",
+        label: t('Try a change'),
         scope: "replay",
         load: () => import("../pages/replay.svelte"),
       },
       {
         path: "/protection/packages",
-        label: "Rule packages",
+        label: t('Rule packages'),
         scope: "config:read",
         load: () => import("../pages/packages.svelte"),
       },
     ],
     detail: {
       path: "/protection/rules/",
-      label: "Rules",
+      label: t('Rules'),
       scope: "config:read",
       load: () => import("../pages/rule-detail.svelte"),
     },
   },
   {
     path: "/server",
-    label: "Server",
+    label: t('Server'),
     icon: Server,
     pages: [
       {
         path: "/server",
-        label: "Security check",
+        label: t('Security check'),
         scope: "doctor:read",
         load: () => import("../pages/doctor.svelte"),
       },
       {
         path: "/server/cluster",
-        label: "Servers",
+        label: t('Servers'),
         scope: "config:read",
         load: () => import("../pages/cluster.svelte"),
       },
       {
         path: "/server/metrics",
-        label: "Monitoring",
+        label: t('Monitoring'),
         scope: "config:write",
         load: () => import("../pages/metrics.svelte"),
       },
       {
         path: "/server/backup",
-        label: "Backup",
+        label: t('Backup'),
         scope: "backup:write",
         load: () => import("../pages/backup.svelte"),
       },
       {
         path: "/server/updates",
-        label: "Updates",
+        label: t('Updates'),
         scope: "update:write",
         load: () => import("../pages/updates.svelte"),
       },
@@ -189,53 +207,58 @@ export const navigation: Section[] = [
   },
   {
     path: "/settings",
-    label: "Settings",
+    label: t('Settings'),
     icon: Settings,
     pages: [
       {
         path: "/settings",
-        label: "My account",
+        label: t('My account'),
         load: () => import("../pages/account.svelte"),
       },
       {
+        path: "/settings/language",
+        label: t('Language and time'),
+        load: () => import("../pages/language.svelte"),
+      },
+      {
         path: "/settings/users",
-        label: "Users",
+        label: t('Users'),
         scope: "accounts:write",
         load: () => import("../pages/users.svelte"),
       },
       {
         path: "/settings/token",
-        label: "API tokens",
+        label: t('API tokens'),
         scope: "accounts:write",
         load: () => import("../pages/token.svelte"),
       },
       {
         path: "/settings/notifications",
-        label: "Notifications",
+        label: t('Notifications'),
         scope: "config:write",
         load: () => import("../pages/notifications.svelte"),
       },
       {
         path: "/settings/advisor",
-        label: "AI Advisor",
+        label: t('AI Advisor'),
         scope: "config:write",
         load: () => import("../pages/advisor.svelte"),
       },
       {
         path: "/settings/data",
-        label: "Data and privacy",
+        label: t('Data and privacy'),
         scope: "config:write",
         load: () => import("../pages/data.svelte"),
       },
       {
         path: "/settings/configuration",
-        label: "Configuration",
+        label: t('Configuration'),
         scope: "config:read",
         load: () => import("../pages/configuration.svelte"),
       },
       {
         path: "/settings/audit",
-        label: "Audit log",
+        label: t('Audit log'),
         scope: "audit:read",
         load: () => import("../pages/audit.svelte"),
       },

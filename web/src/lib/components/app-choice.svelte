@@ -2,6 +2,7 @@
 <!-- Which applications a person may use: all, or only some. -->
 <script lang="ts">
   import Choice from '$lib/components/ui/choice.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = {
     /** All applications that exist. */
@@ -16,13 +17,13 @@
 </script>
 
 <div class="space-y-3">
-  <p class="font-semibold" aria-hidden="true">For which applications?</p>
+  <p class="font-semibold" aria-hidden="true">{t('For which applications?')}</p>
   <div class="w-fit">
     <Choice
-      label="For which applications?"
+      label={t('For which applications?')}
       options={[
-        { value: 'all', label: 'All of them' },
-        { value: 'some', label: 'Only some' },
+        { value: 'all', label: t('All of them') },
+        { value: 'some', label: t('Only some') },
       ]}
       bind:value={reach}
     />
@@ -33,16 +34,16 @@
         <label class="flex items-center gap-2 wrap-anywhere">
           <input type="checkbox" value={name} bind:group={chosen} />
           {name}
-          {#if !names.includes(name)}<span class="text-muted-foreground">(removed)</span>{/if}
+          {#if !names.includes(name)}<span class="text-muted-foreground">{t('(removed)')}</span>{/if}
         </label>
       {/each}
     </div>
     <p class="text-muted-foreground">
       {chosen.length
-        ? 'They do not see the others, or anything about the whole server.'
-        : 'Choose at least one application.'}
+        ? t('They do not see the others, or anything about the whole server.')
+        : t('Choose at least one application.')}
     </p>
   {:else}
-    <p class="text-muted-foreground">Also applications that you add later.</p>
+    <p class="text-muted-foreground">{t('Also applications that you add later.')}</p>
   {/if}
 </div>

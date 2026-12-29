@@ -14,6 +14,7 @@
   import Methods from '$lib/components/ui/methods.svelte';
   import Section from '$lib/components/ui/section.svelte';
   import Switch from '$lib/components/ui/switch.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = { settings: Settings; extras: Extras };
   let { settings = $bindable(), extras = $bindable() }: Props = $props();
@@ -78,22 +79,22 @@
 
 <Section
   icon={Bot}
-  title="Browser check"
-  about="The visitor's browser solves a short calculation before it may continue. People hardly notice it. Programs without JavaScript do not get through."
+  title={t('Browser check')}
+  about={t("The visitor's browser solves a short calculation before it may continue. People hardly notice it. Programs without JavaScript do not get through.")}
 >
   {#snippet action()}
-    <Switch bare label="Browser check" checked={!!settings.challenge} onchange={challenge} />
+    <Switch bare label={t('Browser check')} checked={!!settings.challenge} onchange={challenge} />
   {/snippet}
   {#if settings.challenge}
     <ModeChoice bind:value={settings.challenge.mode} />
     {@render pick(
-      'Who is checked',
+      t('Who is checked'),
       settings.challenge.when === 'always'
-        ? 'Every visitor, once per period. Also stops search engines and apps.'
-        : 'Only visitors that a rule, a limit, or their behavior made suspicious.',
+        ? t('Every visitor, once per period. Also stops search engines and apps.')
+        : t('Only visitors that a rule, a limit, or their behavior made suspicious.'),
       [
-        ['suspicious', 'Suspicious visitors'],
-        ['always', 'Everyone'],
+        ['suspicious', t('Suspicious visitors')],
+        ['always', t('Everyone')],
       ],
       settings.challenge.when,
       (value) => {
@@ -101,12 +102,12 @@
       },
     )}
     {@render pick(
-      'Difficulty',
-      'Harder costs bots more, but old phones take longer too.',
+      t('Difficulty'),
+      t('Harder costs bots more, but old phones take longer too.'),
       [
-        ['low', 'Light'],
-        ['medium', 'Medium'],
-        ['high', 'Heavy'],
+        ['low', t('Light#difficulty')],
+        ['medium', t('Medium')],
+        ['high', t('Heavy')],
       ],
       settings.challenge.difficulty,
       (value) => {
@@ -115,29 +116,29 @@
     )}
     <div class="grid gap-4 sm:grid-cols-2">
       <Field
-        label="Page"
-        hint="/* means every page."
+        label={t('Page')}
+        hint={t('/* means every page.')}
         required
         bind:value={settings.challenge.path}
       />
       <Amount
-        label="Do not ask again for"
+        label={t('Do not ask again for')}
         kind="time"
         bind:value={settings.challenge.valid_seconds}
       />
     </div>
     <Switch
-      label="Use a CAPTCHA instead"
-      hint="From another company, with an account of your own. If it cannot be reached, the calculation takes its place."
+      label={t('Use a CAPTCHA instead')}
+      hint={t('From another company, with an account of your own. If it cannot be reached, the calculation takes its place.')}
       checked={!!settings.challenge.captcha}
       onchange={captcha}
     />
     {#if settings.challenge.captcha}
       {@render pick(
-        'Provider',
-        'Create a site there first. It gives you the two keys below.',
+        t('Provider'),
+        t('Create a site there first. It gives you the two keys below.'),
         [
-          ['turnstile', 'Turnstile'],
+          ['turnstile', t('Turnstile')],
           ['hcaptcha', 'hCaptcha'],
           ['recaptcha', 'reCAPTCHA'],
         ],
@@ -149,18 +150,18 @@
       )}
       <div class="grid gap-4 sm:grid-cols-2">
         <Field
-          label="Site key"
-          hint="Visitors can see this one."
+          label={t('Site key')}
+          hint={t('Visitors can see this one.')}
           required
           bind:value={settings.challenge.captcha.site_key}
         />
         <Field
-          label="Secret key"
+          label={t('Secret key')}
           type="password"
           autocomplete="off"
           hint={settings.challenge.captcha.secret_file
-            ? 'Already saved. Fill in to replace it.'
-            : 'Stored on the server and never shown again.'}
+            ? t('Already saved. Fill in to replace it.')
+            : t('Stored on the server and never shown again.')}
           bind:value={
             () => extras.secrets.captcha_secret ?? '',
             (value) => (extras.secrets.captcha_secret = value || null)
@@ -173,42 +174,42 @@
 
 <Section
   icon={ScanEye}
-  title="Suspicious behavior"
-  about="Recognizes visitors who cause many errors, such as scanners that try hundreds of addresses that do not exist."
+  title={t('Suspicious behavior')}
+  about={t('Recognizes visitors who cause many errors, such as scanners that try hundreds of addresses that do not exist.')}
 >
   {#snippet action()}
-    <Switch bare label="Suspicious behavior" checked={!!settings.behavior} onchange={behavior} />
+    <Switch bare label={t('Suspicious behavior')} checked={!!settings.behavior} onchange={behavior} />
   {/snippet}
   {#if settings.behavior}
     <ModeChoice bind:value={settings.behavior.mode} />
     <div class="grid gap-4 sm:grid-cols-2">
       <Field
-        label="Pages that do not exist (404)"
-        hint="How many one address may ask for. 0 does not count them."
+        label={t('Pages that do not exist (404)')}
+        hint={t('How many one address may ask for. 0 does not count them.')}
         type="number"
         min="0"
         required
         bind:value={settings.behavior.not_found}
       />
       <Field
-        label="Other errors"
-        hint="How many one address may cause. 0 does not count them."
+        label={t('Other errors')}
+        hint={t('How many one address may cause. 0 does not count them.')}
         type="number"
         min="0"
         required
         bind:value={settings.behavior.errors}
       />
-      <Amount label="Within" kind="time" bind:value={settings.behavior.seconds} />
-      <Amount label="Stop the visitor for" kind="time" bind:value={settings.behavior.block_seconds} />
+      <Amount label={t('Within')} kind="time" bind:value={settings.behavior.seconds} />
+      <Amount label={t('Stop the visitor for')} kind="time" bind:value={settings.behavior.block_seconds} />
     </div>
     {@render pick(
-      'What happens then',
+      t('What happens then'),
       settings.behavior.action === 'challenge'
-        ? 'The visitor has to pass the browser check.'
-        : 'All requests from that address are refused.',
+        ? t('The visitor has to pass the browser check.')
+        : t('All requests from that address are refused.'),
       [
-        ['block', 'Refuse'],
-        ['challenge', 'Check the browser'],
+        ['block', t('Refuse')],
+        ['challenge', t('Check the browser')],
       ],
       settings.behavior.action,
       (value) => {
@@ -220,24 +221,24 @@
 
 <Section
   icon={Hourglass}
-  title="Waiting room"
-  about="Lets in a limited number of visitors at once and shows the others a queue. For sales and other busy moments. Only works in Protect mode."
+  title={t('Waiting room')}
+  about={t('Lets in a limited number of visitors at once and shows the others a queue. For sales and other busy moments. Only works in Protect mode.')}
 >
   {#snippet action()}
-    <Switch bare label="Waiting room" checked={!!settings.waiting_room} onchange={room} />
+    <Switch bare label={t('Waiting room')} checked={!!settings.waiting_room} onchange={room} />
   {/snippet}
   {#if settings.waiting_room}
     <div class="grid gap-4 sm:grid-cols-2">
       <Field
-        label="Visitors at the same time"
+        label={t('Visitors at the same time')}
         type="number"
         min="1"
         required
         bind:value={settings.waiting_room.max_visitors}
       />
       <Amount
-        label="Give up a place after"
-        hint="Without any request from that visitor."
+        label={t('Give up a place after')}
+        hint={t('Without any request from that visitor.')}
         kind="time"
         bind:value={settings.waiting_room.session_seconds}
       />
@@ -247,22 +248,22 @@
 
 <Section
   icon={Repeat}
-  title="One-time requests"
-  about="A request works only once, so someone who copies it cannot send it again. For payments and similar forms. Start in Detect mode: pages that send many requests at once may be refused."
+  title={t('One-time requests')}
+  about={t('A request works only once, so someone who copies it cannot send it again. For payments and similar forms. Start in Detect mode: pages that send many requests at once may be refused.')}
 >
   {#snippet action()}
-    <Switch bare label="One-time requests" checked={!!settings.anti_replay} onchange={replay} />
+    <Switch bare label={t('One-time requests')} checked={!!settings.anti_replay} onchange={replay} />
   {/snippet}
   {#if settings.anti_replay}
     <ModeChoice bind:value={settings.anti_replay.mode} />
     <div class="grid gap-4 sm:grid-cols-2">
       <Field
-        label="Page"
-        hint="For example /pay."
+        label={t('Page')}
+        hint={t('For example /pay.')}
         required
         bind:value={settings.anti_replay.path}
       />
-      <Amount label="Valid for" kind="time" bind:value={settings.anti_replay.valid_seconds} />
+      <Amount label={t('Valid for')} kind="time" bind:value={settings.anti_replay.valid_seconds} />
     </div>
     <Methods bind:value={settings.anti_replay.methods} />
   {/if}
@@ -270,24 +271,24 @@
 
 <Section
   icon={Shuffle}
-  title="Changing pages"
-  about="Serves pages in a different form on every visit, which makes copying them harder. Search engines cannot read them either, so do not use it for pages that people should find."
+  title={t('Changing pages')}
+  about={t('Serves pages in a different form on every visit, which makes copying them harder. Search engines cannot read them either, so do not use it for pages that people should find.')}
 >
   {#snippet action()}
-    <Switch bare label="Changing pages" checked={!!settings.dynamic} onchange={dynamic} />
+    <Switch bare label={t('Changing pages')} checked={!!settings.dynamic} onchange={dynamic} />
   {/snippet}
   {#if settings.dynamic}
     <Field
-      label="Page"
-      hint="/* means every page."
+      label={t('Page')}
+      hint={t('/* means every page.')}
       required
       class="max-w-md"
       bind:value={settings.dynamic.path}
     />
-    <Switch label="Change the HTML" bind:checked={settings.dynamic.html} />
+    <Switch label={t('Change the HTML')} bind:checked={settings.dynamic.html} />
     <Switch
-      label="Change the JavaScript"
-      hint="Only for classic scripts. Module scripts stop working."
+      label={t('Change the JavaScript')}
+      hint={t('Only for classic scripts. Module scripts stop working.')}
       bind:checked={settings.dynamic.js}
     />
   {/if}

@@ -6,8 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
+- The web panel and its reports in Indonesian, Chinese, Russian, and Hindi, next to English. The language of reports is a choice of its own (Settings, Language and time). The command line, the TUI, and the documentation stay in English.
+- Times in the panel, command line, TUI, and reports are in the time zone of the person who reads them. Choose another one in the panel, or with `--time-zone` or `RAKITRA_WAF_TIME_ZONE`. The server, its data, JSON output, and the API stay in UTC.
+- The menu of the panel can be made narrow, and shows the version at the bottom. The conversations of the AI chat are now on the right, and closed at first.
+- AI chat: ask in your own words what happened, such as "Which attacks were not blocked today?". It has its own menu in the panel, is under Activity in the TUI, and works with `rakitra-waf chat`. It looks things up, shows every look, and points to facts. It cannot change anything, only sees what you may see, and only you can read your conversations. It uses the company and key of the AI Advisor, and is off until an administrator turns it on. Tokens can get the right `advisor:chat`. No real model was measured yet. The database is upgraded.
 - Incidents: suspicious requests of one visitor are put together, so that you see how far an attack went, from looking around to leaking data. Under Activity in the panel and TUI, and with `rakitra-waf incident list` and `incident show`. They are made with fixed rules, without AI, and never block anything by themselves. The database is upgraded, and events from before the upgrade are included.
-- Reports of an incident as PDF, HTML, or Markdown, in plain English, with what to do now (`rakitra-waf incident report ID --output report.pdf`).
+- Reports of an incident as PDF, HTML, or Markdown, in plain words, with what to do now (`rakitra-waf incident report ID --output report.pdf`).
 - `--incident` for `events list` and `events export`.
 - AI Advisor: "Was this a real visitor?" on an event and in "Blocked by mistake?". A language model of OpenAI, Anthropic, Google Cloud, or DeepSeek explains what it thinks, with your own API key. It is off by default, sensitive data is masked before it leaves the server, and it cannot change anything. `deepseek-flash` was measured with made-up cases ([results](docs/AI-ADVISOR.md#results)). The database is upgraded, and a copy of the old one is kept.
 - "What should I do first?" on Home and the security check, with `rakitra-waf advisor next`, and with `i` in the TUI. The AI Advisor puts open tasks in order and says why. Rakitra WAF makes the list of tasks and decides what is urgent.

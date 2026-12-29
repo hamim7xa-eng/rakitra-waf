@@ -7,16 +7,17 @@
   import Pause from '@lucide/svelte/icons/pause';
   import Play from '@lucide/svelte/icons/play';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
+  import { t } from '$lib/i18n';
 
   // Two requests per lane, half a cycle apart, so they never overlap.
   // `start` is the part of the cycle that has already passed when the page opens.
   const requests = [
     { lane: 0, start: 0.7, request: 'GET /products' },
-    { lane: 0, start: 0.2, request: "GET /?id=1' OR 1=1", attack: 'SQL injection' },
-    { lane: 1, start: 0.45, request: 'GET /../etc/passwd', attack: 'Path traversal' },
+    { lane: 0, start: 0.2, request: "GET /?id=1' OR 1=1", attack: t('SQL injection') },
+    { lane: 1, start: 0.45, request: 'GET /../etc/passwd', attack: t('Path traversal') },
     { lane: 1, start: 0.95, request: 'POST /checkout' },
     { lane: 2, start: 0.83, request: 'GET /blog/launch' },
-    { lane: 2, start: 0.33, request: 'GET /?q=<script>', attack: 'Cross-site script' },
+    { lane: 2, start: 0.33, request: 'GET /?q=<script>', attack: t('Cross-site script') },
     { lane: 3, start: 0.58, request: 'POST /api/orders' },
     { lane: 3, start: 0.08, request: 'GET /pricing' },
   ];
@@ -59,21 +60,21 @@
         </span>
       </span>
     {/each}
-    <span class="label left-10">Internet</span>
+    <span class="label left-10">{t('Internet')}</span>
     <span class="shield"><ShieldCheck class="size-7" /></span>
-    <span class="label right-10">Your app</span>
+    <span class="label right-10">{t('Your app')}</span>
   </div>
   <figcaption class="mt-3 flex items-center justify-between px-10 text-xs/4 text-muted-foreground">
-    Example traffic
+    {t('Example traffic')}
     <button
       type="button"
       class="-mr-3 inline-flex min-h-8 items-center gap-2 rounded-control px-3 font-semibold transition-colors hover:text-foreground"
       onclick={toggle}
     >
       {#if paused}
-        <Play class="size-3" aria-hidden="true" /> Play animation
+        <Play class="size-3" aria-hidden="true" /> {t('Play animation')}
       {:else}
-        <Pause class="size-3" aria-hidden="true" /> Pause animation
+        <Pause class="size-3" aria-hidden="true" /> {t('Pause animation')}
       {/if}
     </button>
   </figcaption>

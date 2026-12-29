@@ -20,7 +20,7 @@ mod trial;
 mod upstream;
 mod validate;
 
-pub use advisor::{AdvisorConfig, AdvisorProvider};
+pub use advisor::{AdvisorConfig, AdvisorProvider, ChatConfig, ChatMode};
 pub use api::{
     ApiConfig, FeedsConfig, GraphQlConfig, GrpcConfig, PatchFeedConfig, RuleSetConfig,
     SchemaConfig, ThreatFeedConfig, WebSocketConfig,

@@ -13,7 +13,9 @@ use rakitra_client::{
     Judgement, NewException, Plan, ReplayRequest, Rollback, VersionDetail,
 };
 
-pub(crate) use rakitra_client::text::{date, describe_replay, hits, hours, one_line, printable};
+pub(crate) use rakitra_client::text::{
+    date, describe_replay, hits, hours, localize, one_line, printable,
+};
 
 use crate::{Server, ask, print, run};
 
@@ -515,7 +517,9 @@ pub fn false_positives(command: &FalsePositiveCommand) -> Result<bool> {
         verdict: verdict.into(),
     };
     let done = ask(server, async |client| client.judge(id, &judgement).await)?;
-    print(server, &done, |out| writeln!(out, "{}", done.message))?;
+    print(server, &done, |out| {
+        writeln!(out, "{}", localize(&done.message))
+    })?;
     Ok(true)
 }
 
@@ -551,7 +555,9 @@ pub fn exceptions(command: &ExceptionCommand) -> Result<bool> {
             (done, server)
         }
     };
-    print(server, &done, |out| writeln!(out, "{}", done.message))?;
+    print(server, &done, |out| {
+        writeln!(out, "{}", localize(&done.message))
+    })?;
     Ok(true)
 }
 
@@ -896,7 +902,7 @@ fn describe_finding(out: &mut dyn Write, finding: &Finding) -> io::Result<()> {
         ("Fix", &finding.fix),
     ];
     for (name, text) in parts.into_iter().filter(|(_, text)| !text.is_empty()) {
-        writeln!(out, "    {name:<9}  {}", one_line(text))?;
+        writeln!(out, "    {name:<9}  {}", localize(&one_line(text)))?;
     }
     Ok(())
 }

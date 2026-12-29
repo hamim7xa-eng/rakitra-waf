@@ -10,6 +10,8 @@
   import Load from '$lib/components/ui/load.svelte';
   import { formatTime } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   const SEEN = 'rakitra-waf-alerts-seen';
   const alerts = new Resource(() => ask(api.GET('/api/v1/alerts')));
@@ -50,7 +52,7 @@
 <Button
   variant="ghost"
   class="px-2.5 font-normal"
-  aria-label={fresh ? `Notifications, ${fresh} new` : 'Notifications'}
+  aria-label={fresh ? t('Notifications, {fresh} new', { fresh }) : t('Notifications')}
   onclick={show}
 >
   <BellIcon size={18} aria-hidden="true" />
@@ -58,8 +60,8 @@
 </Button>
 
 {#if open}
-  <Dialog title="Notifications" onclose={close} drawer>
-    <Load resource={alerts} empty="No notifications since the service started.">
+  <Dialog title={t('Notifications')} onclose={close} drawer>
+    <Load resource={alerts} empty={t('No notifications since the service started.')}>
       {#snippet children(list)}
         <ul class="divide-y">
           {#each list as alert, index (index)}
@@ -68,7 +70,7 @@
                 <Badge name={badge(alert.kind === 'block' ? 'blocked' : alert.kind)} />
                 {formatTime(alert.time)}
               </p>
-              <p class="wrap-anywhere">{alert.text}</p>
+              <p class="wrap-anywhere">{said(alert.text)}</p>
             </li>
           {/each}
         </ul>

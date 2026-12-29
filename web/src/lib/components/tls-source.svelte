@@ -11,6 +11,8 @@
   import Card from '$lib/components/ui/card.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import Option from '$lib/components/ui/option.svelte';
+  import { t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
 
   type Props = {
     tls: Settings['tls'];
@@ -28,15 +30,15 @@
     {
       value: 'acme' as const,
       icon: Lock,
-      title: options.acme ? 'Automatic (ACME)' : "Automatic (Let's Encrypt)",
-      text: 'Free. Rakitra WAF requests the certificate and renews it for you.',
+      title: options.acme ? t('Automatic (ACME)') : t("Automatic (Let's Encrypt)"),
+      text: t('Free. Rakitra WAF requests the certificate and renews it for you.'),
       possible: options.https && options.http,
     },
     {
       value: 'upload' as const,
       icon: Upload,
-      title: 'Upload a certificate',
-      text: 'You already have a certificate and its private key. You also replace it before it expires.',
+      title: t('Upload a certificate'),
+      text: t('You already have a certificate and its private key. You also replace it before it expires.'),
       possible: options.https,
     },
     ...(files
@@ -44,8 +46,8 @@
           {
             value: 'files' as const,
             icon: FileKey,
-            title: 'Files on the server',
-            text: 'Another program, such as certbot, keeps the files up to date.',
+            title: t('Files on the server'),
+            text: t('Another program, such as certbot, keeps the files up to date.'),
             possible: options.https,
           },
         ]
@@ -53,8 +55,8 @@
     {
       value: 'none' as const,
       icon: LockOpen,
-      title: 'No HTTPS',
-      text: 'Only for tests, or when a CDN in front already takes care of HTTPS.',
+      title: t('No HTTPS'),
+      text: t('Only for tests, or when a CDN in front already takes care of HTTPS.'),
       possible: true,
     },
   ]);
@@ -86,7 +88,7 @@
 </script>
 
 <fieldset>
-  <legend class="sr-only">Certificate</legend>
+  <legend class="sr-only">{t('Certificate')}</legend>
   <div class="grid gap-3">
     {#each sources as { value, icon, title, text, possible } (value)}
       <Option
@@ -94,7 +96,7 @@
         name="source"
         {title}
         {text}
-        tag={value === 'acme' && possible ? 'Recommended' : undefined}
+        tag={value === 'acme' && possible ? t('Recommended') : undefined}
         checked={source === value}
         disabled={!possible && source !== value}
         onselect={() => choose(value)}
@@ -104,30 +106,26 @@
 </fieldset>
 {#if !options.https}
   <Notice kind="warning">
-    The proxy does not accept HTTPS yet, so only "No HTTPS" can be chosen. To change that, set
-    <code class="font-mono text-xs/4">proxy.listen_tls</code>, for example to 0.0.0.0:443, in Settings,
-    Configuration. Then restart the rakitra-waf service. You can add HTTPS to this application later.
+    <Say text={t('The proxy does not accept HTTPS yet, so only “No HTTPS” can be chosen. To change that, set <code>proxy.listen_tls</code>, for example to 0.0.0.0:443, in Settings, Configuration. Then restart the rakitra-waf service. You can add HTTPS to this application later.')} />
   </Notice>
 {:else if !options.http}
   <p class="text-muted-foreground">
-    Automatic certificates need a proxy that also accepts HTTP, through
-    <code class="font-mono text-xs/4">proxy.listen</code>.
+    <Say text={t('Automatic certificates need a proxy that also accepts HTTP, through <code>proxy.listen</code>.')} />
   </p>
 {/if}
 {#if source === 'none'}
   <Notice kind="warning">
-    Without HTTPS, anyone on the network can read and change what visitors send, including passwords.
+    {t('Without HTTPS, anyone on the network can read and change what visitors send, including passwords.')}
   </Notice>
 {:else if source === 'acme'}
   <p class="max-w-prose text-muted-foreground">
-    The certificate is issued as soon as the domain points to this server and port 80 can be reached from
-    the internet. Until then, HTTPS does not work yet.
+    {t('The certificate is issued as soon as the domain points to this server and port 80 can be reached from the internet. Until then, HTTPS does not work yet.')}
   </p>
   {#if extras.acme}
     <Card class="space-y-4">
     <Field
-      label="Email"
-      hint="Optional. Let's Encrypt uses it to warn you about problems with the certificate."
+      label={t('Email')}
+      hint={t("Optional. Let's Encrypt uses it to warn you about problems with the certificate.")}
       type="email"
       class="max-w-md"
       bind:value={extras.acme.email}
@@ -135,13 +133,9 @@
     <label class="flex items-start gap-2">
       <input type="checkbox" class="mt-1" required bind:checked={extras.acme.accept_terms} />
       <span>
-        I accept
-        <a
-          href="https://letsencrypt.org/repository/"
-          target="_blank"
-          rel="noreferrer"
-          class="link">Let's Encrypt terms of service</a
-        >
+        <Say text={t("I accept <link>Let's Encrypt terms of service</link>")}>
+          {#snippet link(text: string)}<a href="https://letsencrypt.org/repository/" target="_blank" rel="noreferrer" class="link">{text}</a>{/snippet}
+        </Say>
       </span>
     </label>
     </Card>
@@ -149,20 +143,20 @@
 {:else if source === 'upload' && extras.certificate}
   <div class="grid gap-4 md:grid-cols-2">
     <Field
-      label="Certificate"
+      label={t('Certificate')}
       hint={extras.certificate.certificate
         ? '✓ Loaded.'
-        : 'PEM file: the certificate, followed by its intermediates.'}
+        : t('PEM file: the certificate, followed by its intermediates.')}
       type="file"
       accept=".pem,.crt,.cer"
       required={!extras.certificate.certificate}
       onchange={(event) => read(event, 'certificate')}
     />
     <Field
-      label="Private key"
+      label={t('Private key')}
       hint={extras.certificate.key
         ? '✓ Loaded.'
-        : 'PEM file without a password. Stored on the server and never shown again.'}
+        : t('PEM file without a password. Stored on the server and never shown again.')}
       type="file"
       accept=".pem,.key"
       required={!extras.certificate.key}
@@ -171,10 +165,10 @@
   </div>
 {:else if tls}
   <p class="text-muted-foreground">
-    Paths to PEM files on the server. They are read again when the configuration is applied or reloaded.
+    {t('Paths to PEM files on the server. They are read again when the configuration is applied or reloaded.')}
   </p>
   <div class="grid gap-4 md:grid-cols-2">
-    <Field label="Certificate file" required bind:value={tls.certificate} />
-    <Field label="Key file" required bind:value={tls.key} />
+    <Field label={t('Certificate file')} required bind:value={tls.certificate} />
+    <Field label={t('Key file')} required bind:value={tls.key} />
   </div>
 {/if}

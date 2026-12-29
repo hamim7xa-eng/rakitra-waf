@@ -413,7 +413,7 @@ pub(super) fn may(step: &AdviceStep, whole: bool, caller: &Caller) -> bool {
 }
 
 /// One line of ordinary text: no addresses to click, no marks of a layout, nothing invisible.
-fn plain(text: &str) -> String {
+pub(super) fn plain(text: &str) -> String {
     let shown = |c: char| match c {
         '\u{ad}'
         | '\u{200b}'..='\u{200f}'

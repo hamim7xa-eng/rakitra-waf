@@ -16,6 +16,8 @@
   import Option from '$lib/components/ui/option.svelte';
   import Section from '$lib/components/ui/section.svelte';
   import Switch from '$lib/components/ui/switch.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = { metrics?: Schemas['Metrics'] | null; refresh: () => Promise<void> };
   let { metrics, refresh }: Props = $props();
@@ -91,45 +93,45 @@
   {#if metrics?.error}
     <Verdict
       look="danger"
-      title="Monitoring cannot start"
-      text={`The address ${metrics.listen} cannot be opened: ${metrics.error}`}
+      title={t('Monitoring cannot start')}
+      text={t('The address {listen} cannot be opened: {error}', { listen: metrics.listen, error: said(metrics.error) })}
     />
   {:else if metrics?.listening}
     <Verdict
       look="good"
-      title="Ready to be read"
-      text={`The numbers are at http://${target}/metrics`}
+      title={t('Ready to be read')}
+      text={t('The numbers are at http://{target}/metrics', { target })}
     />
   {:else if metrics}
-    <Verdict look="neutral" title="Starting…" text="The address opens in a moment." />
+    <Verdict look="neutral" title={t('Starting…')} text={t('The address opens in a moment.')} />
   {/if}
   <form onsubmit={save}>
     <Section
       icon={ChartLine}
-      title="Share the numbers"
-      about="Only totals, for example the number of requests per application. Nothing about single visitors or what they sent."
+      title={t('Share the numbers')}
+      about={t('Only totals, for example the number of requests per application. Nothing about single visitors or what they sent.')}
     >
       {#snippet action()}
-        <Switch label="Share the numbers" bare bind:checked={enabled} />
+        <Switch label={t('Share the numbers')} bare bind:checked={enabled} />
       {/snippet}
       {#if enabled}
         <fieldset>
-          <legend class="mb-2 font-semibold">Where does your monitoring program run?</legend>
+          <legend class="mb-2 font-semibold">{t('Where does your monitoring program run?')}</legend>
           <div class="grid gap-3 md:grid-cols-2">
             <Option
               icon={Server}
               name="metrics-from"
-              title="On this server"
-              text="Other computers cannot read the numbers."
-              tag="Safest"
+              title={t('On this server')}
+              text={t('Other computers cannot read the numbers.')}
+              tag={t('Safest')}
               checked={!far}
               onselect={() => (far = false)}
             />
             <Option
               icon={Network}
               name="metrics-from"
-              title="On another computer"
-              text="It needs a token. The connection is not encrypted, so use a private network."
+              title={t('On another computer')}
+              text={t('It needs a token. The connection is not encrypted, so use a private network.')}
               checked={far}
               onselect={() => (far = true)}
             />
@@ -138,15 +140,15 @@
         <div class="grid gap-4 sm:grid-cols-2">
           {#if far}
             <Field
-              label="IP of this server to use"
-              hint="0.0.0.0 means every address it has. Better is only the private one."
+              label={t('IP of this server to use')}
+              hint={t('0.0.0.0 means every address it has. Better is only the private one.')}
               required
               bind:value={host}
             />
           {/if}
           <Field
-            label="Port"
-            hint="9100 is fine, unless another program uses it."
+            label={t('Port')}
+            hint={t('9100 is fine, unless another program uses it.')}
             inputmode="numeric"
             pattern="[0-9]+"
             required
@@ -155,33 +157,33 @@
         </div>
         {#if !far}
           <Switch
-            label="Ask for a token"
-            hint="Useful when other people can sign in to this server."
+            label={t('Ask for a token')}
+            hint={t('Useful when other people can sign in to this server.')}
             bind:checked={wanted}
           />
         {/if}
         {#if protect && metrics?.token}
           <Switch
-            label="Replace the token"
-            hint="The current one stops working. Do this when others may have seen it."
+            label={t('Replace the token')}
+            hint={t('The current one stops working. Do this when others may have seen it.')}
             bind:checked={renew}
           />
         {/if}
       {/if}
       {#if error}<Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>{/if}
-      <div class="flex justify-end"><Button type="submit">Review and save</Button></div>
+      <div class="flex justify-end"><Button type="submit">{t('Review and save')}</Button></div>
     </Section>
   </form>
   {#if metrics}
     <Section
       icon={FileCode}
-      title="Connect Prometheus"
-      about="Add this to prometheus.yml, and restart Prometheus. Grafana then reads from Prometheus."
+      title={t('Connect Prometheus')}
+      about={t('Add this to prometheus.yml, and restart Prometheus. Grafana then reads from Prometheus.')}
     >
       <Snippet text={example} />
       {#if metrics.token}
         <p class="text-muted-foreground">
-          Put the token in a file that only Prometheus can read, and write its path in the example.
+          {t('Put the token in a file that only Prometheus can read, and write its path in the example.')}
         </p>
       {/if}
     </Section>
@@ -189,13 +191,13 @@
 </div>
 
 {#if plan}
-  <Review title="Monitoring" {plan} {send} onclose={() => (plan = undefined)} ondone={saved} />
+  <Review title={t('Monitoring')} {plan} {send} onclose={() => (plan = undefined)} ondone={saved} />
 {/if}
 {#if created && !plan}
   <Once
-    title="Token for monitoring"
+    title={t('Token for monitoring')}
     secret={created}
-    about="This is shown only once. Save it in a file that your monitoring program can read."
+    about={t('This is shown only once. Save it in a file that your monitoring program can read.')}
     onclose={() => (created = '')}
   />
 {/if}

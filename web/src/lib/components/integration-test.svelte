@@ -4,6 +4,8 @@
   import { api, ask, message } from '$lib/api/client';
   import Button from '$lib/components/ui/button.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = { target: string; label: string; refresh: () => Promise<void> };
   let { target, label, refresh }: Props = $props();
@@ -16,7 +18,7 @@
     done = error = '';
     try {
       const body = { target };
-      done = (await ask(api.POST('/api/v1/integrations/test', { body }))).message;
+      done = said((await ask(api.POST('/api/v1/integrations/test', { body }))).message);
     } catch (problem) {
       error = message(problem);
     } finally {
@@ -29,10 +31,10 @@
 <Button
   variant="outline"
   disabled={busy}
-  aria-label={`Send a test message to ${label}`}
+  aria-label={t('Send a test message to {label}', { label })}
   onclick={send}
 >
-  {busy ? 'Sending…' : 'Send a test message'}
+  {busy ? t('Sending…') : t('Send a test message')}
 </Button>
 {#if done}<Notice kind="success" class="mt-2">{done}</Notice>{/if}
 {#if error}<Notice kind="danger" class="mt-2">{error}</Notice>{/if}

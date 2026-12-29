@@ -9,11 +9,12 @@
   import Button from '$lib/components/ui/button.svelte';
   import Card from '$lib/components/ui/card.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
-  import { formatNumber } from '$lib/format';
+  import { lower } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
   import { router } from '$lib/router.svelte';
   import { session } from '$lib/session.svelte';
   import { eventsPath } from '$lib/statistics';
+  import { n, t } from '$lib/i18n';
 
   type Schema = NonNullable<NonNullable<Settings['api']>['schema']>;
   let { app }: { app: Schemas['App'] } = $props();
@@ -86,7 +87,7 @@
       profile: null,
       ...noExtras(),
       revision,
-      note: `${app.name}: ${title.toLowerCase()}`,
+      note: `${app.name}: ${lower(title)}`,
     };
     const send: Send = (step) =>
       ask(api.POST('/api/v1/apps/{name}', { params, body: { ...body, ...step } }));
@@ -95,7 +96,7 @@
   const set = (title: string, next: Schema | null) => attempt(() => propose(title, next));
   const guard = (title: string, mode: Schema['mode']) =>
     set(title, { learn: schema?.learn ?? false, file: schema?.file ?? null, mode });
-  const learn = () => set('Learn the API', { learn: true, file: null, mode: 'detect' });
+  const learn = () => set(t('Learn the API'), { learn: true, file: null, mode: 'detect' });
 
   const look = () =>
     attempt(async () => {
@@ -104,7 +105,7 @@
     });
 
   const approve = async (file: string) => {
-    await propose('Use the approved addresses', { learn: false, file, mode: schema?.mode ?? 'detect' });
+    await propose(t('Use the approved addresses'), { learn: false, file, mode: schema?.mode ?? 'detect' });
     shown = undefined;
   };
 
@@ -117,14 +118,14 @@
       try {
         document = JSON.parse(await file.text());
       } catch {
-        throw new Refused('This is not a JSON file. Export your OpenAPI description as JSON.', 0);
+        throw new Refused(t('This is not a JSON file. Export your OpenAPI description as JSON.'), 0);
       }
-      if (!endpoints(document).length) throw new Refused('No addresses were found in this file.', 0);
+      if (!endpoints(document).length) throw new Refused(t('No addresses were found in this file.'), 0);
       shown = { document, approved: false };
     });
   }
 
-  const steps = ['Learn', 'Check the list', 'Guard'];
+  const steps = [t('Learn'), t('Check the list'), t('Guard')];
   /** Which of the steps someone is at. */
   const at = $derived(step === 2 ? 2 : step === 1 && known.length ? 1 : step === 1 ? 0 : -1);
   const others = $derived(
@@ -140,7 +141,7 @@
         <p class="wrap-anywhere text-muted-foreground">{app.domains.join(', ')}</p>
       </div>
       {#if at >= 0}
-        <ol class="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Steps">
+        <ol class="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label={t('Steps')}>
           {#each steps as text, index (text)}
             <li
               class={['flex items-center gap-1.5', index === at ? 'font-semibold' : 'text-muted-foreground']}
@@ -165,55 +166,52 @@
     <div class="flex flex-wrap items-center gap-x-6 gap-y-4 border-t p-5">
       <div class="min-w-0 flex-1 basis-72">
         {#if !detail.data}
-          <p class="text-muted-foreground">{detail.error || 'Loading…'}</p>
+          <p class="text-muted-foreground">{detail.error || t('Loading…')}</p>
         {:else if step === 0}
-          <p class="font-semibold">Not used</p>
+          <p class="font-semibold">{t('Not used')}</p>
           <p class="text-muted-foreground">
-            Fine for a normal website. The other rules protect it.
+            {t('Fine for a normal website. The other rules protect it.')}
           </p>
         {:else if step === 1 && !known.length}
-          <p class="font-semibold">Waiting for the first request</p>
+          <p class="font-semibold">{t('Waiting for the first request')}</p>
           <p class="text-muted-foreground">
-            Use your app as you normally do. What it asks for appears here.
+            {t('Use your app as you normally do. What it asks for appears here.')}
           </p>
         {:else if step === 1}
           <p class="font-semibold">
-            Found {formatNumber(known.length)}
-            {known.length === 1 ? 'address' : 'addresses'} in {formatNumber(seen)}
-            {seen === 1 ? 'request' : 'requests'}
+            {t('Found {addresses} in {requests}', {
+              addresses: n(known.length, '1 address', '{count} addresses'),
+              requests: n(seen, '1 request', '{count} requests'),
+            })}
           </p>
           <p class="text-muted-foreground">
-            Wait until every part of your app was used, usually a few days. Then check the list. It
-            starts again when the service restarts.
+            {t('Wait until every part of your app was used, usually a few days. Then check the list. It starts again when the service restarts.')}
           </p>
         {:else}
           <p class={['font-semibold', blocks ? 'text-success' : 'text-warning']}>
             {#if blocks}
-              ● Blocks what is not on the list
+              {t('● Blocks what is not on the list')}
             {:else if schema?.mode === 'off'}
-              ○ Paused. The list is kept, but not used
+              {t('○ Paused. The list is kept, but not used')}
             {:else}
-              ◐ Only records what is not on the list
+              {t('◐ Only records what is not on the list')}
             {/if}
           </p>
           <p class="text-muted-foreground">
             {#if strange === undefined}
-              Requests are compared with the list you approved.
+              {t('Requests are compared with the list you approved.')}
             {:else if strange === 0}
-              No request outside the list was recorded in the last 24 hours.
+              {t('No request outside the list was recorded in the last 24 hours.')}
             {:else}
-              {strange === MANY ? `${MANY} or more requests` : strange === 1 ? '1 request' : `${strange} requests`}
-              did not fit in the last 24 hours.
-              <a
-                href={eventsPath({ app: app.name, rule: 'openapi', hours: 24 })}
-                class="link"
-                onclick={router.follow}>Look at them</a
-              >
+              {strange === MANY
+                ? t('{count} or more requests did not fit in the last 24 hours.', { count: MANY })
+                : n(strange, '1 request did not fit in the last 24 hours.', '{count} requests did not fit in the last 24 hours.')}
+              <a href={eventsPath({ app: app.name, rule: 'openapi', hours: 24 })} class="link" onclick={router.follow}>{t('Look at them')}</a>
             {/if}
           </p>
           {#if blocks && app.mode !== 'block'}
             <p class="mt-1 text-warning">
-              ⚠ Nothing is blocked yet, because the application itself is not in Protect mode.
+              {t('⚠ Nothing is blocked yet, because the application itself is not in Protect mode.')}
             </p>
           {/if}
         {/if}
@@ -221,28 +219,28 @@
       {#if detail.data}
         <div class="flex flex-wrap gap-2">
           {#if step === 2}
-            <Button variant="outline" disabled={busy} onclick={look}>See the list</Button>
+            <Button variant="outline" disabled={busy} onclick={look}>{t('See the list')}</Button>
           {/if}
           {#if step === 1 && known.length}
             <Button
               disabled={busy}
-              onclick={() => (shown = { document: learned.data, approved: false })}>Check the list</Button
+              onclick={() => (shown = { document: learned.data, approved: false })}>{t('Check the list')}</Button
             >
           {/if}
           {#if mayWrite}
             {#if step === 0}
-              <Button variant="outline" disabled={busy} onclick={learn}>Start learning</Button>
+              <Button variant="outline" disabled={busy} onclick={learn}>{t('Start learning')}</Button>
             {:else if step === 2}
               {#if blocks}
                 <Button
                   variant="outline"
                   disabled={busy}
-                  onclick={() => guard('Only record', 'detect')}>Only record</Button
+                  onclick={() => guard(t('Only record'), 'detect')}>{t('Only record')}</Button
                 >
               {:else}
                 <Button
                   disabled={busy}
-                  onclick={() => guard('Start to block', 'block')}>Start to block</Button
+                  onclick={() => guard(t('Start to block'), 'block')}>{t('Start to block')}</Button
                 >
               {/if}
             {/if}
@@ -259,34 +257,34 @@
     {#if detail.data}
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t bg-background/60 px-5 py-3">
         <p class="min-w-0 flex-1 basis-56 text-muted-foreground">
-          {others.length ? `Also checked: ${others.join(', ')}` : 'GraphQL, gRPC, and WebSocket: not used'}
+          {others.length ? t('Also checked: {value}', { value: others.join(', ') }) : t('GraphQL, gRPC, and WebSocket: not used')}
         </p>
         {#if mayWrite}
           <label
             class="link cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
           >
-            Upload an OpenAPI file
+            {t('Upload an OpenAPI file')}
             <input
               type="file"
               accept=".json,application/json"
               class="sr-only"
-              aria-label="Upload an OpenAPI file for {app.name}"
+              aria-label={t('Upload an OpenAPI file for {name}', { name: app.name })}
               onchange={(event) => upload(event.currentTarget)}
             />
           </label>
           {#if step === 2}
-            <button type="button" class="link cursor-pointer" disabled={busy} onclick={learn}>Learn again</button>
+            <button type="button" class="link cursor-pointer" disabled={busy} onclick={learn}>{t('Learn again')}</button>
           {/if}
           {#if schema}
             <button
               type="button"
               class="link cursor-pointer"
               disabled={busy}
-              onclick={() => set('Stop using the address list', null)}>Turn off</button
+              onclick={() => set(t('Stop using the address list'), null)}>{t('Turn off')}</button
             >
           {/if}
         {/if}
-        <a href="/apps/{encodeURIComponent(app.name)}/api" class="link" onclick={router.follow}>All settings</a>
+        <a href="/apps/{encodeURIComponent(app.name)}/api" class="link" onclick={router.follow}>{t('All settings')}</a>
       </div>
     {/if}
   </article>

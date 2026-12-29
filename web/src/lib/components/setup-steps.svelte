@@ -2,6 +2,7 @@
 <!-- W01: where someone is in the setup. Only transform and opacity are animated. -->
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
+  import { t } from '$lib/i18n';
 
   type Props = { steps: { title: string; text: string }[]; current: number };
   let { steps, current }: Props = $props();
@@ -29,7 +30,7 @@
         >
           {#if done}
             <Check class="size-5" aria-hidden="true" />
-            <span class="sr-only">Done:</span>
+            <span class="sr-only">{t('Done:')}</span>
           {:else}
             {index + 1}
           {/if}

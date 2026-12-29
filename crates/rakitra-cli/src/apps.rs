@@ -16,6 +16,8 @@ use rakitra_client::{
 use rakitra_rules::{Profile, TECHNOLOGIES};
 use serde_json::{Map, Value, json};
 
+use rakitra_client::text::localize;
+
 use crate::manage::{Consent, Loosening, change, date, hours, one_line};
 use crate::{Server, ask, print};
 
@@ -324,7 +326,9 @@ pub fn execute(command: &AppCommand) -> Result<bool> {
         }
         AppCommand::Unlock { name, id, server } => {
             let done = ask(server, async |client| client.unlock(name, id).await)?;
-            print(server, &done, |out| Ok(writeln!(out, "{}", done.message)?))?;
+            print(server, &done, |out| {
+                Ok(writeln!(out, "{}", localize(&done.message))?)
+            })?;
         }
         AppCommand::Add {
             name,

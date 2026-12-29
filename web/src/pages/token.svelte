@@ -29,6 +29,7 @@
     type Level,
   } from '$lib/permissions';
   import { Resource } from '$lib/resource.svelte';
+  import { t } from '$lib/i18n';
 
   type Token = Schemas['ApiToken'];
   const DAY = 24 * 3600 * 1000;
@@ -86,10 +87,10 @@
 </script>
 
 <Title
-  text="API tokens"
-  about="A token is a password for a program, for example a script that blocks an IP or a report that reads events. Give each program its own, with only what it needs."
+  text={t('API tokens')}
+  about={t('A token is a password for a program, for example a script that blocks an IP or a report that reads events. Give each program its own, with only what it needs.')}
 >
-  <Button onclick={open}>Create token</Button>
+  <Button onclick={open}>{t('Create token')}</Button>
 </Title>
 <Load resource={tokens}>
   {#snippet children(list)}
@@ -97,22 +98,21 @@
     {const old = $derived(list.filter((token) => token.state !== 'active'))}
     <div class="space-y-4">
       {#if active.length}
-        <ul class="rounded-card border bg-card" aria-label="Tokens in use">
+        <ul class="rounded-card border bg-card" aria-label={t('Tokens in use')}>
           {#each active as token (token.id)}{@render row(token)}{/each}
         </ul>
       {:else}
         <Card class="py-10 text-center">
-          <h2 class="text-base/6 font-semibold">No program has access</h2>
+          <h2 class="text-base/6 font-semibold">{t('No program has access')}</h2>
           <p class="mx-auto mt-1 max-w-prose text-muted-foreground">
-            You only need a token when another program has to talk to this server. People use their
-            own account.
+            {t('You only need a token when another program has to talk to this server. People use their own account.')}
           </p>
         </Card>
       {/if}
       {#if old.length}
         <details class="group rounded-card border bg-card">
           <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-4 font-semibold">
-            <span class="flex-1">Tokens that no longer work ({old.length})</span>
+            <span class="flex-1">{t('Tokens that no longer work ({count})', { count: old.length })}</span>
             <ChevronDown
               class="size-5 text-muted-foreground transition-transform group-open:rotate-180"
               aria-hidden="true"
@@ -125,8 +125,8 @@
       {/if}
       <Section
         icon={Terminal}
-        title="How a program uses it"
-        about="It sends the token with every request, in the Authorization header. This example lists your applications."
+        title={t('How a program uses it')}
+        about={t('It sends the token with every request, in the Authorization header. This example lists your applications.')}
       >
         <Snippet text={example} />
       </Section>
@@ -138,20 +138,19 @@
   <li class="flex flex-wrap items-start gap-x-6 gap-y-3 border-t p-5 first:border-t-0">
     <div class="min-w-0 flex-2 basis-72">
       <p class="font-semibold wrap-anywhere">{token.name}</p>
-      <ul class="mt-1.5 flex flex-wrap gap-1.5" aria-label="May use">
+      <ul class="mt-1.5 flex flex-wrap gap-1.5" aria-label={t('May use')}>
         {#each describe(token.scopes) as text (text)}
           <li class="rounded-md bg-border/60 px-2 text-xs/6">{text}</li>
         {/each}
       </ul>
       <p class="mt-1.5 text-muted-foreground wrap-anywhere">
-        {token.apps.length ? `Only ${token.apps.join(', ')}` : 'All applications'} · made by
-        {token.creator}, {formatDate(token.created)}
+        {token.apps.length ? t('Only {apps}', { apps: token.apps.join(', ') }) : t('All applications')} · {t('made by {person}, {date}', { person: token.creator, date: formatDate(token.created) })}
       </p>
     </div>
     <div class="min-w-0 flex-1 basis-48">
       {#if token.state === 'active'}
         <p class={token.expires - Date.now() < 14 * DAY ? 'font-semibold text-warning' : ''}>
-          Stops working {formatAway(token.expires)}
+          {t('Stops working {expires}', { expires: formatAway(token.expires) })}
         </p>
       {:else}
         <Badge name={badge(token.state)} />
@@ -160,14 +159,14 @@
         class="text-muted-foreground"
         title={token.last_used ? formatExact(token.last_used) : undefined}
       >
-        {token.last_used ? `Last used ${formatAway(token.last_used)}` : 'Never used'}
+        {token.last_used ? t('Last used {last_used}', { last_used: formatAway(token.last_used) }) : t('Never used')}
       </p>
     </div>
     {#if token.state === 'active'}
       <Button
         variant="outline"
-        aria-label="Withdraw {token.name}"
-        onclick={() => (revoking = token)}>Withdraw</Button
+        aria-label={t('Withdraw {name}', { name: token.name })}
+        onclick={() => (revoking = token)}>{t('Withdraw')}</Button
       >
     {/if}
   </li>
@@ -195,24 +194,24 @@
 {/snippet}
 
 {#if adding}
-  <Dialog title="Create a token" onclose={() => (adding = false)} drawer>
+  <Dialog title={t('Create a token')} onclose={() => (adding = false)} drawer>
     <form onsubmit={add} class="space-y-6">
       <Field
-        label="Which program is it for?"
-        hint="The name shows up in the audit log."
-        placeholder="Weekly report"
+        label={t('Which program is it for?')}
+        hint={t('The name shows up in the audit log.')}
+        placeholder={t('Weekly report')}
         required
         bind:value={name}
       />
       {#if apps.data?.length}
         <div class="space-y-3">
-          <p class="font-semibold" aria-hidden="true">For which applications?</p>
+          <p class="font-semibold" aria-hidden="true">{t('For which applications?')}</p>
           <div class="w-fit">
             <Choice
-              label="For which applications?"
+              label={t('For which applications?')}
               options={[
-                { value: 'all', label: 'All of them' },
-                { value: 'some', label: 'Only some' },
+                { value: 'all', label: t('All of them') },
+                { value: 'some', label: t('Only some') },
               ]}
               bind:value={reach}
             />
@@ -229,48 +228,47 @@
           {/if}
         </div>
       {/if}
-      {@render choices('What may it do?', appAreas)}
+      {@render choices(t('What may it do?'), appAreas)}
       {#if reach === 'all'}
-        {@render choices('For the whole server', serverAreas)}
+        {@render choices(t('For the whole server'), serverAreas)}
       {:else}
         <p class="text-muted-foreground">
-          Settings of the whole server are left out, because this token is only for some
-          applications.
+          {t('Settings of the whole server are left out, because this token is only for some applications.')}
         </p>
       {/if}
       {#if chosen['Configuration'] === 'change' && reach === 'all'}
         <Notice kind="warning">
-          With this, the program can change every setting, and also turn the protection off.
+          {t('With this, the program can change every setting, and also turn the protection off.')}
         </Notice>
       {/if}
       <div class="space-y-2">
-        <p class="font-semibold" aria-hidden="true">How long should it work?</p>
+        <p class="font-semibold" aria-hidden="true">{t('How long should it work?')}</p>
         <div class="w-fit">
           <Choice
-            label="How long should it work?"
+            label={t('How long should it work?')}
             options={[
-              { value: '7', label: '1 week' },
-              { value: '30', label: '1 month' },
-              { value: '90', label: '3 months' },
-              { value: '365', label: '1 year' },
+              { value: '7', label: t('1 week') },
+              { value: '30', label: t('1 month') },
+              { value: '90', label: t('3 months') },
+              { value: '365', label: t('1 year') },
             ]}
             bind:value={days}
           />
         </div>
         <p class="text-muted-foreground">
-          Until {formatDate(Date.now() + Number(days) * DAY)}. Then you create a new one.
+          {t('Until {value}. Then you create a new one.', { value: formatDate(Date.now() + Number(days) * DAY) })}
         </p>
       </div>
       {#if error}<Notice kind="danger">{error}</Notice>{/if}
       <div class="flex flex-wrap items-center justify-end gap-3">
         {#if scopes.length === 0}
-          <p class="text-muted-foreground">Choose at least one thing it may do.</p>
+          <p class="text-muted-foreground">{t('Choose at least one thing it may do.')}</p>
         {/if}
         <Button
           type="submit"
           disabled={scopes.length === 0 || (reach === 'some' && some.length === 0)}
         >
-          Create token
+          {t('Create token')}
         </Button>
       </div>
     </form>
@@ -278,20 +276,20 @@
 {/if}
 {#if created}
   <Once
-    title="Your new token"
+    title={t('Your new token')}
     secret={created}
-    about="It is shown only once. Put it in the settings of the program now, and do not share it."
+    about={t('It is shown only once. Put it in the settings of the program now, and do not share it.')}
     onclose={() => (created = '')}
   />
 {/if}
 {#if revoking}
   <Confirm
-    title="Withdraw {revoking.name}?"
-    action="Withdraw"
+    title={t('Withdraw {name}?', { name: revoking.name })}
+    action={t('Withdraw')}
     name={revoking.name}
     onclose={() => (revoking = undefined)}
     onconfirm={revoke}
   >
-    <p>The program that uses it loses access right away. This cannot be undone, but you can create a new token.</p>
+    <p>{t('The program that uses it loses access right away. This cannot be undone, but you can create a new token.')}</p>
   </Confirm>
 {/if}

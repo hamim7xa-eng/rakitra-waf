@@ -316,17 +316,19 @@ An incident ends after 30 quiet minutes, or after 24 hours. It is critical or hi
 ```sh
 rakitra-waf incident list --level high --since 7d
 rakitra-waf incident show INC-7F3A-91C2-04BD
-rakitra-waf incident report INC-7F3A-91C2-04BD --output report.pdf --utc-offset +07:00
+rakitra-waf incident report INC-7F3A-91C2-04BD --output report.pdf --time-zone Asia/Jakarta
 ```
 
-A report explains the incident in plain English for people who do not use Rakitra WAF: what happened, what it means, and what to do now. End the file name with `.pdf`, `.html`, or `.md`. It contains visitor IP addresses, so share it only with people who may see them.
+A report explains the incident in plain words for people who do not use Rakitra WAF: what happened, what it means, and what to do now. End the file name with `.pdf`, `.html`, or `.md`. It contains visitor IP addresses, so share it only with people who may see them.
+
+Reports from the panel are in the language that you chose for reports, and in your own time. Reports from the command line and the TUI are in English. The time zone is always written in the report.
 
 Keep in mind:
 
 - "Not blocked" means that the request reached your application. Rakitra WAF cannot see whether the attack worked.
 - People who share an IP can become one incident, and an attacker who changes IP becomes several.
 - Your own rules count as "Other", because their stage is not known.
-- PDF files only have Western European letters. Others become `?`. HTML and Markdown have all letters.
+- PDF files have the letters of their language and of Western Europe. Others, such as Arabic, become `?`. HTML and Markdown have all letters.
 
 ### Ask the AI Advisor
 
@@ -379,6 +381,33 @@ rakitra-waf advisor off
 `--key-file -` reads the key from standard input. For Google Cloud, also give `--region`. An earlier answer about the same facts is shown again, unless you add `--again`. Ctrl+C stops the question on the server too. Below each step is the command for it, which asks before it changes something.
 
 **In the TUI**, press `i` on an event, in "Blocked by mistake?", on Home, on the security check, or on "Ready to block?". That opens the Advisor and sends nothing: press `i` again to ask, or `s` to see first what is sent. The keys `1` to `5` open a task. For a rule, `b` starts to block, `m` opens the possible mistakes, and `t` tries it. The settings are under Settings, **AI Advisor**.
+
+### Ask in your own words
+
+In the **AI chat**, in the menu on the left, you ask what you want to know: "Which attacks were not blocked today?" or "What did 203.0.113.9 try?". The model looks things up on this server and explains what it found. It cannot change anything. If you ask it to block someone, it says where you can do that.
+
+**Turn it on** under Settings, **AI Advisor**, in the part **AI chat**. It uses the company and key of the Advisor, and is a separate choice because people can type anything there.
+
+- You see every step while it works. A step opens to what the company received.
+- Each part of an answer says what it is based on. The small number after a sentence opens that fact. "Suggestion of the AI" means that no fact proves it.
+- It can be wrong, also when it names a fact. No model was tested with the chat yet.
+- It sees what your account may see. Operators and admins can chat. An API token needs `advisor:chat` next to the rights for the data.
+- Your conversations are on the right. They are closed at first: the button at the top right opens them, and the browser remembers it.
+- Only you can read your conversations. If you may no longer see something that a conversation used, you can only delete it.
+- You can go on with a conversation for 24 hours, up to 30 messages. It is deleted after 30 days.
+- IPs, passwords, and known names are replaced before your text is sent. The name of a customer is not always recognized, so **do not write personal data**. **See what is sent** shows the result first.
+
+```sh
+rakitra-waf advisor set --chat look
+rakitra-waf chat ask "Which attacks were not blocked today?"
+rakitra-waf chat ask "What did 203.0.113.9 try?" --preview   # shows what would be sent, and sends nothing
+rakitra-waf chat ask                                         # one question after the other
+rakitra-waf chat list
+rakitra-waf chat show ID --sent
+rakitra-waf chat delete ID
+```
+
+In the TUI, open **AI chat** under Activity and press `n`. While you write, `Tab` shows what would be sent. On an incident, `i` starts a question about it.
 
 ## 8. Rules and virtual patches
 
@@ -571,6 +600,27 @@ The invited person can also enter the token in the web panel, at `/setup`. A cha
 In the panel, people are managed under **Settings, Users**, programs under **API tokens**, and **Audit log** says who did what.
 
 The CLI on the server itself connects through a Unix socket that only its owner and root can open, and has full rights. That is how an administrator who lost their MFA device gets back in.
+
+### Language, time, and room on the screen
+
+Under **Settings, Language and time** each person chooses, for their own browser:
+
+- **Language of the panel:** English, Indonesian, Chinese, Russian, or Hindi. English is the default.
+- **Language of reports:** the same as the panel until you choose another one, because other people may read them.
+- **Time zone:** the one of your computer, or another one from the list.
+
+The command line, the TUI, the log, and this guide are always in English. So are the answers of the AI Advisor, and some technical messages of the server. The AI chat answers in the language of your question.
+
+The server keeps every time in UTC. The panel, the command line, the TUI, and reports show your own time. The command line and the TUI use the time zone of the computer they run on. That can be the one of the server, for example with SSH or in a container. Then choose yours:
+
+```sh
+rakitra-waf --time-zone Asia/Jakarta events list
+export RAKITRA_WAF_TIME_ZONE=Asia/Jakarta      # for every command, and for the TUI
+```
+
+JSON output, exports, the API, and the log keep UTC. A rule or exception with a last day ends when that day ends in UTC.
+
+The button at the top left makes the menu narrow, so that only its icons are left. The version of Rakitra WAF is at the bottom of the menu.
 
 ## 13. Terminal interface and remote access
 

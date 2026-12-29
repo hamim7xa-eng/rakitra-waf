@@ -406,6 +406,11 @@ advisor:
   questions_per_day: 100
   viewers_may_ask: false
   send_marked_values: true
+  chat:                        # the AI chat, see AI-ASSISTANT.md
+    mode: off                  # off, or look
+    messages_per_day: 200
+    messages_per_person: 50
+    keep_days: 30
 ```
 
 There is no setting for an address. An unknown provider or setting is refused when the configuration is loaded.

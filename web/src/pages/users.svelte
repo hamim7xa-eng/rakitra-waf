@@ -18,6 +18,7 @@
   import { Resource } from '$lib/resource.svelte';
   import { isRole, roles, type Role } from '$lib/roles';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
 
   type User = Schemas['User'];
   const users = new Resource(() => ask(api.GET('/api/v1/users')));
@@ -66,7 +67,9 @@
       const params = { path: { id: changing.id } };
       const body = { role, apps: allowed };
       await ask(api.POST('/api/v1/users/{id}/role', { params, body }));
-      done = `${changing.name} is now ${roles[role].title} for ${allowed.join(', ') || 'all applications'}.`;
+      done = allowed.length
+        ? t('{name} is now {role} for {apps}.', { name: changing.name, role: roles[role].title, apps: allowed.join(', ') })
+        : t('{name} is now {role} for all applications.', { name: changing.name, role: roles[role].title });
       changing = undefined;
       await users.refresh();
     } catch (problem) {
@@ -90,20 +93,20 @@
   }
 
   const actions = {
-    reset: 'Reset sign-in',
-    disable: 'Turn account off',
-    enable: 'Turn account on',
+    reset: t('Reset sign-in'),
+    disable: t('Turn account off'),
+    enable: t('Turn account on'),
   };
   const effects = {
     reset:
-      'For someone who lost their password or phone. They are signed out everywhere, and the old password and authenticator app stop working. You get a code for them to start again.',
-    disable: 'They are signed out everywhere, and cannot sign in until you turn the account on again.',
-    enable: 'They can sign in again with their old password and authenticator app.',
+      t('For someone who lost their password or phone. They are signed out everywhere, and the old password and authenticator app stop working. You get a code for them to start again.'),
+    disable: t('They are signed out everywhere, and cannot sign in until you turn the account on again.'),
+    enable: t('They can sign in again with their old password and authenticator app.'),
   };
   const looks: Record<string, { symbol: string; text: string; color: string }> = {
-    active: { symbol: '●', text: 'Can sign in', color: 'text-success' },
-    reset: { symbol: '◐', text: 'Has to choose a new password', color: 'text-warning' },
-    disabled: { symbol: '○', text: 'Turned off', color: 'text-muted-foreground' },
+    active: { symbol: '●', text: t('Can sign in'), color: 'text-success' },
+    reset: { symbol: '◐', text: t('Has to choose a new password'), color: 'text-warning' },
+    disabled: { symbol: '○', text: t('Turned off'), color: 'text-muted-foreground' },
   };
   const page = `${location.origin}/setup`;
   const nearby = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
@@ -119,15 +122,15 @@
 </script>
 
 <Title
-  text="Users"
-  about="People who may open this panel. Everyone gets their own account, so that you can see who did what."
+  text={t('Users')}
+  about={t('People who may open this panel. Everyone gets their own account, so that you can see who did what.')}
 >
-  <Button onclick={() => open()}>Invite someone</Button>
+  <Button onclick={() => open()}>{t('Invite someone')}</Button>
 </Title>
 {#if done}<Notice kind="success" class="mb-4">{done}</Notice>{/if}
 <Load resource={users}>
   {#snippet children(list)}
-    <ul class="rounded-card border bg-card" aria-label="Users">
+    <ul class="rounded-card border bg-card" aria-label={t('Users')}>
       {#each list as user (user.id)}
         {const look = $derived(looks[user.state])}
         <li class="flex flex-wrap items-center gap-x-6 gap-y-3 border-t p-5 first:border-t-0">
@@ -137,7 +140,7 @@
               <p class="flex flex-wrap items-center gap-x-2">
                 <strong class="wrap-anywhere">{user.name}</strong>
                 {#if isOwn(user)}
-                  <span class="rounded-full bg-brand/10 px-2 text-xs/5 font-semibold text-brand">You</span>
+                  <span class="rounded-full bg-brand/10 px-2 text-xs/5 font-semibold text-brand">{t('You')}</span>
                 {/if}
               </p>
               <p class="wrap-anywhere text-muted-foreground">{user.email}</p>
@@ -146,7 +149,7 @@
           <div class="min-w-0 flex-1 basis-48">
             <p class="font-semibold">{isRole(user.role) ? roles[user.role].title : user.role}</p>
             <p class="text-muted-foreground wrap-anywhere">
-              {user.apps.length ? `Only ${user.apps.join(', ')}` : 'All applications'}
+              {user.apps.length ? t('Only {value}', { value: user.apps.join(', ') }) : t('All applications')}
             </p>
             <p class={look?.color}>
               <span aria-hidden="true">{look?.symbol}</span>
@@ -157,28 +160,28 @@
             class="flex-1 basis-40 text-muted-foreground"
             title={user.last_login ? formatExact(user.last_login) : undefined}
           >
-            {user.last_login ? `Signed in ${formatAway(user.last_login)}` : 'Never signed in'}
-            {#if user.sessions > 1}<br />Now signed in on {user.sessions} devices{/if}
+            {user.last_login ? t('Signed in {last_login}', { last_login: formatAway(user.last_login) }) : t('Never signed in')}
+            {#if user.sessions > 1}<br />{n(user.sessions, 'Now signed in on 1 device', 'Now signed in on {count} devices')}{/if}
           </p>
           <div class="flex flex-wrap gap-2 lg:w-76 lg:justify-end">
             {#if isOwn(user)}
-              <p class="text-muted-foreground">Another admin can change your account.</p>
+              <p class="text-muted-foreground">{t('Another admin can change your account.')}</p>
             {:else if user.state === 'disabled'}
-              {@render action(user, 'enable', 'Turn on')}
+              {@render action(user, 'enable', t('Turn on'))}
             {:else}
-              {@render action(user, 'disable', 'Turn off')}
-              {@render action(user, 'reset', 'Reset')}
+              {@render action(user, 'disable', t('Turn off'))}
+              {@render action(user, 'reset', t('Reset'))}
               <Button
                 variant="outline"
-                aria-label="Change the access of {user.name}"
-                onclick={() => open(user)}>Change access</Button
+                aria-label={t('Change the access of {name}', { name: user.name })}
+                onclick={() => open(user)}>{t('Change access')}</Button
               >
             {/if}
           </div>
         </li>
       {/each}
     </ul>
-    <h2 class="mt-8 mb-3 text-section-title font-semibold">What each role may do</h2>
+    <h2 class="mt-8 mb-3 text-section-title font-semibold">{t('What each role may do')}</h2>
     <dl class="grid gap-3 md:grid-cols-3">
       {#each Object.values(roles) as { icon: Icon, title, text } (title)}
         <div class="rounded-card border bg-card p-5">
@@ -202,18 +205,18 @@
 
 {#snippet reachable()}
   {#if role === 'admin'}
-    <p class="text-muted-foreground">An admin always has all applications.</p>
+    <p class="text-muted-foreground">{t('An admin always has all applications.')}</p>
   {:else}
     <AppChoice {names} bind:reach bind:chosen />
   {/if}
 {/snippet}
 
 {#if inviting}
-  <Dialog title="Invite someone" onclose={() => (inviting = false)}>
+  <Dialog title={t('Invite someone')} onclose={() => (inviting = false)}>
     <form onsubmit={invite} class="space-y-5">
       <Field
-        label="Their email"
-        hint="They sign in with it. No email is sent."
+        label={t('Their email')}
+        hint={t('They sign in with it. No email is sent.')}
         type="email"
         autocomplete="off"
         required
@@ -223,19 +226,19 @@
       {@render reachable()}
       {#if error}<Notice kind="danger">{error}</Notice>{/if}
       <div class="flex justify-end">
-        <Button type="submit" disabled={incomplete}>Make the invitation</Button>
+        <Button type="submit" disabled={incomplete}>{t('Make the invitation')}</Button>
       </div>
     </form>
   </Dialog>
 {/if}
 {#if changing}
-  <Dialog title="Change the access of {changing.name}" onclose={() => (changing = undefined)}>
+  <Dialog title={t('Change the access of {name}', { name: changing.name })} onclose={() => (changing = undefined)}>
     <form onsubmit={setRole} class="space-y-5">
       <RoleChoice bind:value={role} />
       {@render reachable()}
       {#if error}<Notice kind="danger">{error}</Notice>{/if}
       <div class="flex justify-end">
-        <Button type="submit" disabled={incomplete || !changed}>Change access</Button>
+        <Button type="submit" disabled={incomplete || !changed}>{t('Change access')}</Button>
       </div>
     </form>
   </Dialog>
@@ -253,18 +256,17 @@
 {/if}
 {#if invited}
   <Once
-    title="Give this code to {invited.email}"
+    title={t('Give this code to {email}', { email: invited.email })}
     secret={invited.token}
-    about="It is shown only once, works once, and ends after 24 hours. Send it in a way that others cannot read."
+    about={t('It is shown only once, works once, and ends after 24 hours. Send it in a way that others cannot read.')}
     onclose={() => (invited = undefined)}
   >
     <div class="space-y-2">
-      <p>They open this address, enter the code, and choose their own password:</p>
+      <p>{t('They open this address, enter the code, and choose their own password:')}</p>
       <Snippet text={page} />
       {#if nearby}
         <p class="text-warning">
-          ⚠ This address only works on this server. For others, first open remote access, or use an
-          SSH tunnel.
+          {t('⚠ This address only works on this server. For others, first open remote access, or use an SSH tunnel.')}
         </p>
       {/if}
     </div>

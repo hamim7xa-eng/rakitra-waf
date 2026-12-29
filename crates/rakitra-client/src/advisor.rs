@@ -4,6 +4,8 @@ use rakitra_rules::AdvisorProvider;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::{ChatChange, ChatState};
+
 /// What the AI Advisor is asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct FactsRequest {
@@ -63,6 +65,7 @@ pub struct AdvisorState {
     pub questions_left: u32,
     pub viewers_may_ask: bool,
     pub send_marked_values: bool,
+    pub chat: ChatState,
     /// Everyone who can be chosen.
     pub providers: Vec<ProviderInfo>,
 }
@@ -92,6 +95,7 @@ impl AdvisorState {
             questions_per_day: self.questions_per_day,
             viewers_may_ask: self.viewers_may_ask,
             send_marked_values: self.send_marked_values,
+            chat: Some(self.chat.unchanged()),
             dry_run: true,
             accept_loosening: false,
         }
@@ -142,6 +146,9 @@ pub struct AdvisorChange {
     pub questions_per_day: u32,
     pub viewers_may_ask: bool,
     pub send_marked_values: bool,
+    /// The AI chat. It stays as it is when this is absent.
+    #[serde(default)]
+    pub chat: Option<ChatChange>,
     /// Only show what would change.
     #[serde(default)]
     pub dry_run: bool,

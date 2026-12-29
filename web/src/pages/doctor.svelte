@@ -14,6 +14,7 @@
   import { Resource } from '$lib/resource.svelte';
   import { router } from '$lib/router.svelte';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
 
   const findings = new Resource(() => ask(api.GET('/api/v1/doctor')));
   let busy = $state(false);
@@ -34,32 +35,32 @@
   function verdict(all: Problem[]) {
     const count = (level: string) => all.filter((item) => item.level === level).length;
     const [bad, medium] = [count('critical'), count('medium')];
-    const things = (number: number) => (number === 1 ? '1 thing' : `${number} things`);
+
     if (bad) {
       return {
         look: 'danger' as const,
-        title: `${things(bad)} to fix now`,
-        text: 'Attackers may get around the protection.',
+        title: n(bad, '1 thing to fix now', '{count} things to fix now'),
+        text: t('Attackers may get around the protection.'),
       };
     }
     if (medium) {
       return {
         look: 'warning' as const,
-        title: `${things(medium)} to improve`,
-        text: 'Nothing is wide open, but the protection can be better.',
+        title: n(medium, '1 thing to improve', '{count} things to improve'),
+        text: t('Nothing is wide open, but the protection can be better.'),
       };
     }
     return {
       look: 'good' as const,
-      title: 'Everything looks good',
-      text: 'No way around the protection was found.',
+      title: t('Everything looks good'),
+      text: t('No way around the protection was found.'),
     };
   }
 </script>
 
 <Title
-  text="Security check"
-  about="Is there a way around the protection? This check looks at your settings and tries a few connections. It changes nothing."
+  text={t('Security check')}
+  about={t('Is there a way around the protection? This check looks at your settings and tries a few connections. It changes nothing.')}
 />
 <Load resource={findings}>
   {#snippet children(list)}
@@ -69,11 +70,11 @@
     <div class="space-y-8">
       <Verdict {look} {title} {text}>
         {#snippet action()}
-          <Button onclick={again} disabled={busy}>{busy ? 'Checking…' : 'Check again'}</Button>
+          <Button onclick={again} disabled={busy}>{busy ? t('Checking…') : t('Check again')}</Button>
         {/snippet}
         <p class="text-muted-foreground">
-          {#if findings.updated}Last checked at {formatExact(findings.updated.getTime())}.{/if}
-          It only sees what this server can see, so it cannot prove that there is no other way.
+          {#if findings.updated}{t('Last checked at {time}.', { time: formatExact(findings.updated.getTime()) })}{/if}
+          {t('It only sees what this server can see, so it cannot prove that there is no other way.')}
         </p>
       </Verdict>
       <Advice eager />
@@ -95,7 +96,7 @@
         <details class="group rounded-card border bg-card">
           <summary class="flex cursor-pointer list-none items-center gap-3 p-5 font-semibold">
             <span class="text-success" aria-hidden="true">✓</span>
-            <span class="flex-1">Already fine ({passed.length})</span>
+            <span class="flex-1">{t('Already fine ({count})', { count: passed.length })}</span>
             <ChevronDown
               class="size-5 text-muted-foreground transition-transform group-open:rotate-180"
               aria-hidden="true"
@@ -132,7 +133,7 @@
     </div>
     {#if fix}
       <div class="rounded-control border-l-4 border-l-brand bg-background px-4 py-3">
-        <p class="font-semibold">What to do</p>
+        <p class="font-semibold">{t('What to do')}</p>
         <p class="max-w-prose wrap-anywhere">{fix}</p>
       </div>
     {/if}
@@ -140,16 +141,16 @@
       {#each places as { app, evidence }, index (index)}
         <li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 first:pt-0 last:pb-0">
           <div class="min-w-0 flex-1 basis-56">
-            <p class="font-semibold">{app ?? 'This server'}</p>
+            <p class="font-semibold">{app ?? t('This server')}</p>
             {#if evidence}<p class="wrap-anywhere text-muted-foreground">{evidence}</p>{/if}
           </div>
           {#if app && tab && session.can('config:read')}
             <a
               href="/apps/{encodeURIComponent(app)}{tab[0] && `/${tab[0]}`}"
               onclick={router.follow}
-              aria-label="Open {tab[1]} of {app}"
+              aria-label={t('Open {value} of {app}', { value: tab[1], app })}
               class="inline-flex min-h-10 items-center rounded-control border px-4 font-semibold hover:bg-background"
-              >Open {tab[1]}</a
+              >{t('Open {value}', { value: tab[1] })}</a
             >
           {/if}
         </li>

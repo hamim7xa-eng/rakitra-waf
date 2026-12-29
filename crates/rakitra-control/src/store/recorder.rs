@@ -57,6 +57,8 @@ pub(crate) struct Total {
 
 struct Settings {
     storage: StorageConfig,
+    /// How long conversations with the AI chat are kept.
+    chat_days: u32,
     masker: Masker,
 }
 
@@ -194,6 +196,10 @@ impl Recorder {
                 let storage = self.settings.load().storage.clone();
                 if let Err(error) = store.clean(&storage).await {
                     tracing::error!(%error, "old entries were not deleted");
+                }
+                let days = i64::from(self.settings.load().chat_days);
+                if let Err(error) = store.clean_chats(super::now() - days * super::DAY).await {
+                    tracing::error!(%error, "old conversations were not deleted");
                 }
                 cleaned = tokio::time::Instant::now();
                 written = 0;
@@ -351,6 +357,7 @@ impl Settings {
     fn new(config: &Config) -> Self {
         Self {
             storage: config.storage.clone(),
+            chat_days: config.advisor.chat.keep_days,
             masker: Masker::new(&config.logging.mask),
         }
     }

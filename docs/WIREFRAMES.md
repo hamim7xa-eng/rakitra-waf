@@ -113,9 +113,10 @@ Use the original vector files from the design team. Do not redraw the logo in co
 
 ```
 ┌──────────────────┬───────────────────────────────────────────────────────┐
-│ [Logo] Rakitra   │ [All applications ▾] 🔍 Search / Ctrl+K  ◐ 🔔3 (SP ▾) │
+│ [Logo] Rakitra   │ [«] [All apps ▾] 🔍 Search / Ctrl+K ◐   🔔3 (SP ▾)   │
 ├──────────────────┼───────────────────────────────────────────────────────┤
 │ ⌂ Home           │                                                       │
+│ ✦ AI chat        │                                                       │
 │ ▣ Applications   │   Page title                           [Main action]  │
 │ ≋ Activity   (4) │   One line description                                │
 │ ⛨ Protection     │                                                       │
@@ -123,7 +124,7 @@ Use the original vector files from the design team. Do not redraw the logo in co
 │ ⚙ Settings       │   │ Content                                     │     │
 │                  │   └─────────────────────────────────────────────┘     │
 │                  │                                                       │
-│ « Collapse       │                                                       │
+│ Version 0.1.0    │                                                       │
 └──────────────────┴───────────────────────────────────────────────────────┘
 ```
 
@@ -132,9 +133,11 @@ Use the original vector files from the design team. Do not redraw the logo in co
 | Application picker | Filters every page |
 | Activity badge | Number of false positives waiting |
 | Bell | Notices: attack spike, node down, certificate, update |
-| User menu | Name, role, theme, language, sign out |
+| User menu | Name, role, theme, sign out |
+| Collapse | Only the icons of the menu are left. The browser remembers it |
+| Version | At the bottom of the menu |
 
-Submenus: **Activity** (Events, False positives, Exceptions, Statistics). **Protection** (Rules, IPs and countries, API protection, Ready to block?, Try a change, Rule packages). **Server** (Security check, Servers, Monitoring, Backup, Updates). **Settings** (My account, Users, API tokens, Notifications, Data and privacy, Configuration, Audit log). On phones the sidebar becomes a slide-out menu.
+Submenus: **Activity** (Events, False positives, Exceptions, Statistics). **Protection** (Rules, IPs and countries, API protection, Ready to block?, Try a change, Rule packages). **Server** (Security check, Servers, Monitoring, Backup, Updates). **Settings** (My account, Language and time, Users, API tokens, Notifications, Data and privacy, Configuration, Audit log). On phones the sidebar becomes a slide-out menu.
 
 ### W01. First setup
 Features: SC-01, SC-02, SC-03 · Access: holder of the setup token
@@ -839,6 +842,40 @@ Features: OP-23, SC-06, OP-20 · Access: Admin
 
 Without a passphrase, the backup page starts with three steps. Restores and updates start at the next restart of the service, and the page shows the command for it.
 
+### W38. AI chat
+Features: EZ-15 · Access: Operator, settings: Admin
+
+A menu of its own, below Home. It fills the window: the conversations and the messages scroll, and the box for the question stays in place. The conversations are on the right and closed at first. A button at the top right opens them, and the browser remembers it. On phones they slide in.
+
+```
+┌─────────────────────────────────────────────────────────┬──────────────────┐
+│ What did 203.0.113.9 try?   [🔒 Only looks, changes…]   │ [✎ New chat]     │
+├─────────────────────────────────────────────────────────┤                  │
+│                        ┌──────────────────────────────┐ │ Today            │
+│                        │ What did 203.0.113.9 try?    │ │ What did 203...  │
+│                        └──────────────────────────────┘ │ just now         │
+│ ✦ Looked at 2 things ▾                                  │ Yesterday        │
+│   ✓ Incidents of 203.0.113.9  fact 1                    │ Which attacks... │
+│   ✓ Incident INC-7F3A-91C2-04BD  fact 2                 │                  │
+│   203.0.113.9 tried SQL injection on shop. (1) (2)      │                  │
+│   │ ? Suggestion of the AI                              │                  │
+│   │ This looks like an automatic scanner. (1)           │                  │
+│   Copy   See what was sent   OpenAI, MODEL (not tested) │                  │
+│ (Was anything not blocked?) (What can I do about it?)   │                  │
+│ ┌─────────────────────────────────────────────────────┐ │                  │
+│ │ Ask something else…                                 │ │ Only you can     │
+│ │ See what is sent             OpenAI · 49 left  (↑)  │ │ read these.      │
+│ └─────────────────────────────────────────────────────┘ │                  │
+└─────────────────────────────────────────────────────────┴──────────────────┘
+```
+
+- While the model works, each step appears as it happens, and Send becomes Stop. Afterwards the steps fold together. A step opens to what the company received, and (1) opens the step of that fact.
+- A new conversation starts with four ideas. Ideas only fill in the question. The person sends it.
+- "See what was sent" opens at the side, and "See what is sent" shows it before sending.
+- States: off (with a link to the settings for an admin), thinking, no answer (with the reason, and "Ask again"), stopped, full, ended, and locked. A locked conversation can only be deleted.
+- IDs of events and incidents that the server put back can be opened. Nothing else in an answer is a link. "Ask about this" on W15b writes a question here.
+- On a phone, the conversations are behind a button. Someone who asked for less motion sees none.
+
 ---
 
 ## 4. Visitor pages
@@ -960,7 +997,7 @@ More tabs: API protection, Sign-in gate, Block page. The line below the list exp
 
 ```
  ● Live
-   TIME UTC  ACTION     WHAT WAS FOUND   REQUEST         IP            FROM
+   TIME      ACTION     WHAT WAS FOUND   REQUEST         IP            FROM
  > 02:14:09  ⊘ Blocked  SQL injection    GET /products   203.0.113.9   ID
    02:13:51  ⚑ Flagged  Rate limit       POST /login     198.51.100.4  SG
  [Enter] open  [f] filter  [space] pause  [x] export  [/] search  [?] help
@@ -1081,12 +1118,24 @@ While it waits, `x` stops the question. Keys for steps only work when the answer
 ### T13. Incidents
 
 ```
-   SEVERITY    LAST UTC     IP           FROM  STAGES                  EVENTS  NOT BLOCKED
+   SEVERITY    LAST         IP           FROM  STAGES                  EVENTS  NOT BLOCKED
  > ✕ Critical  27 Dec 02:14 203.0.113.9  ID    Attacking › Planting a…      6            2
  [Enter] open  [f] filter  [/] search  [?] help
 ```
 
 An incident shows its stages and timeline. `Enter` opens an event, `e` lists all of them, and `r` writes a report to a new file. On an event, `n` opens its incident.
+
+### T14. AI chat
+
+```
+ > What did 203.0.113.9 try?
+ Looked at: Incidents · Incident INC-7F3A-91C2-04BD
+ 203.0.113.9 tried SQL injection on shop.  fact 1
+ Suggestion of the AI: This looks like an automatic scanner.
+ [i] write  [s] what was sent  [?] help
+```
+
+Under Activity is the list of conversations: `n` starts one, `Enter` opens one, and `d` deletes one. While writing, `Enter` sends and `Tab` shows what would be sent. `x` stops an answer. On an incident, `i` starts a question about it.
 
 ### 5.2 Command palette
 
@@ -1129,6 +1178,7 @@ Every page can be opened by its name in the menu. The old names, such as `doctor
 | EZ-12 | W27 | T08 |
 | EZ-13 | W25 | T05, T06, T10, T12 |
 | EZ-14 | W14b, W15b | T13 |
+| EZ-15 | W38, W25 | T14 |
 | OP-02, OP-07 | W35, W36 | T10 |
 | OP-03, OP-21 | - | CLI and the whole TUI |
 | OP-04, OP-06 | W03, W14 | T01, T04 |

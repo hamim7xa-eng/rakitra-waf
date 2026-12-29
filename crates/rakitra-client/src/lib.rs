@@ -4,6 +4,7 @@
 mod accounts;
 mod advisor;
 mod backup;
+mod chat;
 mod connect;
 mod data;
 mod incidents;
@@ -25,6 +26,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 pub use accounts::*;
 pub use advisor::*;
 pub use backup::*;
+pub use chat::*;
 pub use connect::{Credential, Remote, Target, Url};
 pub use data::*;
 pub use incidents::*;
@@ -546,21 +548,60 @@ impl<'a> Client<'a> {
             .await
     }
 
-    /// Passes a report to `take`. `format` is `pdf`, `html`, or `md`.
+    /// Passes a report to `take`, in English and with times for the time zone of this person.
+    /// `format` is `pdf`, `html`, or `md`.
     pub async fn incident_report(
         &self,
         id: &str,
         format: &str,
-        utc_offset: i32,
         take: impl FnMut(&[u8]) -> std::io::Result<()>,
     ) -> Result<(), ClientError> {
         let path = format!("/api/v1/incidents/{}/report", segment(id));
         let query = [
             ("format", Some(format.to_owned())),
-            ("utc_offset", Some(utc_offset.to_string())),
+            ("time_zone", Some(text::zone_name())),
         ];
         let path = with_query(&path, query.into_iter());
         self.download(&path, take).await.map(|_| ())
+    }
+
+    /// Conversations of this person with the AI chat, the newest first.
+    pub async fn chats(&self) -> Result<Vec<ChatSummary>, ClientError> {
+        self.get("/api/v1/advisor/chats").await
+    }
+
+    pub async fn chat(&self, id: &str) -> Result<Chat, ClientError> {
+        self.get(&format!("/api/v1/advisor/chats/{}", segment(id)))
+            .await
+    }
+
+    /// Sends a message, in a new conversation when `id` is absent. The answer comes later, see
+    /// [`Self::chat`].
+    pub async fn say(&self, id: Option<&str>, text: &str) -> Result<Chat, ClientError> {
+        let request = ChatRequest { text: text.into() };
+        let path = match id {
+            Some(id) => format!("/api/v1/advisor/chats/{}", segment(id)),
+            None => "/api/v1/advisor/chats".into(),
+        };
+        self.post(&path, &request).await
+    }
+
+    /// What would be sent of a message. Sends nothing.
+    pub async fn preview_chat(
+        &self,
+        request: &ChatPreviewRequest,
+    ) -> Result<ChatPreview, ClientError> {
+        self.post("/api/v1/advisor/chat-preview", request).await
+    }
+
+    pub async fn stop_chat(&self, id: &str) -> Result<Chat, ClientError> {
+        let path = format!("/api/v1/advisor/chats/{}/stop", segment(id));
+        self.post(&path, &()).await
+    }
+
+    pub async fn delete_chat(&self, id: &str) -> Result<Done, ClientError> {
+        let path = format!("/api/v1/advisor/chats/{}/delete", segment(id));
+        self.post(&path, &()).await
     }
 
     pub async fn statistics(&self, query: &StatisticsQuery) -> Result<Statistics, ClientError> {

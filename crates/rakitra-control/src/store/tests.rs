@@ -343,6 +343,7 @@ async fn upgrades_an_older_database() {
          DROP TABLE sessions; DROP TABLE tokens; DROP TABLE audit; DROP TABLE pauses;
          DROP TABLE access_entries; DROP TABLE statistics;
          DROP TABLE breakdowns; DROP TABLE sketches; DROP TABLE advice; DROP TABLE advice_days;
+         DROP TABLE chat_messages; DROP TABLE chats; DROP TABLE chat_days;
          DROP TABLE incident_stages; DROP TABLE incidents; DROP INDEX events_incident;
          DROP INDEX events_new; ALTER TABLE events DROP COLUMN incident;
          ALTER TABLE events DROP COLUMN stage;
@@ -369,6 +370,7 @@ async fn people_of_an_older_database_keep_all_applications() {
     sqlx::raw_sql(
         "ALTER TABLE users DROP COLUMN apps; ALTER TABLE invitations DROP COLUMN apps;
          DROP TABLE advice; DROP TABLE advice_days;
+         DROP TABLE chat_messages; DROP TABLE chats; DROP TABLE chat_days;
          DROP TABLE incident_stages; DROP TABLE incidents; DROP INDEX events_incident;
          DROP INDEX events_new; ALTER TABLE events DROP COLUMN incident;
          ALTER TABLE events DROP COLUMN stage;
@@ -676,7 +678,8 @@ async fn opening_again_changes_nothing() {
         .unwrap();
     assert!(columns.contains("about"), "{columns}");
     sqlx::raw_sql(
-        "DROP TABLE incident_stages; DROP TABLE incidents; DROP INDEX events_incident;
+        "DROP TABLE chat_messages; DROP TABLE chats; DROP TABLE chat_days;
+         DROP TABLE incident_stages; DROP TABLE incidents; DROP INDEX events_incident;
          DROP INDEX events_new; ALTER TABLE events DROP COLUMN incident;
          ALTER TABLE events DROP COLUMN stage;
          INSERT INTO advice (id, time, person, provider, model, question, scopes, apps, content,
@@ -700,6 +703,93 @@ async fn opening_again_changes_nothing() {
         assert_eq!(all_incidents(&store, &[]).await.len(), 1);
         store.close().await;
     }
+}
+
+fn conversation(id: &str, person: &str, last: i64) -> StoredChat {
+    StoredChat {
+        id: id.into(),
+        person: person.into(),
+        started: last,
+        last,
+        title: "What happened?".into(),
+        scopes: vec!["events:read".into()],
+        apps: vec!["shop".into()],
+        names: "[]".into(),
+    }
+}
+
+fn said(number: i64) -> StoredMessage {
+    StoredMessage {
+        number,
+        time: now(),
+        state: "thinking".into(),
+        content: "{}".into(),
+    }
+}
+
+#[tokio::test]
+async fn a_conversation_belongs_to_one_person() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let mut chat = conversation("c1", "ana", now());
+    store.add_chat_message(&chat, &said(1)).await.unwrap();
+    // Two servers cannot both add the same message.
+    assert!(store.add_chat_message(&chat, &said(1)).await.is_err());
+    assert_eq!(store.chat("ana", "c1").await.unwrap(), Some(chat.clone()));
+    assert_eq!(store.chat("budi", "c1").await.unwrap(), None);
+    assert!(store.chats("budi").await.unwrap().is_empty());
+    assert!(!store.delete_chat("budi", "c1").await.unwrap());
+
+    chat.scopes.push("audit:read".into());
+    let mut end = said(1);
+    end.state = "done".into();
+    assert!(store.end_chat_message(&chat, &end).await.unwrap());
+    // It ends once.
+    end.state = "stopped".into();
+    assert!(!store.end_chat_message(&chat, &end).await.unwrap());
+    let messages = store.chat_messages("c1").await.unwrap();
+    assert_eq!(messages[0].state, "done");
+    assert_eq!(store.chats("ana").await.unwrap(), [(chat.clone(), 1)]);
+
+    assert!(store.delete_chat("ana", "c1").await.unwrap());
+    assert!(store.chat_messages("c1").await.unwrap().is_empty());
+    // An answer that comes later does not bring it back.
+    assert!(!store.end_chat_message(&chat, &end).await.unwrap());
+    assert_eq!(store.chat("ana", "c1").await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn messages_are_counted_for_a_person_and_for_everyone() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let count = async |person: &str| store.count_chat(person, 2, 3).await.unwrap();
+    assert_eq!(count("ana").await, Counted::Yes);
+    assert_eq!(count("ana").await, Counted::Yes);
+    assert_eq!(count("ana").await, Counted::PersonFull);
+    assert_eq!(count("budi").await, Counted::Yes);
+    // What was refused is not counted for the person either.
+    assert_eq!(count("budi").await, Counted::ServerFull);
+    assert_eq!(store.chat_messages_today("ana").await.unwrap(), (2, 3));
+    assert_eq!(store.chat_messages_today("budi").await.unwrap(), (1, 3));
+}
+
+#[tokio::test]
+async fn old_conversations_are_deleted() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    for (id, last) in [("old", now() - 31 * DAY), ("new", now())] {
+        let chat = conversation(id, "ana", last);
+        store.add_chat_message(&chat, &said(1)).await.unwrap();
+    }
+    store.clean_chats(now() - 30 * DAY).await.unwrap();
+    let left = store.chats("ana").await.unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].0.id, "new");
+    let messages: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM chat_messages")
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    assert_eq!(messages, 1);
 }
 
 /// The rules in these tests are named after their stage.

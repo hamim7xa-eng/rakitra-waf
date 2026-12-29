@@ -250,7 +250,8 @@ test('an incident shows how far a visitor went, its events, and reports of it', 
   expect(screen.getByText(/2\s+events are not in this list/)).toBeTruthy();
   for (const [name, format] of [['PDF', 'pdf'], ['HTML', 'html'], ['Markdown', 'md']]) {
     const link = screen.getByRole('link', { name: `Download ${name}` });
-    expect(link.getAttribute('href')).toContain(`/${incident.id}/report?format=${format}&utc_offset=`);
+    expect(link.getAttribute('href')).toContain(`/${incident.id}/report?format=${format}&time_zone=`);
+    expect(link.getAttribute('href')).toContain('&language=en');
   }
   await press('XSS , RKT-0000-0001');
   expect(await screen.findByText('Block ID')).toBeTruthy();

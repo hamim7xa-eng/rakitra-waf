@@ -92,8 +92,8 @@ fn an_attack_becomes_a_chain_with_reports() {
             id,
             "--output",
             output,
-            "--utc-offset",
-            "+07:00",
+            "--time-zone",
+            "Asia/Jakarta",
         ]);
         let report = std::fs::read(&path).unwrap();
         let begin = String::from_utf8_lossy(&report[..start.len()]).to_lowercase();
@@ -182,10 +182,11 @@ fn opens_an_incident_and_makes_a_report_in_the_tui() {
     tty.sees("● Online");
     tty.press("3\t", "[Incidents]").sees("▲ High");
     tty.press("\r", id).sees("3 events, 1 not blocked");
-    tty.press("r", "UTC offset");
+    tty.press("r", "Format");
+    tty.press("\t", "A new file on this computer");
     let path = waf.path("from-tui");
     let name = path.to_str().unwrap();
-    tty.press(&format!("\t\u{15}{name}"), "from-tui");
+    tty.press(&format!("\u{15}{name}"), "from-tui");
     tty.press("\r", "The report is written");
     tty.press("\r", "✓ Written to");
     let report = std::fs::read(path.with_extension("pdf")).unwrap();

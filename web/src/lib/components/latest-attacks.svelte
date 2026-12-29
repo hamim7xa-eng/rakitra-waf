@@ -4,18 +4,19 @@
   import { badge } from '$lib/badges';
   import Badge from '$lib/components/ui/badge.svelte';
   import Card from '$lib/components/ui/card.svelte';
-  import { formatExact } from '$lib/format';
+  import { formatClock, formatExact } from '$lib/format';
   import { router } from '$lib/router.svelte';
   import { countryName } from '$lib/statistics';
+  import { t } from '$lib/i18n';
 
   let { events }: { events: Schemas['Event'][] } = $props();
-  const time = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium' });
+
 </script>
 
 <Card class="min-w-0 flex-1">
   <div class="mb-3 flex items-baseline justify-between gap-3">
-    <h2 class="font-semibold">Latest attacks</h2>
-    <a href="/activity" class="link" onclick={router.follow}>View all</a>
+    <h2 class="font-semibold">{t('Latest attacks')}</h2>
+    <a href="/activity" class="link" onclick={router.follow}>{t('View all')}</a>
   </div>
   <ul class="divide-y">
     {#each events as event (event.number)}
@@ -28,13 +29,13 @@
           <time
             class="text-xs/4 text-muted-foreground tabular-nums"
             datetime={new Date(event.time).toISOString()}
-            title={formatExact(event.time)}>{time.format(event.time)}</time
+            title={formatExact(event.time)}>{formatClock(event.time)}</time
           >
         </div>
         <p class="mt-1 truncate font-mono text-xs/4" title={event.path}>{event.method} {event.path}</p>
       </li>
     {:else}
-      <li class="text-muted-foreground">Nothing in the last 24 hours.</li>
+      <li class="text-muted-foreground">{t('Nothing in the last 24 hours.')}</li>
     {/each}
   </ul>
 </Card>

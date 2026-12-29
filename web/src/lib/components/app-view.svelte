@@ -35,6 +35,9 @@
   import { router } from '$lib/router.svelte';
   import { session } from '$lib/session.svelte';
   import { eventsPath } from '$lib/statistics';
+  import { t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
+  import { said } from '$lib/server-text';
 
   let { name, tab }: { name: string; tab: string } = $props();
   const base = $derived(`/apps/${encodeURIComponent(name)}`);
@@ -149,7 +152,7 @@
   </div>
 {/snippet}
 
-<a href="/apps" class="link" onclick={router.follow}>All applications</a>
+<a href="/apps" class="link" onclick={router.follow}>{t('All applications')}</a>
 <div class="mt-3 mb-6 flex flex-wrap items-center gap-4">
   <AppIcon {name} />
   <div class="min-w-0 flex-1 basis-64">
@@ -170,7 +173,7 @@
               class="inline-flex items-center gap-1 text-muted-foreground hover:text-brand hover:underline"
             >
               {domain}<ExternalLink class="size-3.5" aria-hidden="true" />
-              <span class="sr-only">(opens in a new tab)</span>
+              <span class="sr-only">{t('(opens in a new tab)')}</span>
             </a>
           {/if}
         </li>
@@ -179,8 +182,8 @@
   </div>
   {#if mayWrite && detail}
     <div class="flex gap-2">
-      <Button variant="outline" onclick={() => (copying = true)}>Duplicate</Button>
-      <Button variant="outline" class="text-danger" onclick={() => (removing = true)}>Delete</Button>
+      <Button variant="outline" onclick={() => (copying = true)}>{t('Duplicate')}</Button>
+      <Button variant="outline" class="text-danger" onclick={() => (removing = true)}>{t('Delete')}</Button>
     </div>
   {/if}
 </div>
@@ -194,31 +197,30 @@
   <Load resource={apps}>
     {#snippet children()}
       {#if !app}
-        <p>This application does not exist.</p>
+        <p>{t('This application does not exist.')}</p>
       {:else}
         <div class="space-y-4">
           <Card class="p-0">
             <dl class="grid grid-cols-2 lg:grid-cols-4 lg:divide-x">
-              {@render fact('Requests now', `${formatNumber(rate(app.requests_per_second))}/s`)}
-              {@render fact('Blocked, 24 hours', formatNumber(app.blocked))}
+              {@render fact(t('Requests now'), `${formatNumber(rate(app.requests_per_second))}/s`)}
+              {@render fact(t('Blocked, 24 hours'), formatNumber(app.blocked))}
               {@render fact(
-                'Servers online',
-                `${healthy(app)} of ${app.upstreams.length}`,
+                t('Servers online'),
+                t('{app} of {count}', { app: healthy(app), count: app.upstreams.length }),
                 healthy(app) < app.upstreams.length,
               )}
-              {@render fact('Certificate', certificateText(app), !!app.certificate?.error)}
+              {@render fact(t('Certificate'), certificateText(app), !!app.certificate?.error)}
             </dl>
           </Card>
           {#each app.upstreams.filter((item) => !item.healthy) as item (item.address)}
             <Notice kind="danger">
-              <span class="font-mono text-xs/4 wrap-anywhere">{item.address}</span> does not respond. Check
-              that your application is running and that this server can reach it.
+              <Say text={t('<code>{address}</code> does not respond. Check that your application is running and that this server can reach it.')} values={{ address: item.address }} />
             </Notice>
           {/each}
           {#key `${app.mode} ${app.paused_until}`}<AppMode {app} ondone={finish} />{/key}
           {#if mayWrite}<AppCheck {name} />{/if}
           <div class="grid items-start gap-4 lg:grid-cols-2">
-            <Section icon={Route} title="The way of a request">
+            <Section icon={Route} title={t('The way of a request')}>
               <AppRoute
                 domains={app.domains}
                 upstreams={app.upstreams.map((item) => item.address)}
@@ -229,15 +231,15 @@
             </Section>
             <Section
               icon={CircleCheck}
-              title="Ready to block?"
-              about="Rules that only record, and whether they are safe to block with."
+              title={t('Ready to block?')}
+              about={t('Rules that only record, and whether they are safe to block with.')}
             >
               {#if readiness.error}
                 <p class="text-danger">{readiness.error}</p>
               {:else if app.mode === 'off'}
-                <p class="text-muted-foreground">Protection is off, so nothing is being observed.</p>
+                <p class="text-muted-foreground">{t('Protection is off, so nothing is being observed.')}</p>
               {:else if advice.length === 0}
-                <p class="text-muted-foreground">No rules are in record-only mode.</p>
+                <p class="text-muted-foreground">{t('No rules are in record-only mode.')}</p>
               {:else}
                 <ul class="space-y-3">
                   {#each advice as item (item.rule)}
@@ -247,7 +249,7 @@
                         <Badge name={badge(item.state)} />
                       </div>
                       <p class="text-muted-foreground">
-                        {item.why}
+                        {said(item.why)}
                       </p>
                     </li>
                   {/each}
@@ -256,16 +258,16 @@
             </Section>
           </div>
           {#if session.can('events:read')}
-            <Section icon={Flag} title="Latest events" about="Requests that a rule matched.">
+            <Section icon={Flag} title={t('Latest events')} about={t('Requests that a rule matched.')}>
               {#snippet action()}
-                <a href={eventsPath({ app: name })} class="link" onclick={router.follow}>View all</a>
+                <a href={eventsPath({ app: name })} class="link" onclick={router.follow}>{t('View all')}</a>
               {/snippet}
               {#await ask(api.POST( '/api/v1/events/search', { body: { app: name, rule: null, category: null, client: null, incident: null, country: null, action: null, since_hours: null, after: null, limit: 10 } }, ))}
-                <p role="status" class="text-muted-foreground">Loading…</p>
+                <p role="status" class="text-muted-foreground">{t('Loading…')}</p>
               {:then events}
                 {#if events.length === 0}
                   <p class="text-muted-foreground">
-                    Nothing yet. Use "Test now" above to send a harmless sample attack.
+                    {t('Nothing yet. Use "Test now" above to send a harmless sample attack.')}
                   </p>
                 {/if}
                 <ul class="divide-y">
@@ -309,30 +311,30 @@
         {:else if tab === 'blocking'}
           <AppBlock bind:settings={draft} bind:extras />
         {:else}
-          <p>This section does not exist.</p>
+          <p>{t('This section does not exist.')}</p>
         {/if}
       {/key}
     </fieldset>
     {#if !mayWrite}
-      <p class="mt-4 text-muted-foreground">Changing settings requires the Admin role.</p>
+      <p class="mt-4 text-muted-foreground">{t('Changing settings requires the Admin role.')}</p>
     {:else if changed}
       <Card class="sticky bottom-3 mt-4 space-y-3 border-brand p-4 shadow-lg">
         <p>
-          <strong>You have changes that are not applied yet.</strong>
-          <span class="text-muted-foreground">You can look at other sections first. They are kept.</span>
+          <strong>{t('You have changes that are not applied yet.')}</strong>
+          <span class="text-muted-foreground">{t('You can look at other sections first. They are kept.')}</span>
         </p>
         {#if error}
           <Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>
         {/if}
         <div class="flex flex-wrap items-end gap-3">
           <Field
-            label="Change note"
-            placeholder="Optional. Why you change this, for the history."
+            label={t('Change note')}
+            placeholder={t('Optional. Why you change this, for the history.')}
             class="min-w-40 flex-1"
             bind:value={note}
           />
-          <Button variant="outline" onclick={reset}>Discard</Button>
-          <Button type="submit" disabled={busy}>Review changes</Button>
+          <Button variant="outline" onclick={reset}>{t('Discard')}</Button>
+          <Button type="submit" disabled={busy}>{t('Review changes')}</Button>
         </div>
       </Card>
     {/if}
@@ -343,7 +345,7 @@
 
 {#if plan}
   <Review
-    title="Edit application {name}"
+    title={t('Edit application {name}', { name })}
     {plan}
     {send}
     impact={session.can('replay') ? impact : undefined}
@@ -356,15 +358,14 @@
 {/if}
 {#if removing}
   <Confirm
-    title="Delete application {name}"
-    action="Delete"
+    title={t('Delete application {name}', { name })}
+    action={t('Delete')}
     {name}
     onclose={() => (removing = false)}
     onconfirm={remove}
   >
     <p>
-      Visitors to {app?.domains.join(', ')} are refused immediately. Rules that apply only to this
-      application are deleted too. You can still restore everything from Settings, Configuration.
+      {t('Visitors to {value} are refused immediately. Rules that apply only to this application are deleted too. You can still restore everything from Settings, Configuration.', { value: app?.domains.join(', ') })}
     </p>
   </Confirm>
 {/if}

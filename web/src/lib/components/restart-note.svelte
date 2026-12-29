@@ -2,9 +2,10 @@
 <!-- The panel cannot restart the service that shows it. -->
 <script lang="ts">
   import Snippet from '$lib/components/snippet.svelte';
+  import { t } from '$lib/i18n';
 </script>
 
 <div>
-  <p class="mb-2">Run this on the server. Visitors may notice a short pause.</p>
-  <Snippet text="sudo systemctl restart rakitra-waf" />
+  <p class="mb-2">{t('Run this on the server. Visitors may notice a short pause.')}</p>
+  <Snippet text={'sudo systemctl restart rakitra-waf'} />
 </div>

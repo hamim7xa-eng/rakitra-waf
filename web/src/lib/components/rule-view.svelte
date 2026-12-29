@@ -41,6 +41,8 @@
   } from '$lib/rules';
   import { session } from '$lib/session.svelte';
   import { cn } from '$lib/utils';
+  import { t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
 
   type Rule = Schemas['RuleConfig'];
   type Props = { id?: string; patch?: boolean };
@@ -123,7 +125,7 @@
   async function current(): Promise<Rule> {
     if (view === 'yaml') {
       await read(text);
-      if (problem?.error) throw new Refused('Fix the YAML first.', 0);
+      if (problem?.error) throw new Refused(t('Fix the YAML first.'), 0);
     }
     return $state.snapshot(settings) as Rule;
   }
@@ -134,7 +136,7 @@
       if (next === 'yaml') await write();
       else {
         await current();
-        if (!simple) throw new Refused('These conditions are too deeply nested for the visual editor.', 0);
+        if (!simple) throw new Refused(t('These conditions are too deeply nested for the visual editor.'), 0);
         round += 1;
       }
       results = [];
@@ -178,26 +180,26 @@
     {
       value: 'score',
       icon: Gauge,
-      title: 'Add to the score',
-      text: 'Blocks once the score of all rules together is high enough. Best for signs that are not certain.',
+      title: t('Add to the score'),
+      text: t('Blocks once the score of all rules together is high enough. Best for signs that are not certain.'),
     },
     {
       value: 'block',
       icon: Ban,
-      title: 'Block right away',
-      text: 'One match is enough. Best when a real visitor never sends this.',
+      title: t('Block right away'),
+      text: t('One match is enough. Best when a real visitor never sends this.'),
     },
     {
       value: 'allow',
       icon: CircleCheck,
-      title: 'Let it through',
-      text: 'Skips every rule that comes after this one. Attacks in such a request get through too.',
+      title: t('Let it through'),
+      text: t('Skips every rule that comes after this one. Attacks in such a request get through too.'),
     },
   ] as const;
   const modes = [
-    { value: 'block', icon: Shield, text: 'Acts on what it finds, in applications that block.' },
-    { value: 'detect', icon: Eye, text: 'Writes down what it finds. The request gets through.' },
-    { value: 'off', icon: Octagon, text: 'Does nothing, but keeps its settings.' },
+    { value: 'block', icon: Shield, text: t('Acts on what it finds, in applications that block.') },
+    { value: 'detect', icon: Eye, text: t('Writes down what it finds. The request gets through.') },
+    { value: 'off', icon: Octagon, text: t('Does nothing, but keeps its settings.') },
   ] as const;
 
   function use(example: (typeof ruleExamples)[number]) {
@@ -219,17 +221,17 @@
 <a
   href={list}
   class="mb-3 inline-flex items-center gap-1.5 text-muted-foreground hover:text-brand"
-  onclick={router.follow}><ArrowLeft class="size-4" aria-hidden="true" /> All rules</a
+  onclick={router.follow}><ArrowLeft class="size-4" aria-hidden="true" /> {t('All rules')}</a
 >
 <Title
-  text={id ? (settings?.name ?? id) : patch ? 'Close a known hole' : 'Add a rule'}
+  text={id ? (settings?.name ?? id) : patch ? t('Close a known hole') : t('Add a rule')}
   about={id
     ? settings?.detector
       ? detectorAbout[settings.detector]
       : (settings?.note ?? undefined)
     : patch
-      ? 'Block requests that use a hole in your application, until the application itself is fixed. This is called a virtual patch.'
-      : 'Say which requests you do not want. A new rule only records at first, so nobody is blocked by mistake.'}
+      ? t('Block requests that use a hole in your application, until the application itself is fixed. This is called a virtual patch.')
+      : t('Say which requests you do not want. A new rule only records at first, so nobody is blocked by mistake.')}
 >
   {#if id && mayWrite && settings}
     <Button
@@ -238,7 +240,7 @@
       onclick={() =>
         attempt(async () => {
           removal = await sendRemoval({ dry_run: true, accept_loosening: false });
-        })}>Delete</Button
+        })}>{t('Delete')}</Button
     >
   {/if}
 </Title>
@@ -257,7 +259,7 @@
   >
     {#if !id && view === 'visual'}
       <div>
-        <p id="examples" class="mb-2 font-semibold">Start from an example</p>
+        <p id="examples" class="mb-2 font-semibold">{t('Start from an example')}</p>
         <div role="group" aria-labelledby="examples" class="flex flex-wrap gap-2">
           {#each ruleExamples as example (example.title)}
             <button
@@ -283,13 +285,13 @@
           {:else}
             <Section
               icon={ListFilter}
-              title="Which requests?"
-              about="The rule matches when the request fits this."
+              title={t('Which requests?')}
+              about={t('The rule matches when the request fits this.')}
             >
               <RuleConditions bind:when={settings.when} bind:results />
               {#if sentence}
                 <p class="rounded-control bg-background p-3 wrap-anywhere" role="status">
-                  <strong>In words:</strong> when {sentence}.
+                  <Say text={t('<b>In words:</b> when {sentence}.')} values={{ sentence }} />
                 </p>
               {/if}
             </Section>
@@ -297,8 +299,8 @@
           {/if}
           <Section
             icon={Ban}
-            title="What should happen on a match?"
-            about="Only while the rule blocks. An application sets from which score it blocks."
+            title={t('What should happen on a match?')}
+            about={t('Only while the rule blocks. An application sets from which score it blocks.')}
           >
             <div class="grid gap-3 md:grid-cols-3">
               {#each actions as option (option.value)}
@@ -316,8 +318,8 @@
             </div>
             {#if settings.action === 'score'}
               <Field
-                label="Points"
-                hint="Applications block from 5 points, unless you changed that."
+                label={t('Points')}
+                hint={t('Applications block from 5 points, unless you changed that.')}
                 type="number"
                 min="1"
                 class="max-w-xs"
@@ -326,19 +328,18 @@
               />
             {:else if settings.action === 'allow'}
               <Notice kind="warning">
-                This weakens the protection. Match as few requests as possible. For one value that is
-                blocked by mistake, an exception is safer.
+                {t('This weakens the protection. Match as few requests as possible. For one value that is blocked by mistake, an exception is safer.')}
               </Notice>
             {/if}
           </Section>
           {#if settings.detector === 'upload'}
             <Section
               icon={Upload}
-              title="Which files may be uploaded?"
-              about="Files that could run on a server are always refused. You can be stricter."
+              title={t('Which files may be uploaded?')}
+              about={t('Files that could run on a server are always refused. You can be stricter.')}
             >
               <Switch
-                label="Set limits for all uploads"
+                label={t('Set limits for all uploads')}
                 checked={settings.upload !== null}
                 onchange={(on) => {
                   if (!settings) return;
@@ -350,21 +351,21 @@
               {#if settings.upload}
                 <div class="grid gap-4 sm:grid-cols-3">
                   <Field
-                    label="Largest size (bytes)"
-                    hint="5242880 is 5 MB. Empty for no limit."
+                    label={t('Largest size (bytes)')}
+                    hint={t('5242880 is 5 MB. Empty for no limit.')}
                     type="number"
                     min="1"
                     bind:value={settings.upload.max_bytes}
                   />
                   <Lines
-                    label="Only these file types"
-                    hint="One per line, such as jpg. Empty for all."
+                    label={t('Only these file types')}
+                    hint={t('One per line, such as jpg. Empty for all.')}
                     placeholder="jpg"
                     bind:value={settings.upload.allow_extensions}
                   />
                   <Lines
-                    label="Never these file types"
-                    hint="One per line, such as svg."
+                    label={t('Never these file types')}
+                    hint={t('One per line, such as svg.')}
                     placeholder="svg"
                     bind:value={settings.upload.deny_extensions}
                   />
@@ -374,22 +375,22 @@
           {/if}
           <Section
             icon={Pencil}
-            title="Name and place"
-            about="So that others understand later what this rule is for."
+            title={t('Name and place')}
+            about={t('So that others understand later what this rule is for.')}
           >
             <div class="grid gap-4 sm:grid-cols-2">
-              <Field label="Name" required bind:value={settings.name} />
+              <Field label={t('Name')} required bind:value={settings.name} />
               <Field
-                label="ID"
-                hint={id ? 'Stays the same, because events refer to it.' : 'Shown in events. Lowercase letters, numbers, and -.'}
+                label={t('ID')}
+                hint={id ? t('Stays the same, because events refer to it.') : t('Shown in events. Lowercase letters, numbers, and -.')}
                 pattern="[a-z0-9\-]+"
                 required
                 disabled={Boolean(id)}
                 bind:value={settings.id}
               />
               <Field
-                label={patch ? 'CVE, ticket, or reason' : 'Reason'}
-                hint={patch ? undefined : 'Optional. A CVE or ticket number is useful too.'}
+                label={patch ? t('CVE, ticket, or reason') : t('Reason')}
+                hint={patch ? undefined : t('Optional. A CVE or ticket number is useful too.')}
                 required={patch}
                 bind:value={
                   () => settings?.note ?? '',
@@ -397,8 +398,8 @@
                 }
               />
               <Field
-                label="Last day"
-                hint="Optional. After this day (UTC) the rule does nothing."
+                label={t('Last day')}
+                hint={t('Optional. After this day (UTC) the rule does nothing.')}
                 type="date"
                 bind:value={
                   () => settings?.expires ?? '',
@@ -407,7 +408,7 @@
               />
             </div>
             <fieldset class="space-y-2">
-              <legend class="mb-1 font-semibold">Applications</legend>
+              <legend class="mb-1 font-semibold">{t('Applications')}</legend>
               <div class="flex flex-wrap gap-x-6 gap-y-2">
                 {#each apps as app (app)}
                   <Check
@@ -418,7 +419,7 @@
                 {/each}
               </div>
               {#if settings.apps.length === 0}
-                <p class="text-muted-foreground">None selected, so it works for all of them.</p>
+                <p class="text-muted-foreground">{t('None selected, so it works for all of them.')}</p>
               {/if}
             </fieldset>
           </Section>
@@ -429,38 +430,38 @@
       <RuleTest settings={current} ontest={(found) => (results = found)} />
     {/if}
     <div class="flex flex-wrap items-center gap-3">
-      <span class="text-muted-foreground">Edit as</span>
+      <span class="text-muted-foreground">{t('Edit as')}</span>
       <Choice
-        label="Edit as"
+        label={t('Edit as')}
         options={[
-          { value: 'visual', label: 'Form' },
+          { value: 'visual', label: t('Form') },
           { value: 'yaml', label: 'YAML' },
         ]}
         bind:value={() => view, (value) => void show(value as typeof view)}
       />
     </div>
     {#if !mayWrite}
-      <p class="text-muted-foreground">Only an Admin can change rules.</p>
+      <p class="text-muted-foreground">{t('Only an Admin can change rules.')}</p>
     {:else if changed || view === 'yaml'}
       <Card class={cn('space-y-3 p-4', id && 'sticky bottom-0 shadow-lg')}>
         <div class="flex flex-wrap items-end gap-3">
-          <Field label="Note for the history (optional)" class="min-w-40 flex-1" bind:value={note} />
+          <Field label={t('Note for the history (optional)')} class="min-w-40 flex-1" bind:value={note} />
           {#if id}
-            <Button variant="outline" disabled={busy} onclick={load}>Discard</Button>
-            <Button type="submit" disabled={busy}>Review changes</Button>
+            <Button variant="outline" disabled={busy} onclick={load}>{t('Discard')}</Button>
+            <Button type="submit" disabled={busy}>{t('Review changes')}</Button>
           {:else}
             <Button
               variant="outline"
               disabled={busy}
               onclick={(event) => {
                 if (event.currentTarget.form?.reportValidity()) void preview('off');
-              }}>Save, but keep it off</Button
+              }}>{t('Save, but keep it off')}</Button
             >
             <Button
               disabled={busy}
               onclick={(event) => {
                 if (event.currentTarget.form?.reportValidity()) void preview('detect');
-              }}>Start recording</Button
+              }}>{t('Start recording')}</Button
             >
           {/if}
         </div>
@@ -468,23 +469,23 @@
     {/if}
   </form>
 {:else if !error}
-  <p role="status" class="text-muted-foreground">Loading…</p>
+  <p role="status" class="text-muted-foreground">{t('Loading…')}</p>
 {/if}
 
 {#if plan}
   <Review
-    title={id ? `Change “${settings?.name}”` : 'Add this rule'}
+    title={id ? t('Change “{name}”', { name: settings?.name }) : t('Add this rule')}
     {plan}
     {send}
     impact={session.can('replay') && settings?.mode !== 'off' ? impact : undefined}
-    impactNote={settings?.mode === 'detect' ? 'This is as if the rule already blocked.' : ''}
+    impactNote={settings?.mode === 'detect' ? t('This is as if the rule already blocked.') : ''}
     onclose={() => (plan = undefined)}
     ondone={finish}
   />
 {/if}
 {#if removal}
   <Review
-    title="Delete “{settings?.name}”"
+    title={t('Delete “{name}”', { name: settings?.name })}
     plan={removal}
     send={sendRemoval}
     onclose={() => (removal = undefined)}
@@ -495,8 +496,8 @@
 {#snippet behaviour(rule: RuleSettings)}
   <Section
     icon={Shield}
-    title="What does this rule do now?"
-    about="Let a rule record for some days before it blocks, to see whether it finds real visitors."
+    title={t('What does this rule do now?')}
+    about={t('Let a rule record for some days before it blocks, to see whether it finds real visitors.')}
   >
     <div class="grid gap-3 md:grid-cols-3">
       {#each modes as option (option.value)}

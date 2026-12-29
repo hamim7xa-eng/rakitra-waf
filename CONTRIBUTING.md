@@ -83,7 +83,8 @@ Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Code and documentation
 
-- Code, comments, documentation, and interface text are in English. Use short, plain sentences.
+- Code, comments, documentation, the command line, and the TUI are in English. Use short, plain sentences.
+- Texts of the web panel are written in English in the code, inside `t()`, and translated in `web/src/lib/languages/`. Words of reports are in `crates/rakitra-control/src/report/words/`.
 - Every source file starts with `SPDX-License-Identifier: AGPL-3.0-only`.
 - A change in behavior comes with a test. Update `xtask/features.toml` when a feature's status changes, and add a line to `CHANGELOG.md` when users will notice the change.
 - Code from other projects may only be used if its license is compatible with AGPL-3.0.

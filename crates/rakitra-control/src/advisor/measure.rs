@@ -239,8 +239,8 @@ fn code(case: usize, number: u32) -> String {
 
 /// A server where the Advisor is on.
 pub(super) struct Set {
-    api: crate::Api,
-    admin: Caller,
+    pub api: crate::Api,
+    pub admin: Caller,
     pub panel: Panel,
 }
 

@@ -350,9 +350,7 @@ fn syslog_form(present: Option<&rakitra_client::Syslog>) -> FormWindow {
 fn channel_state(theme: Theme, status: &ChannelStatus) -> Span<'static> {
     match (&status.error, status.last_sent) {
         (Some(error), _) => theme.span(format!("✕ {}", clean(error)), Tone::Bad),
-        (None, Some(time)) => {
-            theme.span(format!("● On, last sent {} UTC", moment(time)), Tone::Good)
-        }
+        (None, Some(time)) => theme.span(format!("● On, last sent {}", moment(time)), Tone::Good),
         (None, None) => theme.span("● On, nothing sent yet", Tone::Good),
     }
 }
@@ -549,7 +547,7 @@ impl Screen for Outlets {
                 ..head
             },
             theme,
-            "Latest messages (UTC)",
+            "Latest messages",
         );
         let alerts = self.alerts.value.as_deref().unwrap_or_default();
         let lines: Vec<Line> = if alerts.is_empty() {

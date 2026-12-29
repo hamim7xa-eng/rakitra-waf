@@ -14,6 +14,8 @@ use rakitra_client::{
 };
 use rakitra_rules::{SyslogFormat, SyslogProtocol};
 
+use rakitra_client::text::localize;
+
 use crate::manage::{
     Consent, Loosening, Settled, change, date, describe_change, describe_done, read, settle,
 };
@@ -433,7 +435,9 @@ fn describe(out: &mut dyn Write, found: &Notifications) -> io::Result<()> {
 
 fn test(server: &Server, target: &str) -> Result<bool> {
     let done = ask(server, async |client| client.test_integration(target).await)?;
-    print(server, &done, |out| writeln!(out, "✓ {}", done.message))?;
+    print(server, &done, |out| {
+        writeln!(out, "✓ {}", localize(&done.message))
+    })?;
     Ok(true)
 }
 

@@ -13,6 +13,7 @@
   import Switch from '$lib/components/ui/switch.svelte';
   import { session } from '$lib/session.svelte';
   import { cn } from '$lib/utils';
+  import { t } from '$lib/i18n';
 
   type Props = { settings: Settings; extras: Extras };
   let { settings = $bindable(), extras = $bindable() }: Props = $props();
@@ -42,8 +43,8 @@
 </html>
 `;
   const json = '{"error": "request_rejected", "id": "{{id}}"}';
-  const placeholders = '{{id}} is required. Also available: {{title}}, {{message}}, {{logo}}, {{contact}}.';
-  const onlyId = '{{id}} is required.';
+  const placeholders = t('{{id}} is required. Also available: {{title}}, {{message}}, {{logo}}, {{contact}}.');
+  const onlyId = t('{{id}} is required.');
 
   const mayPreview = $derived(session.can('config:write'));
   let phone = $state(false);
@@ -99,41 +100,41 @@
 <div class="grid items-start gap-4 lg:grid-cols-2">
   <Section
     icon={Ban}
-    title="Block page"
-    about="What a visitor sees when a request is refused. Sometimes that is a real visitor, so tell them how to reach you."
+    title={t('Block page')}
+    about={t('What a visitor sees when a request is refused. Sometimes that is a real visitor, so tell them how to reach you.')}
   >
     <Field
-      label="Title"
-      placeholder="Access denied"
+      label={t('Title')}
+      placeholder={t('Access denied')}
       maxlength={100}
       bind:value={title.get, title.set}
     />
-    <Field label="Message">
+    <Field label={t('Message')}>
       {#snippet control(id)}
         <textarea
           {id}
           class="field py-2"
           rows="3"
           maxlength="1000"
-          placeholder="Your request was not processed."
+          placeholder={t('Your request was not processed.')}
           bind:value={about.get, about.set}
         ></textarea>
       {/snippet}
     </Field>
     <Field
-      label="Contact"
-      hint="An email address, a link, or other text. Visitors can send the block ID there, and you look it up under Activity."
+      label={t('Contact')}
+      hint={t('An email address, a link, or other text. Visitors can send the block ID there, and you look it up under Activity.')}
       maxlength={200}
       bind:value={contact.get, contact.set}
     />
     {#key choice}
       <Field
-        label="Logo"
+        label={t('Logo')}
         hint={extras.logo
           ? '✓ Loaded.'
           : page.logo
-            ? `In use: ${page.logo.split('/').at(-1)}`
-            : 'PNG, JPEG, WebP, or SVG, up to 32 KB.'}
+            ? t('In use: {value}', { value: page.logo.split('/').at(-1) })
+            : t('PNG, JPEG, WebP, or SVG, up to 32 KB.')}
         type="file"
         accept=".png,.jpg,.jpeg,.webp,.svg"
         onchange={read}
@@ -146,12 +147,12 @@
           extras.logo = null;
           settings.block_page.logo = null;
           choice += 1;
-        }}>Remove logo</Button
+        }}>{t('Remove logo')}</Button
       >
     {/if}
     <Field
-      label="HTTP status"
-      hint="403 is usual. 404 hides that the page exists. Requests that are only too large have their own status."
+      label={t('HTTP status')}
+      hint={t('403 is usual. 404 hides that the page exists. Requests that are only too large have their own status.')}
     >
       {#snippet control(id)}
         <select {id} class="field" bind:value={settings.block_page.status}>
@@ -162,8 +163,8 @@
       {/snippet}
     </Field>
     <Switch
-      label="Use custom HTML"
-      hint="Replaces the whole page with your own."
+      label={t('Use custom HTML')}
+      hint={t('Replaces the whole page with your own.')}
       checked={page.html !== null}
       onchange={(on) => (settings.block_page.html = on ? html : null)}
     />
@@ -181,8 +182,8 @@
       </Field>
     {/if}
     <Switch
-      label="Use custom JSON"
-      hint="For apps and scripts that ask for JSON instead of a page."
+      label={t('Use custom JSON')}
+      hint={t('For apps and scripts that ask for JSON instead of a page.')}
       checked={page.json !== null}
       onchange={(on) => (settings.block_page.json = on ? json : null)}
     />
@@ -202,13 +203,13 @@
     {/if}
   </Section>
   {#if mayPreview}
-    <Section icon={Eye} title="Preview">
+    <Section icon={Eye} title={t('Preview')}>
       {#snippet action()}
         <Choice
-          label="Preview size"
+          label={t('Preview size')}
           options={[
-            { value: 'desktop', label: 'Desktop' },
-            { value: 'phone', label: 'Phone' },
+            { value: 'desktop', label: t('Desktop') },
+            { value: 'phone', label: t('Phone') },
           ]}
           bind:value={() => (phone ? 'phone' : 'desktop'), (value) => (phone = value === 'phone')}
         />
@@ -216,17 +217,16 @@
       {#key frame}
         <iframe
           name="preview-{frame}"
-          title="Block page preview"
+          title={t('Block page preview')}
           sandbox=""
           class={cn('h-[28rem] w-full rounded-control border bg-white', phone && 'mx-auto max-w-[22.5rem]')}
         ></iframe>
       {/key}
       <p class="text-muted-foreground">
-        The block ID is always shown, and the matching rule is never named. Scripts and images from
-        other sites do not run in this preview.
+        {t('The block ID is always shown, and the matching rule is never named. Scripts and images from other sites do not run in this preview.')}
       </p>
     </Section>
   {:else}
-    <Notice kind="warning">Preview requires the Admin role.</Notice>
+    <Notice kind="warning">{t('Preview requires the Admin role.')}</Notice>
   {/if}
 </div>

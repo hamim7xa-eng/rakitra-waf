@@ -5,6 +5,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
 
+use jiff::tz::TimeZone;
 use rakitra_client::{
     Incident, IncidentDetail, IncidentQuery, IncidentStage, IncidentStep, LEVELS, STAGES,
 };
@@ -13,7 +14,7 @@ use tokio::sync::watch;
 
 use super::{Manager, Outcome, Refusal, hours_ago};
 use crate::access::{Caller, Scope};
-use crate::report::{self, Format, Subject};
+use crate::report::{self, Format, Language, Subject};
 use crate::store::{IncidentFilter, Moment, StoredIncident, StoredStage, now};
 
 const PROBE: i64 = 1;
@@ -339,19 +340,15 @@ impl Manager {
         })
     }
 
-    /// A report that can be given to others. `utc_offset` is in minutes.
+    /// A report that can be given to others.
     pub(crate) async fn incident_report(
         &self,
         id: &str,
         caller: &Caller,
         format: Format,
-        utc_offset: i32,
+        zone: TimeZone,
+        language: Language,
     ) -> Outcome<Vec<u8>> {
-        if !(-12 * 60..=14 * 60).contains(&utc_offset) {
-            return Err(Refusal::Invalid(
-                "utc_offset: minutes between -720 and 840".into(),
-            ));
-        }
         let detail = self.incident(id, &caller.apps).await?;
         let config = self.config().await;
         // Only what the person could also look up.
@@ -367,7 +364,8 @@ impl Manager {
             recording: recording.unwrap_or_default(),
             author: caller.name.clone(),
             made: now(),
-            utc_offset: i64::from(utc_offset),
+            zone,
+            language,
             kept_days: i64::from(config.storage.event_days),
         };
         // Up to 200 steps take a moment to lay out.

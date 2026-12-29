@@ -54,7 +54,7 @@ impl Packages {
             for feed in &feeds.threat {
                 let updated = feed.updated.map_or_else(
                     || "not downloaded yet".into(),
-                    |time| format!("updated {} UTC", moment(time * 1000)),
+                    |time| format!("updated {}", moment(time * 1000)),
                 );
                 items.push(Item {
                     kind: "Bad IPs",

@@ -2,6 +2,7 @@
 <!-- The value that a rule matched, with the matching part marked. -->
 <script lang="ts">
   import type { Schemas } from '$lib/api/client';
+  import { t } from '$lib/i18n';
 
   let { reason }: { reason: Schemas['Reason'] } = $props();
 </script>
@@ -13,5 +14,5 @@
       >{reason.matched}</mark
     >{reason.after}</p>
 {:else}
-  <p class="text-muted-foreground">The value was not recorded, or was deleted already.</p>
+  <p class="text-muted-foreground">{t('The value was not recorded, or was deleted already.')}</p>
 {/if}

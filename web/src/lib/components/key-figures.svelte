@@ -7,6 +7,7 @@
   import Activity from '@lucide/svelte/icons/activity';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
   import Users from '@lucide/svelte/icons/users';
+  import { t } from '$lib/i18n';
 
   /** The audience may arrive later. */
   let { data, audience }: { data: Statistics; audience?: Schemas['Audience'] } = $props();
@@ -16,42 +17,42 @@
 
   const groups = $derived([
     {
-      title: 'Traffic',
+      title: t('Traffic'),
       icon: Users,
       figures: [
         {
-          label: 'Requests',
+          label: t('Requests'),
           value: short(now.requests),
           note: change(now.requests, before?.requests),
         },
-        { label: 'Visitors', value: about(audience?.visitors), note: 'Estimate' },
-        { label: 'Unique IPs', value: about(audience?.addresses), note: 'Estimate' },
+        { label: t('Visitors'), value: about(audience?.visitors), note: t('Estimate') },
+        { label: t('Unique IPs'), value: about(audience?.addresses), note: t('Estimate') },
       ],
     },
     {
-      title: 'Protection',
+      title: t('Protection'),
       icon: ShieldCheck,
       figures: [
-        { label: 'Blocked', value: short(now.blocked), note: change(now.blocked, before?.blocked) },
-        { label: 'Flagged', value: short(now.flagged), note: change(now.flagged, before?.flagged) },
-        { label: 'Attacking IPs', value: about(audience?.attackers), note: '' },
+        { label: t('Blocked'), value: short(now.blocked), note: change(now.blocked, before?.blocked) },
+        { label: t('Flagged'), value: short(now.flagged), note: change(now.flagged, before?.flagged) },
+        { label: t('Attacking IPs'), value: about(audience?.attackers), note: '' },
       ],
     },
     {
-      title: 'Health',
+      title: t('Health'),
       icon: Activity,
       figures: [
         {
-          label: '4xx errors',
+          label: t('4xx errors'),
           value: share(now.client_errors, now.requests),
           note: short(now.client_errors),
         },
         {
-          label: '5xx errors',
+          label: t('5xx errors'),
           value: share(now.server_errors, now.requests),
           note: short(now.server_errors),
         },
-        { label: 'Added delay', value: milliseconds(now.inspection?.p99), note: 'p99' },
+        { label: t('Added delay'), value: milliseconds(now.inspection?.p99), note: 'p99' },
       ],
     },
   ]);
@@ -71,7 +72,7 @@
             <dd class="mt-1 truncate text-section-title font-semibold tabular-nums">{value}</dd>
             <dd class="mt-1 min-h-4 truncate text-xs/4 text-muted-foreground">
               {note}{#if /^[▲▼]/.test(note)}<span class="sr-only">
-                  compared with the previous period</span
+                  {t('compared with the previous period')}</span
                 >{/if}
             </dd>
           </div>

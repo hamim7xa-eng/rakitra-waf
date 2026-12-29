@@ -13,6 +13,8 @@
   import Title from '$lib/components/ui/title.svelte';
   import { isRole, roles } from '$lib/roles';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   let current = $state('');
   let password = $state('');
@@ -30,7 +32,7 @@
     busy = true;
     try {
       const body = { current, password };
-      done = (await ask(api.POST('/api/v1/auth/password', { body }))).message;
+      done = said((await ask(api.POST('/api/v1/auth/password', { body }))).message);
       current = password = '';
     } catch (problem) {
       error = message(problem);
@@ -40,7 +42,7 @@
   }
 </script>
 
-<Title text="My account" about="How you sign in, and what you may do here." />
+<Title text={t('My account')} about={t('How you sign in, and what you may do here.')} />
 <div class="space-y-4">
   <Card>
     <div class="flex flex-wrap items-center gap-4">
@@ -51,23 +53,23 @@
           <strong class="text-foreground">{role?.title ?? me?.role}</strong>{role ? `. ${role.text}` : ''}
         </p>
         {#if me?.apps.length}
-          <p class="text-muted-foreground wrap-anywhere">Only for {me.apps.join(', ')}.</p>
+          <p class="text-muted-foreground wrap-anywhere">{t('Only for {value}.', { value: me.apps.join(', ') })}</p>
         {/if}
       </div>
     </div>
   </Card>
   <Section
     icon={LifeBuoy}
-    title="Recovery codes"
-    about="Did you lose the phone with your authenticator app? Each code lets you sign in once without it. You saved them when you made your account."
+    title={t('Recovery codes')}
+    about={t('Did you lose the phone with your authenticator app? Each code lets you sign in once without it. You saved them when you made your account.')}
   >
     <p class={['text-base/6 font-semibold', codes < 3 ? 'text-warning' : '']}>
-      {codes === 1 ? '1 code left' : `${codes} codes left`}
+      {n(codes, '1 code left', '{count} codes left')}
     </p>
     {#if codes < 3}
       <Notice kind="warning">
-        {codes ? 'Your codes are almost used up.' : 'You have no codes left.'} Ask another admin to
-        reset your sign-in. You then choose a new password and get new codes.
+        {codes ? t('Your codes are almost used up.') : t('You have no codes left.')}
+        {t('Ask another admin to reset your sign-in. You then choose a new password and get new codes.')}
       </Notice>
     {/if}
   </Section>
@@ -76,11 +78,11 @@
     <input type="text" autocomplete="username" value={me?.name} readonly hidden />
     <Section
       icon={KeyRound}
-      title="Password"
-      about="After a change you stay signed in here, and are signed out everywhere else."
+      title={t('Password')}
+      about={t('After a change you stay signed in here, and are signed out everywhere else.')}
     >
       <Field
-        label="Current password"
+        label={t('Current password')}
         type="password"
         autocomplete="current-password"
         required
@@ -89,14 +91,14 @@
       />
       <NewSecret
         kind="password"
-        hint="A few random words are strong and easy to remember."
+        hint={t('A few random words are strong and easy to remember.')}
         bind:value={password}
         bind:ok
       />
       {#if error}<Notice kind="danger">{error}</Notice>{/if}
       {#if done}<Notice kind="success">{done}</Notice>{/if}
       <Button type="submit" disabled={busy || !current || !ok}>
-        {busy ? 'Changing…' : 'Change password'}
+        {busy ? t('Changing…') : t('Change password')}
       </Button>
     </Section>
   </form>

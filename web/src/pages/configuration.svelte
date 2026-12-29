@@ -16,6 +16,8 @@
   import { download, formatAway, formatExact, formatNumber } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
   import { session } from '$lib/session.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Change = { title: string; send: Send };
 
@@ -89,7 +91,7 @@
 
   const rollback = (version: number) =>
     preview({
-      title: `Go back to version ${version}`,
+      title: t('Go back to version {version}', { version }),
       send: (step) => ask(api.POST('/api/v1/config/rollback', { body: { version, ...step } })),
     });
 
@@ -97,25 +99,25 @@
     event.preventDefault();
     const body = { yaml, note };
     void preview({
-      title: 'Change the configuration',
+      title: t('Change the configuration'),
       send: (step) => ask(api.POST('/api/v1/config/apply', { body: { ...body, ...step } })),
     });
   }
 </script>
 
 <Title
-  text="Configuration"
-  about="All settings of this server are in one file. Every change, also one made elsewhere in this panel, becomes a new version. You can always go back."
+  text={t('Configuration')}
+  about={t('All settings of this server are in one file. Every change, also one made elsewhere in this panel, becomes a new version. You can always go back.')}
 >
-  <Button variant="outline" onclick={save} disabled={busy || !versions.data?.length}>Download</Button>
-  {#if mayWrite}<Button onclick={edit} disabled={busy || !versions.data}>Edit as text</Button>{/if}
+  <Button variant="outline" onclick={save} disabled={busy || !versions.data?.length}>{t('Download')}</Button>
+  {#if mayWrite}<Button onclick={edit} disabled={busy || !versions.data}>{t('Edit as text')}</Button>{/if}
 </Title>
 {#if done}<Notice kind="success" class="mb-4">{done}</Notice>{/if}
 {#if error && !change && !writing}<Notice kind="danger" class="mb-4">{error}</Notice>{/if}
-<Load resource={versions} empty="No versions are stored yet.">
+<Load resource={versions} empty={t('No versions are stored yet.')}>
   {#snippet children(list)}
-    <h2 class="mb-3 text-section-title font-semibold">History</h2>
-    <ol class="rounded-card border bg-card" aria-label="Versions, the newest first">
+    <h2 class="mb-3 text-section-title font-semibold">{t('History')}</h2>
+    <ol class="rounded-card border bg-card" aria-label={t('Versions, the newest first')}>
       {#each list.slice(0, limit) as version, index (version.id)}
         <li
           class={[
@@ -125,13 +127,13 @@
         >
           <div class="min-w-0 flex-1 basis-72">
             <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <strong class="inline-block wrap-anywhere first-letter:uppercase">{version.note || 'Changed without a note'}</strong>
+              <strong class="inline-block wrap-anywhere first-letter:uppercase">{said(version.note ?? '') || t('Changed without a note')}</strong>
               {#if index === 0}
-                <span class="rounded-full bg-brand/10 px-2 text-xs/5 font-semibold text-brand">In use</span>
+                <span class="rounded-full bg-brand/10 px-2 text-xs/5 font-semibold text-brand">{t('In use')}</span>
               {/if}
             </p>
             <p class="wrap-anywhere text-muted-foreground" title={formatExact(version.time)}>
-              Version {version.id} · {version.actor === 'system' ? 'the server itself' : version.actor},
+              {t('Version {id}', { id: version.id })} · {version.actor === 'system' ? t('the server itself') : version.actor},
               {formatAway(version.time)}
             </p>
           </div>
@@ -140,15 +142,15 @@
               <Button
                 variant="ghost"
                 disabled={busy}
-                aria-label="Go back to version {version.id}"
-                onclick={() => rollback(version.id)}>Go back to this</Button
+                aria-label={t('Go back to version {id}', { id: version.id })}
+                onclick={() => rollback(version.id)}>{t('Go back to this')}</Button
               >
             {/if}
             <Button
               variant="outline"
               disabled={busy}
-              aria-label="What changed in version {version.id}"
-              onclick={() => show(index)}>What changed?</Button
+              aria-label={t('What changed in version {id}', { id: version.id })}
+              onclick={() => show(index)}>{t('What changed?')}</Button
             >
           </div>
         </li>
@@ -156,7 +158,7 @@
     </ol>
     {#if list.length > limit}
       <Button variant="outline" class="mt-4" onclick={() => (limit += STEP)}>
-        Show more ({formatNumber(list.length - limit)} left)
+        {t('Show more ({value} left)', { value: formatNumber(list.length - limit) })}
       </Button>
     {/if}
   {/snippet}
@@ -164,37 +166,36 @@
 
 {#if shown}
   {const { now, before } = $derived(shown)}
-  <Dialog title={`Version ${now.version.id}`} onclose={() => (shown = undefined)} drawer>
+  <Dialog title={t('Version {id}', { id: now.version.id })} onclose={() => (shown = undefined)} drawer>
     <div class="space-y-4">
       <p class="wrap-anywhere text-muted-foreground first-letter:uppercase">
-        {now.version.note || 'Changed without a note'} · {formatExact(now.version.time)}
+        {said(now.version.note ?? '') || t('Changed without a note')} · {formatExact(now.version.time)}
       </p>
       <div class="flex flex-wrap items-center justify-between gap-3">
         {#if before !== undefined}
           <Choice
-            label="Show"
+            label={t('Show')}
             options={[
-              { value: 'changes', label: 'What changed' },
-              { value: 'file', label: 'Whole file' },
+              { value: 'changes', label: t('What changed') },
+              { value: 'file', label: t('Whole file') },
             ]}
             bind:value={view}
           />
         {/if}
-        <Button variant="outline" onclick={() => keep(now)}>Download</Button>
+        <Button variant="outline" onclick={() => keep(now)}>{t('Download')}</Button>
       </div>
       {#if view === 'changes' && before !== undefined}
         {const changes = $derived(lineDiff(before, now.yaml))}
         {#if changes}
           <p class="text-muted-foreground">
-            Lines with + are new, and lines with - are gone, compared with the version before.
+            {t('Lines with + are new, and lines with - are gone, compared with the version before.')}
           </p>
           <Diff text={changes} />
         {:else}
           <div class="flex items-start gap-3 rounded-card border p-4">
             <FileText class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <p>
-              The file did not change. The server also makes a version when an exception is added or
-              ended. The note above says what happened.
+              {t('The file did not change. The server also makes a version when an exception is added or ended. The note above says what happened.')}
             </p>
           </div>
         {/if}
@@ -203,7 +204,7 @@
           class="rounded-control border bg-background p-3 font-mono text-xs/4 whitespace-pre-wrap wrap-anywhere">{now.yaml}</pre>
       {/if}
       {#if now.exceptions.length}
-        <h3 class="font-semibold">Exceptions that were active then</h3>
+        <h3 class="font-semibold">{t('Exceptions that were active then')}</h3>
         <ul class="list-disc pl-5">
           {#each now.exceptions as line (line)}<li class="wrap-anywhere">{line}</li>{/each}
         </ul>
@@ -212,13 +213,12 @@
   </Dialog>
 {/if}
 {#if writing}
-  <Dialog title="Edit as text" onclose={() => (writing = false)} drawer>
+  <Dialog title={t('Edit as text')} onclose={() => (writing = false)} drawer>
     <form onsubmit={apply} class="space-y-4">
       <p class="text-muted-foreground">
-        For settings that have no page in this panel. You first see what changes, and mistakes are
-        refused.
+        {t('For settings that have no page in this panel. You first see what changes, and mistakes are refused.')}
       </p>
-      <Field label="Configuration (YAML)">
+      <Field label={t('Configuration (YAML)')}>
         {#snippet control(id)}
           <textarea
             {id}
@@ -230,16 +230,16 @@
         {/snippet}
       </Field>
       <Field
-        label="Why do you change it?"
-        hint="Shown in the history. It helps to find this version later."
-        placeholder="Add the new shop domain"
+        label={t('Why do you change it?')}
+        hint={t('Shown in the history. It helps to find this version later.')}
+        placeholder={t('Add the new shop domain')}
         bind:value={note}
       />
       {#if error}
         <Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>
       {/if}
       <div class="flex justify-end">
-        <Button type="submit" disabled={busy}>Review changes</Button>
+        <Button type="submit" disabled={busy}>{t('Review changes')}</Button>
       </div>
     </form>
   </Dialog>

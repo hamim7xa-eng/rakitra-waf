@@ -2,8 +2,8 @@
 //! T10: which company the AI Advisor asks, and what may be sent (EZ-13).
 
 use crossterm::event::{KeyCode, KeyEvent};
-use rakitra_client::{AdvisorChange, AdvisorState, ProviderInfo};
-use rakitra_rules::AdvisorProvider;
+use rakitra_client::{AdvisorChange, AdvisorState, ChatChange, ProviderInfo};
+use rakitra_rules::{AdvisorProvider, ChatMode};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::Line;
@@ -122,6 +122,27 @@ fn settings_form(now: &AdvisorState, company: &ProviderInfo) -> FormWindow {
             "What a rule found, without passwords, email addresses, card numbers, and the like. \
              Without it, answers are less certain.",
             start.send_marked_values,
+        )
+        .yes_no(
+            "AI chat",
+            "People ask in their own words. It reads what the person may see, and cannot change \
+             anything. What they write is masked and sent too.",
+            now.chat.mode != ChatMode::Off,
+        )
+        .text(
+            "Chat messages",
+            "For everyone together, each day.",
+            &now.chat.messages_per_day.to_string(),
+        )
+        .text(
+            "Chat per person",
+            "Messages of one person, each day.",
+            &now.chat.messages_per_person.to_string(),
+        )
+        .text(
+            "Keep chats",
+            "Days. Only the person who asked can read a conversation.",
+            &now.chat.keep_days.to_string(),
         );
     let name = company.name.clone();
     FormWindow::new(company.name.clone(), form, move |form, cx| {
@@ -136,6 +157,19 @@ fn settings_form(now: &AdvisorState, company: &ProviderInfo) -> FormWindow {
         let model = form.some("Model").or_else(|| form.some("Another model"));
         let place = |label| google.then(|| form.some(label)).flatten();
         let questions = form.get("Questions per day").parse();
+        let number = |label: &str| {
+            let number = form.get(label).trim().parse::<u32>();
+            number.map_err(|_| format!("{label} must be a number"))
+        };
+        let chat = ChatChange {
+            mode: match form.is("AI chat") {
+                true => ChatMode::Look,
+                false => ChatMode::Off,
+            },
+            messages_per_day: number("Chat messages")?,
+            messages_per_person: number("Chat per person")?,
+            keep_days: number("Keep chats")?,
+        };
         cx.push(change(
             &name,
             AdvisorChange {
@@ -148,6 +182,7 @@ fn settings_form(now: &AdvisorState, company: &ProviderInfo) -> FormWindow {
                     .map_err(|_| "Questions per day must be a number".to_owned())?,
                 viewers_may_ask: form.is("Viewers may ask"),
                 send_marked_values: form.is("Send matched value"),
+                chat: Some(chat),
                 ..start.clone()
             },
         ));
@@ -319,6 +354,17 @@ impl Screen for Advisor {
                 }
             }),
         ];
+        lines.push(pair(
+            theme,
+            "AI chat",
+            match now.chat.mode {
+                ChatMode::Off => "off".to_owned(),
+                ChatMode::Look => format!(
+                    "only reads, {} messages each day, {} for one person",
+                    now.chat.messages_per_day, now.chat.messages_per_person
+                ),
+            },
+        ));
         if let Some(region) = &now.region {
             lines.push(pair(theme, "Region", region.clone()));
         }
@@ -328,7 +374,7 @@ impl Screen for Advisor {
 
 #[cfg(test)]
 mod tests {
-    use rakitra_client::ModelInfo;
+    use rakitra_client::{ChatState, ModelInfo};
 
     use super::*;
     use crate::ui::Effect;
@@ -364,6 +410,7 @@ mod tests {
             questions_left: 97,
             viewers_may_ask: false,
             send_marked_values: true,
+            chat: ChatState::default(),
             providers: AdvisorProvider::ALL.map(company).into(),
         }
     }

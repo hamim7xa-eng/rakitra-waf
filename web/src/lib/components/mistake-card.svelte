@@ -13,6 +13,8 @@
   import { router } from '$lib/router.svelte';
   import type { RuleTitles } from '$lib/rule-titles.svelte';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = {
     group: Schemas['FalsePositive'];
@@ -57,7 +59,9 @@
     <div class="flex flex-wrap items-start gap-x-6 gap-y-3 p-5">
       <div class="min-w-0 flex-1 basis-72">
         <h2 {id} class="text-base/6 font-semibold wrap-anywhere">
-          {setting ? '' : 'Looked like '}{titles.of(group.rule)}, in {placeText(group.location)}
+          {setting
+            ? t('{rule}, in {place}', { rule: titles.of(group.rule), place: placeText(group.location) })
+            : t('Looked like {rule}, in {place}', { rule: titles.of(group.rule), place: placeText(group.location) })}
         </h2>
         <p class="mt-1 wrap-anywhere text-muted-foreground">
           <span class="font-mono text-xs/4">{group.method} {group.path}</span> · {group.app}
@@ -65,11 +69,11 @@
       </div>
       <dl class="flex gap-6 sm:text-right">
         <div class="flex flex-col-reverse">
-          <dt class="text-xs/4 text-muted-foreground">{group.clients === 1 ? 'visitor' : 'visitors'}</dt>
+          <dt class="text-xs/4 text-muted-foreground">{n(group.clients, 'visitor', 'visitors')}</dt>
           <dd class="text-lg/6 font-semibold tabular-nums">{formatNumber(group.clients)}</dd>
         </div>
         <div class="flex flex-col-reverse">
-          <dt class="text-xs/4 text-muted-foreground">{group.events === 1 ? 'request' : 'requests'}</dt>
+          <dt class="text-xs/4 text-muted-foreground">{n(group.events, 'request', 'requests')}</dt>
           <dd class="text-lg/6 font-semibold tabular-nums">{formatNumber(group.events)}</dd>
         </div>
       </dl>
@@ -77,33 +81,33 @@
 
     <div class="grid gap-5 border-t p-5 md:grid-cols-2">
       <div class="min-w-0">
-        <h3 class="mb-2 font-semibold">What a visitor sent</h3>
+        <h3 class="mb-2 font-semibold">{t('What a visitor sent')}</h3>
         {#if reason}
           <Evidence {reason} />
           {#if reason.matched}
-            <p class="mt-2 text-xs/4 text-muted-foreground">The marked part looks like {looksLike(titles.of(group.rule))}.</p>
+            <p class="mt-2 text-xs/4 text-muted-foreground">{t('The marked part looks like {rule}.', { rule: looksLike(titles.of(group.rule)) })}</p>
           {/if}
         {:else if example.error}
           <p class="text-muted-foreground">{example.error}</p>
         {:else if example.data}
-          <p class="text-muted-foreground">There is no example anymore.</p>
+          <p class="text-muted-foreground">{t('There is no example anymore.')}</p>
         {:else}
           <div class="h-11 animate-pulse rounded-control bg-border/60">
-            <span class="sr-only">Loading</span>
+            <span class="sr-only">{t('Loading')}</span>
           </div>
         {/if}
       </div>
       <div class="min-w-0">
-        <h3 class="mb-2 font-semibold">Why it may be a mistake</h3>
+        <h3 class="mb-2 font-semibold">{t('Why it may be a mistake')}</h3>
         <p>
           {#if counted}
-            {group.why}. Attackers usually trigger several.
+            {said(group.why)}. {t('Attackers usually trigger several.')}
           {:else}
-            Someone in your team reported it.
+            {t('Someone in your team reported it.')}
           {/if}
         </p>
         <p class="mt-2 text-muted-foreground" title={formatExact(group.last)}>
-          Last seen {formatAway(group.last)}.
+          {t('Last seen {last}.', { last: formatAway(group.last) })}
         </p>
       </div>
     </div>
@@ -113,14 +117,14 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-3 border-t bg-background/60 px-5 py-4">
-      <p class="mr-auto font-semibold max-sm:w-full">Is this a real visitor?</p>
-      <Button variant="ghost" class="font-normal max-sm:order-last max-sm:w-full" onclick={onopen}>See the whole request</Button>
+      <p class="mr-auto font-semibold max-sm:w-full">{t('Is this a real visitor?')}</p>
+      <Button variant="ghost" class="font-normal max-sm:order-last max-sm:w-full" onclick={onopen}>{t('See the whole request')}</Button>
       <span class="contents" bind:this={attackButton}>
         <Button
           variant="outline"
           class="max-sm:flex-1"
           disabled={busy || !session.can('events:write')}
-          onclick={onattack}>No, an attack</Button
+          onclick={onattack}>{t('No, an attack')}</Button
         >
       </span>
       {#if setting}
@@ -132,7 +136,7 @@
           onclick={() => {
             days = '30';
             allowing = true;
-          }}>Yes, let it through</Button
+          }}>{t('Yes, let it through')}</Button
         >
       {/if}
     </div>

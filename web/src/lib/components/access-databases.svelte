@@ -7,12 +7,14 @@
   import Section from '$lib/components/ui/section.svelte';
   import { formatDate } from '$lib/format';
   import { session } from '$lib/session.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = { databases: Schemas['GeoDatabase'][]; onchange: () => Promise<void> };
   let { databases, onchange }: Props = $props();
   const kinds = [
-    ['country', 'Country'],
-    ['asn', 'Network (ASN)'],
+    ['country', t('Country')],
+    ['asn', t('Network (ASN)')],
   ] as const;
   /** Months after which addresses have moved to other owners. */
   const OLD = 90 * 24 * 60 * 60 * 1000;
@@ -35,7 +37,7 @@
           headers: { 'Content-Type': 'application/octet-stream' },
         }),
       );
-      done = answer.message;
+      done = said(answer.message);
       await onchange();
     } catch (problem) {
       error = message(problem);
@@ -49,8 +51,8 @@
 <div class="mt-6">
   <Section
     icon={Globe}
-    title="Location databases"
-    about="They tell which country and network an IP belongs to. Their licenses do not allow us to include them. Download an .mmdb file, for example from MaxMind or DB-IP, and upload it here."
+    title={t('Location databases')}
+    about={t('They tell which country and network an IP belongs to. Their licenses do not allow us to include them. Download an .mmdb file, for example from MaxMind or DB-IP, and upload it here.')}
   >
     <ul class="divide-y">
       {#each kinds as [kind, label] (kind)}
@@ -68,22 +70,22 @@
       <p class="font-semibold">{label}</p>
       <p class="wrap-anywhere text-muted-foreground">
         {#if found}
-          <span class="text-success">✓ Installed</span> · {found.name}, made on {formatDate(found.built)}
-        {:else}Not installed{/if}
+          <span class="text-success">{t('✓ Installed')}</span> · {t('{name}, made on {date}', { name: found.name, date: formatDate(found.built) })}
+        {:else}{t('Not installed')}{/if}
       </p>
       {#if found && Date.now() - found.built > OLD}
-        <p class="text-warning">⚠ More than 3 months old. Some IPs may have moved since.</p>
+        <p class="text-warning">{t('⚠ More than 3 months old. Some IPs may have moved since.')}</p>
       {/if}
     </div>
     {#if session.can('config:write')}
       <label
         class="inline-flex min-h-10 cursor-pointer items-center rounded-control border px-4 font-semibold hover:bg-background has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
       >
-        {busy === kind ? 'Uploading…' : found ? 'Replace' : 'Upload'}
+        {busy === kind ? t('Uploading…') : found ? t('Replace') : t('Upload')}
         <input
           type="file"
           accept=".mmdb"
-          aria-label="Upload {label} database"
+          aria-label={t('Upload {label} database', { label })}
           class="sr-only"
           disabled={busy !== ''}
           onchange={(event) => install(kind, event.currentTarget)}

@@ -12,6 +12,8 @@
   import Field from '$lib/components/ui/field.svelte';
   import Section from '$lib/components/ui/section.svelte';
   import Switch from '$lib/components/ui/switch.svelte';
+  import { t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
 
   type Props = { settings: Settings };
   let { settings = $bindable() }: Props = $props();
@@ -30,30 +32,31 @@
 
 <Section
   icon={FileText}
-  title="List of allowed addresses"
-  about="For an application that is only an API. Compares requests with a list of its addresses and fields (OpenAPI), so that everything else stands out."
+  title={t('List of allowed addresses')}
+  about={t('For an application that is only an API. Compares requests with a list of its addresses and fields (OpenAPI), so that everything else stands out.')}
 >
   {#snippet action()}
     <Switch
       bare
-      label="List of allowed addresses"
+      label={t('List of allowed addresses')}
       checked={!!schema}
       onchange={(on) => toggle('schema', on, { learn: true, file: null, mode: 'detect' })}
     />
   {/snippet}
   {#if schema}
     <Switch
-      label="Learn from traffic"
-      hint="Remembers addresses and fields of requests that your application answered well."
+      label={t('Learn from traffic')}
+      hint={t('Remembers addresses and fields of requests that your application answered well.')}
       bind:checked={schema.learn}
     />
     <p>
-      Check and approve what was learned on the page
-      <a href="/protection/api" class="link" onclick={router.follow}>API protection</a>.
+      <Say text={t('Check and approve what was learned on the page <link>API protection</link>.')}>
+        {#snippet link(text: string)}<a href="/protection/api" class="link" onclick={router.follow}>{text}</a>{/snippet}
+      </Say>
     </p>
     <Field
-      label="File with the list, on the server"
-      hint="Filled in when you approve a list. It can also be your own OpenAPI file. Without a file, nothing is compared."
+      label={t('File with the list, on the server')}
+      hint={t('Filled in when you approve a list. It can also be your own OpenAPI file. Without a file, nothing is compared.')}
       bind:value={() => schema.file ?? '', (file) => (schema.file = String(file) || null)}
     />
     {#if schema.file}<ModeChoice bind:value={schema.mode} />{/if}
@@ -63,7 +66,7 @@
 <Section
   icon={Network}
   title="GraphQL"
-  about="Refuses queries that are so deep or large that they would overload your application."
+  about={t('Refuses queries that are so deep or large that they would overload your application.')}
 >
   {#snippet action()}
     <Switch
@@ -84,25 +87,25 @@
   {#if graphql}
     <ModeChoice bind:value={graphql.mode} />
     <div class="grid gap-4 sm:grid-cols-2">
-      <Field label="Address of GraphQL" required bind:value={graphql.path} />
+      <Field label={t('Address of GraphQL')} required bind:value={graphql.path} />
       <Field
-        label="Levels"
-        hint="How deep a query may be nested."
+        label={t('Levels')}
+        hint={t('How deep a query may be nested.')}
         type="number"
         min="1"
         required
         bind:value={graphql.max_depth}
       />
       <Field
-        label="Complexity"
-        hint="How much a query may ask for in total."
+        label={t('Complexity')}
+        hint={t('How much a query may ask for in total.')}
         type="number"
         min="1"
         required
         bind:value={graphql.max_complexity}
       />
       <Field
-        label="Queries per request"
+        label={t('Queries per request')}
         type="number"
         min="1"
         required
@@ -110,8 +113,8 @@
       />
     </div>
     <Switch
-      label="Allow introspection"
-      hint="Lets tools ask for a list of everything in your API. Attackers use that too, so turn it off for a public website."
+      label={t('Allow introspection')}
+      hint={t('Lets tools ask for a list of everything in your API. Attackers use that too, so turn it off for a public website.')}
       bind:checked={graphql.introspection}
     />
   {/if}
@@ -120,7 +123,7 @@
 <Section
   icon={Webhook}
   title="gRPC"
-  about="The contents of gRPC messages are always inspected. Turn this on to also check which methods are called."
+  about={t('The contents of gRPC messages are always inspected. Turn this on to also check which methods are called.')}
 >
   {#snippet action()}
     <Switch
@@ -133,8 +136,8 @@
   {#if grpc}
     <ModeChoice bind:value={grpc.mode} />
     <Field
-      label="Descriptor file on the server (.protoset)"
-      hint="Describes your service. With it, methods that do not exist are refused."
+      label={t('Descriptor file on the server (.protoset)')}
+      hint={t('Describes your service. With it, methods that do not exist are refused.')}
       bind:value={() => grpc.descriptor ?? '', (file) => (grpc.descriptor = String(file) || null)}
     />
   {/if}
@@ -142,20 +145,20 @@
 
 <Section
   icon={Cable}
-  title="WebSocket messages"
-  about="Also inspects the messages after a WebSocket connection has been made."
+  title={t('WebSocket messages')}
+  about={t('Also inspects the messages after a WebSocket connection has been made.')}
 >
   {#snippet action()}
     <Switch
       bare
-      label="WebSocket messages"
+      label={t('WebSocket messages')}
       checked={!!websocket}
       onchange={(on) => toggle('websocket', on, { max_message_bytes: 65536 })}
     />
   {/snippet}
   {#if websocket}
     <div class="max-w-md">
-      <Amount label="Largest message" kind="size" bind:value={websocket.max_message_bytes} />
+      <Amount label={t('Largest message')} kind="size" bind:value={websocket.max_message_bytes} />
     </div>
   {/if}
 </Section>

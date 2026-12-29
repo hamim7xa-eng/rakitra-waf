@@ -166,7 +166,7 @@ impl Screen for Audit {
             return;
         }
         let columns = [
-            ("TIME UTC", Constraint::Length(11)),
+            ("TIME", Constraint::Length(11)),
             ("WHO", Constraint::Fill(4)),
             ("DID WHAT", Constraint::Fill(8)),
             ("ABOUT", Constraint::Fill(4)),

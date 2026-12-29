@@ -2,9 +2,7 @@
 
 use std::fmt::Write;
 
-use rakitra_client::level_name;
-
-use super::{ABOUT, ADDRESS, Block, Document, Line, Look, PRODUCT};
+use super::{ADDRESS, Block, Document, Line, Look, PRODUCT};
 
 /// Everything that Markdown could read as more than text.
 fn escape(text: &str) -> String {
@@ -49,11 +47,18 @@ fn row(cells: impl Iterator<Item = String>) -> String {
 }
 
 pub(super) fn write(document: &Document) -> String {
+    let language = document.language;
+    let level = language.level(&document.level);
     let mut out = format!(
-        "# Incident report {}\n\n**Severity: {}**\n",
+        "# {} {}\n\n**{}**\n",
+        language.say("title"),
         document.id,
-        level_name(&document.level)
+        language.fill("severity", &[("level", level)])
     );
+    let head = |names: &[&str]| {
+        let names = names.iter().map(|name| language.say(name).to_owned());
+        row(names)
+    };
     for block in &document.blocks {
         out.push('\n');
         match block {
@@ -67,18 +72,20 @@ pub(super) fn write(document: &Document) -> String {
                 let _ = writeln!(out, "{}", inline(line));
             }
             Block::Facts(facts) => {
-                out.push_str("| Fact | Value |\n|---|---|\n");
+                out.push_str(&head(&["fact", "value"]));
+                out.push_str("|---|---|\n");
                 for (name, value) in facts {
                     out.push_str(&row([(*name).to_owned(), inline(value)].into_iter()));
                 }
             }
             Block::Chain(links) => {
-                out.push_str("| Stage | Requests | Result |\n|---|---|---|\n");
+                out.push_str(&head(&["stage", "column.requests", "column.result"]));
+                out.push_str("|---|---|---|\n");
                 for link in links {
                     let cells = [
                         link.name.to_owned(),
                         link.requests.to_string(),
-                        link.state.text().to_owned(),
+                        link.state.text(language),
                     ];
                     out.push_str(&row(cells.into_iter()));
                 }
@@ -97,9 +104,9 @@ pub(super) fn write(document: &Document) -> String {
             }
         }
     }
-    let _ = write!(
-        out,
-        "\n---\n\nMade with [{PRODUCT}](https://{ADDRESS}), {ABOUT}.\n"
-    );
+    let link = format!("[{PRODUCT}]({ADDRESS})");
+    let about = language.say("about");
+    let made = language.fill("made", &[("product", &link), ("about", about)]);
+    let _ = write!(out, "\n---\n\n{made}\n");
     out
 }

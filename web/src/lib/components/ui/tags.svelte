@@ -3,6 +3,7 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
   import Field from '$lib/components/ui/field.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = {
     label: string;
@@ -57,7 +58,7 @@
           <button
             type="button"
             class="grid size-7 shrink-0 place-items-center rounded-md hover:text-danger"
-            aria-label="Remove {item}"
+            aria-label={t('Remove {item}', { item })}
             onclick={() => remove(item)}><X class="size-3.5" aria-hidden="true" /></button
           >
         </span>
@@ -70,7 +71,7 @@
         autocomplete="off"
         spellcheck="false"
         required={required && value.length === 0}
-        placeholder={value.length ? 'Add another' : placeholder}
+        placeholder={value.length ? t('Add another') : placeholder}
         aria-describedby={hint && `${id}-hint`}
         bind:value={text}
         onkeydown={press}

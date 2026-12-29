@@ -10,7 +10,8 @@
 # 3. There is an automated test or a measurement report, listed in evidence.
 # 4. It is documented for users.
 # 5. It meets BR-01 through BR-05.
-# Release 1.0.0 requires every item to be "done", except EZ-13 (AI Advisor).
+# Release 1.0.0 requires every item to be "done", except EZ-13 (AI Advisor)
+# and EZ-15 (AI chat).
 
 [items.G1]
 title = "Quick to install: from install to the first protected application in under 15 minutes"
@@ -371,6 +372,20 @@ evidence = [
     "tests/integration/incidents.rs#opens_an_incident_and_makes_a_report_in_the_tui",
     "crates/rakitra-control/src/store/tests.rs#events_of_a_visitor_become_one_incident",
     "crates/rakitra-control/src/store/tests.rs#an_incident_ends_after_silence_or_a_day",
+]
+
+[items.EZ-15]
+title = "AI chat: questions in your own words, answered with facts that the person may see"
+milestone = "M7"
+status = "in_progress"
+evidence = [
+    "tests/integration/advisor.rs#chats_on_the_command_line",
+    "tests/integration/advisor.rs#chats_in_the_tui",
+    "crates/rakitra-control/src/advisor/chat_tests.rs#a_model_has_nothing_to_change_things_with",
+    "crates/rakitra-control/src/advisor/chat_tests.rs#it_only_sees_what_the_person_may_see",
+    "crates/rakitra-control/src/advisor/chat_tests.rs#what_someone_may_no_longer_see_is_locked",
+    "crates/rakitra-control/src/advisor/talks.rs#nothing_sensitive_of_the_questions_is_sent",
+    "web/tests/chat.test.ts#shows what is sent, asks, and explains the answer as text",
 ]
 
 [items.OP-01]

@@ -14,6 +14,7 @@ use rakitra_engine::decode::{base64_text, normalize, unescape};
 use rakitra_engine::{Client, Inspection, Limits, MASKED, Masker, Request, Source};
 use rakitra_rules::{Config, UpstreamAddress};
 use regex::Regex;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::manager::{CONTEXT, date};
@@ -71,6 +72,21 @@ const BEFORE_SECRETS: [&str; 14] = [
 const COMMON_LABELS: [&str; 16] = [
     "account", "admin", "assets", "example", "images", "login", "media", "portal", "secure",
     "select", "server", "service", "static", "status", "store", "union",
+];
+/// Names of accounts that are not the name of a person.
+const COMMON_NAMES: [&str; 12] = [
+    "admin",
+    "administrator",
+    "operator",
+    "owner",
+    "root",
+    "security",
+    "server",
+    "support",
+    "team",
+    "test",
+    "user",
+    "viewer",
 ];
 
 /// Text that may leave the server.
@@ -186,14 +202,7 @@ impl Masked {
     /// How it is sent. Every line of data begins with `|`, and data cannot begin a line itself,
     /// so it cannot pretend to be something else.
     pub fn numbered(&self, number: u32) -> Safe {
-        let one_line = |text: &str| text.replace(is_break, " ");
-        let mut text = format!("Fact {number}\n| About: {}\n", one_line(self.about()));
-        for line in self.lines() {
-            text.push_str("| ");
-            text.push_str(&one_line(&line));
-            text.push('\n');
-        }
-        Safe(text)
+        written(number, self.about(), &self.lines())
     }
 
     pub fn lines(&self) -> Vec<String> {
@@ -205,16 +214,32 @@ impl Masked {
     }
 }
 
+fn written(number: u32, about: &str, lines: &[String]) -> Safe {
+    let one_line = |text: &str| text.replace(is_break, " ");
+    let mut text = format!("Fact {number}\n| About: {}\n", one_line(about));
+    for line in lines {
+        text.push_str("| ");
+        text.push_str(&one_line(line));
+        text.push('\n');
+    }
+    Safe(text)
+}
+
 /// Everything that some program may show as the end of a line.
 fn is_break(c: char) -> bool {
     c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')
 }
 
 /// Things that get another name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(super) enum Kind {
     App,
     Event,
+    Incident,
+    /// A name that a person wrote in the chat, and that belongs to a colleague or to something they
+    /// may not see. It is put back in the answer, and nothing can be asked about it.
+    Name,
     Person,
     Rule,
     Server,
@@ -226,12 +251,23 @@ impl Kind {
         match self {
             Self::App => "application",
             Self::Event => "event",
+            Self::Incident => "incident",
+            Self::Name => "name",
             Self::Person => "person",
             Self::Rule => "rule",
             Self::Server => "server",
             Self::Visitor => "visitor",
         }
     }
+}
+
+/// A name that something was given. A conversation stores them, so that `visitor 1` stays the same
+/// visitor.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Given {
+    pub kind: Kind,
+    pub name: String,
+    pub alias: String,
 }
 
 /// What a name in a text belongs to.
@@ -252,6 +288,9 @@ pub(super) struct Cloak {
     /// In lower case.
     owners: HashMap<String, Owner>,
     finder: Option<Regex>,
+    /// Parts of the names of people, in lower case. Only looked for in what a person writes, because
+    /// they can be ordinary words too.
+    parts: BTreeSet<String>,
     given: Vec<(Kind, String, String)>,
     /// Whether the value that a rule matched may be sent.
     marked: bool,
@@ -266,6 +305,13 @@ impl Cloak {
                 owners.insert(text.trim().to_lowercase(), Owner::Other);
             }
         }
+        let parts = people
+            .iter()
+            .flat_map(|(name, _)| name.split(|c: char| !c.is_alphanumeric()))
+            .filter(|part| part.chars().count() >= NAME_LENGTH)
+            .map(str::to_lowercase)
+            .filter(|part| !COMMON_NAMES.contains(&part.as_str()))
+            .collect();
         // The visible ones come last, so that they count when a name is used twice.
         let (seen, unseen): (Vec<_>, Vec<_>) = config.apps.iter().partition(|app| sees(&app.name));
         for (app, seen) in unseen
@@ -306,6 +352,7 @@ impl Cloak {
             masker: Masker::new(&config.logging.mask),
             owners,
             finder,
+            parts,
             given: Vec::new(),
             marked: config.advisor.send_marked_values,
         }
@@ -323,6 +370,24 @@ impl Cloak {
             name: name.clone(),
         });
         given.collect()
+    }
+
+    /// Every name that was given, to store them.
+    pub fn given(&self) -> Vec<Given> {
+        let given = self.given.iter().map(|(kind, name, alias)| Given {
+            kind: *kind,
+            name: name.clone(),
+            alias: alias.clone(),
+        });
+        given.collect()
+    }
+
+    /// Goes on with the names of an earlier message.
+    pub fn restore(&mut self, given: Vec<Given>) {
+        let given = given.into_iter();
+        self.given = given
+            .map(|item| (item.kind, item.name, item.alias))
+            .collect();
     }
 
     /// Uses the names and rights of this moment, and keeps the names that were given.
@@ -495,6 +560,74 @@ impl Cloak {
             return Safe(format!("{shown}… ({} characters)", text.chars().count()));
         }
         Safe(shown)
+    }
+
+    /// What a person writes in the chat, on one line. Unlike other text it is sent as a whole.
+    /// `ids` are the IDs in it, in capitals, with their masked names. `None` when it is encoded too
+    /// often to be read.
+    pub fn message(&mut self, text: &str, ids: &[(String, Option<Safe>)]) -> Option<Safe> {
+        let plain = readable(text)?;
+        let plain = self.masker.hide(&plain).replace(MASKED, HIDDEN);
+        let mut found = Vec::new();
+        for id in ID.find_iter(&plain) {
+            let id = (id.range(), id.as_str().to_ascii_uppercase());
+            let known = ids.iter().find(|(known, _)| *known == id.1);
+            let alias = known.and_then(|(_, alias)| alias.as_ref());
+            // The same for what does not exist and for what this person may not see.
+            let label = alias.map_or("[unknown ID]".into(), |alias| format!("[{}]", alias.0));
+            found.push((id.0, label));
+        }
+        for (range, owner) in self.owned(&plain) {
+            if matches!(owner, Owner::Other) {
+                let alias = self.alias(Kind::Name, &plain[range.clone()]);
+                found.push((range, format!("[{}]", alias.0)));
+            }
+        }
+        for word in LETTERS.find_iter(&plain) {
+            if self.parts.contains(&word.as_str().to_lowercase()) {
+                let alias = self.alias(Kind::Name, word.as_str());
+                found.push((word.range(), format!("[{}]", alias.0)));
+            }
+        }
+        // Whoever writes an address wants to know something about that visitor.
+        for ip in IPV4.find_iter(&plain).chain(IPV6.find_iter(&plain)) {
+            let text = ip.as_str();
+            let long = text.matches(':').count() >= 3 || text.contains("::");
+            if let Ok(ip) = text.parse::<IpAddr>()
+                && (ip.is_ipv4() || long)
+            {
+                self.visitor(Some(&ip.to_string()));
+            }
+        }
+        found.extend(self.find(&plain));
+        let found = merge(found);
+        let output = render(&plain, &found, 0..plain.len());
+        let output = output.replace(is_break, " ");
+        Some(Safe(output.trim().to_owned()))
+    }
+
+    /// Text that this file masked before, such as an earlier message. A name that became known
+    /// since then is hidden as well.
+    pub fn again(&mut self, text: &str) -> Safe {
+        let found = self.owned(text).into_iter().map(|(range, owner)| {
+            let label = match owner {
+                Owner::App(name) => format!("[{}]", self.app(&name).0),
+                Owner::Server(name) => format!("[{}]", self.alias(Kind::Server, &name).0),
+                Owner::Other => "[name]".into(),
+            };
+            (range, label)
+        });
+        let found: Vec<_> = found.collect();
+        let output = render(text, &found, 0..text.len());
+        Safe(output.replace(is_break, " "))
+    }
+
+    /// The same for a fact.
+    pub fn fact_again(&mut self, fact: &Fact) -> Safe {
+        let about = self.again(&fact.about).0;
+        let lines = fact.lines.iter().map(|line| self.again(line).0);
+        let lines: Vec<_> = lines.collect();
+        written(fact.number, &about, &lines)
     }
 
     /// A path without its query.
@@ -857,6 +990,13 @@ impl Cloak {
     }
 }
 
+/// The IDs of events and incidents in a text, in capitals and each of them once.
+pub(super) fn ids(text: &str) -> BTreeSet<String> {
+    let plain = readable(text).unwrap_or_default();
+    let ids = ID.find_iter(&plain);
+    ids.map(|id| id.as_str().to_ascii_uppercase()).collect()
+}
+
 /// Undoes encodings and removes what cannot be seen. `None` when there is no end to it.
 fn readable(text: &str) -> Option<String> {
     let mut plain = text.as_bytes().to_vec();
@@ -1040,6 +1180,12 @@ pattern!(
     r#"(?i)(?:\b[a-z][a-z0-9+.-]*:)//([^\s/?\#"'<>\\]+)|//([^\s/?\#"'<>\\]+\.[^\s/?\#"'<>\\]+)"#
 );
 pattern!(EMAIL, r"[\p{L}\p{N}._%+-]+@[\p{L}\p{N}][\p{L}\p{N}.-]*");
+// Of events and incidents.
+pattern!(
+    ID,
+    r"(?i)\b(?:RKT-[0-9A-F]{4}-[0-9A-F]{4}|INC-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4})\b"
+);
+pattern!(LETTERS, r"[\p{L}\p{N}]+");
 pattern!(IPV4, r"\d{1,3}(?:\.\d{1,3}){3}");
 pattern!(
     IPV6,

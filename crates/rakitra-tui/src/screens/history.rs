@@ -132,7 +132,7 @@ impl Screen for History {
         };
         let columns = [
             ("VERSION", Constraint::Length(13)),
-            ("TIME UTC", Constraint::Length(11)),
+            ("TIME", Constraint::Length(11)),
             ("WHO", Constraint::Fill(1)),
             ("WHY", Constraint::Fill(3)),
         ];

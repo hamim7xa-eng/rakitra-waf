@@ -65,6 +65,15 @@ const state = {
   questions_left: 97,
   viewers_may_ask: false,
   send_marked_values: true,
+  chat: {
+    on: false,
+    mode: 'off',
+    may_chat: false,
+    messages_per_day: 200,
+    messages_per_person: 50,
+    messages_left: 50,
+    keep_days: 30,
+  },
   providers: [provider('openai', 'OpenAI'), provider('deepseek', 'DeepSeek', 'Read this first.')],
 };
 const facts = [{ number: 1, about: 'The request of event 1', lines: ['Visitor: visitor 1'] }];
@@ -206,7 +215,7 @@ test('there is no button while it is off, and none that would be refused', async
   const used = { ...state, questions_left: 0 };
   serve({ ...routes(people), 'GET /advisor': { body: used } });
   await openEvent();
-  expect(await screen.findByText(/after 00:00 UTC/)).toBeTruthy();
+  expect(await screen.findByText(/You can ask again after .*\d\d:\d\d/)).toBeTruthy();
   const button = screen.getByRole('button', { name: 'Ask the Advisor' });
   expect((button as HTMLButtonElement).disabled).toBe(true);
 });

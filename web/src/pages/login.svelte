@@ -15,6 +15,7 @@
   import Lock from '@lucide/svelte/icons/lock';
   import Mail from '@lucide/svelte/icons/mail';
   import SearchCheck from '@lucide/svelte/icons/search-check';
+  import { t } from '$lib/i18n';
 
   let email = $state('');
   let password = $state('');
@@ -28,16 +29,16 @@
   const focus = (field: HTMLElement) => field.focus();
 
   const features = [
-    { icon: SearchCheck, title: 'Clear reasons', text: 'See which rule stopped a request, and why.' },
-    { icon: FlaskConical, title: 'Safe to try', text: 'Watch in detect mode before you block.' },
-    { icon: History, title: 'On the record', text: 'Every change and sign-in is logged.' },
+    { icon: SearchCheck, title: t('Clear reasons'), text: t('See which rule stopped a request, and why.') },
+    { icon: FlaskConical, title: t('Safe to try'), text: t('Watch in detect mode before you block.') },
+    { icon: History, title: t('On the record'), text: t('Every change and sign-in is logged.') },
   ];
   const text = $derived(
     !ticket
-      ? 'Sign in to see what was blocked and what needs your attention.'
+      ? t('Sign in to see what was blocked and what needs your attention.')
       : recovery
-        ? 'Enter one of the recovery codes you saved.'
-        : 'Enter the code from your authenticator app.',
+        ? t('Enter one of the recovery codes you saved.')
+        : t('Enter the code from your authenticator app.'),
   );
 
   async function submit(event: SubmitEvent) {
@@ -68,16 +69,16 @@
   }
 </script>
 
-<svelte:head><title>Sign in · Rakitra WAF</title></svelte:head>
+<svelte:head><title>{t('Sign in · Rakitra WAF')}</title></svelte:head>
 
 {#snippet aside()}
   <div>
     <div class="rise max-w-[600px] space-y-4 px-10">
       <p class="text-[40px]/[48px] font-semibold tracking-tight text-balance">
-        Good traffic in.<br />Attacks out.
+        {t('Good traffic in. Attacks out.')}
       </p>
       <p class="max-w-[440px] text-base/6 text-muted-foreground">
-        Rakitra WAF checks every request before it reaches your app, and shows you what it stopped.
+        {t('Rakitra WAF checks every request before it reaches your app, and shows you what it stopped.')}
       </p>
     </div>
     <div class="mt-8"><LoginTraffic /></div>
@@ -95,14 +96,14 @@
   </ul>
 {/snippet}
 
-<AuthLayout title={ticket ? 'One more step' : 'Welcome back'} {text} {aside} onsubmit={submit}>
+<AuthLayout title={ticket ? t('One more step') : t('Welcome back')} {text} {aside} onsubmit={submit}>
   <div class="space-y-5">
     {#if session.ended && !error && !ticket}
-      <Notice kind="warning">Your session expired. Sign in again.</Notice>
+      <Notice kind="warning">{t('Your session expired. Sign in again.')}</Notice>
     {/if}
     {#if !ticket}
       <AuthField
-        label="Work email"
+        label={t('Work email')}
         icon={Mail}
         type="email"
         autocomplete="username"
@@ -111,11 +112,11 @@
         bind:value={email}
       />
       <AuthField
-        label="Password"
+        label={t('Password')}
         icon={Lock}
         type="password"
         autocomplete="current-password"
-        placeholder="Enter your password"
+        placeholder={t('Enter your password')}
         required
         bind:shown
         bind:value={password}
@@ -123,7 +124,7 @@
     {:else}
       {#key recovery}
         <Field
-          label={recovery ? 'Recovery code' : '6-digit code'}
+          label={recovery ? t('Recovery code') : t('6-digit code')}
           class="rise space-y-2 [&_input]:h-12 [&_input]:text-base lg:[&_input]:text-sm"
           inputmode={recovery ? 'text' : 'numeric'}
           autocomplete="one-time-code"
@@ -137,20 +138,20 @@
   </div>
 
   <AuthSubmit
-    label={ticket ? 'Verify' : 'Sign in'}
-    busyLabel={ticket ? 'Checking…' : 'Signing in…'}
+    label={ticket ? t('Verify') : t('Sign in')}
+    busyLabel={ticket ? t('Checking…') : t('Signing in…')}
     {busy}
   />
 
   <div class="mt-8 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t pt-6">
     {#if ticket}
       <button type="button" class="link" onclick={() => (recovery = !recovery)}>
-        {recovery ? 'Use an authenticator code' : 'Lost your phone? Use a recovery code'}
+        {recovery ? t('Use an authenticator code') : t('Lost your phone? Use a recovery code')}
       </button>
-      <button type="button" class="link" onclick={restart}>Start over</button>
+      <button type="button" class="link" onclick={restart}>{t('Start over')}</button>
     {:else}
-      <span class="text-muted-foreground">Invited to the team?</span>
-      <a href="/setup" class="link" onclick={router.follow}>Set up your account</a>
+      <span class="text-muted-foreground">{t('Invited to the team?')}</span>
+      <a href="/setup" class="link" onclick={router.follow}>{t('Set up your account')}</a>
     {/if}
   </div>
 </AuthLayout>

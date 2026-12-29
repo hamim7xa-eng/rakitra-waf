@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use crossterm::event::{KeyCode, KeyEvent};
-use rakitra_client::text::{milliseconds, one_line, printable};
+use rakitra_client::text::{localize, milliseconds, one_line, printable};
 use rakitra_client::{Client, ClientError, Target};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
@@ -126,7 +126,7 @@ impl Cx {
     }
 
     pub fn say(&mut self, tone: Tone, text: impl Into<String>) {
-        self.message = Some((tone, text.into()));
+        self.message = Some((tone, localize(&text.into())));
     }
 
     pub fn edit(

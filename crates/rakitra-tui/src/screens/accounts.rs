@@ -24,7 +24,7 @@ const ROLE_HINT: &str = "An operator decides about blocked visitors, makes excep
                          and turns protection on or off. An admin also changes rules and settings, \
                          and manages people.";
 const SCOPES: &str = "apps:read apps:mode rules:read access:read access:write events:read \
-                      events:write exceptions:read exceptions:write replay advisor:ask \
+                      events:write exceptions:read exceptions:write replay advisor:ask advisor:chat \
                       config:read config:write doctor:read audit:read backup:write update:write";
 
 const APPS_HINT: &str = "Names, separated by commas. Empty means all, also those that are added \
@@ -347,7 +347,7 @@ impl Screen for Tokens {
             ("NAME", Constraint::Fill(2)),
             ("STATUS", Constraint::Length(10)),
             ("APPLICATIONS", Constraint::Fill(1)),
-            ("ENDS UTC", Constraint::Length(11)),
+            ("ENDS", Constraint::Length(11)),
             ("LAST USED", Constraint::Length(12)),
         ];
         let shown = self.shown();

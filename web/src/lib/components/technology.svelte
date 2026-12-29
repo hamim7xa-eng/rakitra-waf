@@ -9,6 +9,7 @@
   import { findTechnologies } from '$lib/apps';
   import Button from '$lib/components/ui/button.svelte';
   import Card from '$lib/components/ui/card.svelte';
+  import { n, t } from '$lib/i18n';
 
   type Props = {
     options: Schemas['AppOptions'];
@@ -65,14 +66,14 @@
   <div class="flex flex-wrap items-center gap-3 rounded-card border border-brand bg-brand/5 p-4">
     <Sparkles class="size-5 shrink-0 text-brand" />
     <p class="min-w-0 flex-1 basis-60" role="status">
-      <strong>This looks like {guessed.title}.</strong>
-      <span class="text-muted-foreground">Your application shows signs of it. Is that right?</span>
+      <strong>{t('This looks like {title}.', { title: guessed.title })}</strong>
+      <span class="text-muted-foreground">{t('Your application shows signs of it. Is that right?')}</span>
     </p>
     <Button
       onclick={() => {
         value = guessed.id;
         query = '';
-      }}>Use {guessed.title}</Button
+      }}>{t('Use {title}', { title: guessed.title })}</Button
     >
   </div>
 {/if}
@@ -85,8 +86,8 @@
     <input
       type="search"
       class="field w-full pl-9"
-      aria-label="Search technologies"
-      placeholder="Search, for example Laravel, Python, or React"
+      aria-label={t('Search technologies')}
+      placeholder={t('Search, for example Laravel, Python, or React')}
       autocomplete="off"
       autocapitalize="off"
       spellcheck="false"
@@ -95,15 +96,15 @@
     />
   </div>
   <fieldset class="relative">
-    <legend class="mb-2 text-muted-foreground">{nothing ? 'Nothing found' : query.trim() ? 'Found' : 'Often used'}</legend>
+    <legend class="mb-2 text-muted-foreground">{nothing ? t('Nothing found') : query.trim() ? t('Found') : t('Often used')}</legend>
     <div class="flex flex-wrap gap-2">
       {#each shown as item (item.id)}{@render chip(item.id, item.title)}{/each}
-      {@render chip('', 'Not listed, or I do not know')}
+      {@render chip('', t('Not listed, or I do not know'))}
     </div>
   </fieldset>
   <div role="status" class="empty:hidden">{#if nothing}<p class="text-muted-foreground">
-        “{query.trim()}” is not in the list, and that is fine. It gets the same full protection.
-        {chosen ? 'Choose “Not listed” and continue.' : 'You can simply continue.'}
+        {t('“{name}” is not in the list, and that is fine. It gets the same full protection.', { name: query.trim() })}
+        {chosen ? t('Choose “Not listed” and continue.') : t('You can simply continue.')}
       </p>{/if}</div>
   {@render children?.()}
 </Card>
@@ -113,23 +114,21 @@
   <div class="min-w-0">
     <p class="font-semibold" role="status">
       {#if chosen && chosen.profile !== 'general'}
-        Full protection, plus {kind?.rules.length} extra rules for {kind?.title}
+        {n(kind?.rules.length ?? 0, 'Full protection, plus 1 extra rule for {title}', 'Full protection, plus {count} extra rules for {title}', { title: kind?.title })}
       {:else if chosen}
-        Full protection. {chosen.title} needs no special rules
+        {t('Full protection. {title} needs no special rules', { title: chosen.title })}
       {:else}
-        Full protection, whatever it is built with
+        {t('Full protection, whatever it is built with')}
       {/if}
     </p>
     <p class="mt-1 text-muted-foreground">
-      SQL injection, XSS, bots, and other attacks are handled the same for every application. It also
-      watches for:
+      {t('SQL injection, XSS, bots, and other attacks are handled the same for every application. It also watches for:')}
     </p>
     <ul class="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
       {#each kind?.rules ?? [] as rule (rule)}<li>{rule}</li>{/each}
     </ul>
     <p class="mt-2 text-muted-foreground">
-      A wrong choice does no harm. These rules only record at first, and you can change them later
-      under Protection, Rules.
+      {t('A wrong choice does no harm. These rules only record at first, and you can change them later under Protection, Rules.')}
     </p>
   </div>
 </Card>

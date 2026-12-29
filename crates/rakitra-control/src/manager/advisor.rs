@@ -3,7 +3,7 @@
 //! back or logged.
 
 use rakitra_client::{AdvisorChange, Plan};
-use rakitra_rules::{AdvisorConfig, AdvisorProvider, edit_advisor};
+use rakitra_rules::{AdvisorConfig, AdvisorProvider, ChatConfig, edit_advisor};
 
 use super::certificates::Saved;
 use super::{Manager, Outcome, Refusal, Target, running};
@@ -51,6 +51,15 @@ fn wanted(old: &AdvisorConfig, change: &AdvisorChange) -> Outcome<Wanted> {
         questions_per_day: change.questions_per_day,
         viewers_may_ask: change.viewers_may_ask,
         send_marked_values: change.send_marked_values,
+        chat: change.chat.as_ref().map_or_else(
+            || old.chat.clone(),
+            |chat| ChatConfig {
+                mode: chat.mode,
+                messages_per_day: chat.messages_per_day,
+                messages_per_person: chat.messages_per_person,
+                keep_days: chat.keep_days,
+            },
+        ),
     };
     Ok(Wanted { settings, key })
 }
@@ -85,6 +94,8 @@ impl Manager {
             note: match (active.config.advisor.enabled, settings.enabled) {
                 (false, true) => "turned the AI Advisor on",
                 (true, false) => "turned the AI Advisor off",
+                _ if !active.config.advisor.chats() && settings.chats() => "turned the AI chat on",
+                _ if active.config.advisor.chats() && !settings.chats() => "turned the AI chat off",
                 _ => "changed the AI Advisor",
             },
             actor,

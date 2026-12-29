@@ -49,9 +49,6 @@ pub enum IncidentCommand {
         /// Taken from the name of the file when absent
         #[arg(long)]
         format: Option<ReportFormat>,
-        /// Write times for this distance from UTC, e.g. +07:00
-        #[arg(long, value_parser = offset, default_value = "+00:00", allow_hyphen_values = true)]
-        utc_offset: i32,
         #[command(flatten)]
         server: Server,
     },
@@ -90,21 +87,6 @@ impl ReportFormat {
             _ => None,
         }
     }
-}
-
-/// `+07:00` in minutes.
-fn offset(text: &str) -> Result<i32, String> {
-    let read = || {
-        let (sign, rest) = match text.strip_prefix('-') {
-            Some(rest) => (-1, rest),
-            None => (1, text.strip_prefix('+').unwrap_or(text)),
-        };
-        let (hours, minutes) = rest.split_once(':').unwrap_or((rest, "0"));
-        let (hours, minutes) = (hours.parse::<u8>().ok()?, minutes.parse::<u8>().ok()?);
-        let valid = hours <= 14 && minutes < 60;
-        valid.then(|| sign * (i32::from(hours) * 60 + i32::from(minutes)))
-    };
-    read().ok_or_else(|| "write a distance from UTC, e.g. +07:00".into())
 }
 
 pub fn execute(command: &IncidentCommand) -> Result<bool> {
@@ -146,7 +128,6 @@ pub fn execute(command: &IncidentCommand) -> Result<bool> {
             id,
             output,
             format,
-            utc_offset,
             server,
         } => {
             let Some(format) = format.or_else(|| ReportFormat::of(output)) else {
@@ -160,7 +141,7 @@ pub fn execute(command: &IncidentCommand) -> Result<bool> {
                     Ok(())
                 };
                 let name = format.name();
-                client.incident_report(id, name, *utc_offset, take).await
+                client.incident_report(id, name, take).await
             })?;
             output_file(output)?.write_all(&report)?;
             if output != Path::new("-") {
@@ -254,19 +235,4 @@ fn explain(out: &mut dyn Write, detail: &IncidentDetail) -> io::Result<()> {
         "\nReport: rakitra-waf incident report {} --output report.pdf",
         incident.id
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reads_distances_from_utc() {
-        assert_eq!(offset("+07:00"), Ok(420));
-        assert_eq!(offset("-03:30"), Ok(-210));
-        assert_eq!(offset("7"), Ok(420));
-        for wrong in ["", "x", "+20:00", "+1:70"] {
-            assert!(offset(wrong).is_err(), "{wrong}");
-        }
-    }
 }

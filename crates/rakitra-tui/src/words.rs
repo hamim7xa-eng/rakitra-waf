@@ -195,7 +195,7 @@ pub fn setting_of(rule: &str) -> Option<Setting> {
 }
 
 /// `(action, what someone did)`, for a sentence that starts with their name.
-const ACTIONS: [(&str, &str); 60] = [
+const ACTIONS: [(&str, &str); 62] = [
     ("login", "signed in"),
     ("logout", "signed out"),
     ("denied", "tried something that is not allowed"),
@@ -243,6 +243,11 @@ const ACTIONS: [(&str, &str); 60] = [
     ("syslog.change", "changed the log server"),
     ("integrations.test", "sent a test message"),
     ("advisor.ask", "asked the AI Advisor"),
+    ("advisor.chat", "asked the AI chat"),
+    (
+        "advisor.chat-delete",
+        "deleted a conversation with the AI chat",
+    ),
     ("advisor.change", "changed the AI Advisor"),
     ("advisor.test", "tested the AI Advisor"),
     ("backup.create", "made a backup"),
@@ -321,7 +326,7 @@ pub fn role_about(role: &str) -> &'static str {
 
 /// `(what it is, to see it, to change it, what changing is called when that word misleads)`
 type Area = (&'static str, &'static str, &'static str, bool);
-const SCOPES: [Area; 12] = [
+const SCOPES: [Area; 13] = [
     ("Applications", "apps:read", "apps:mode", false),
     ("Rules", "rules:read", "", false),
     ("IPs and countries", "access:read", "access:write", false),
@@ -329,6 +334,7 @@ const SCOPES: [Area; 12] = [
     ("Exceptions", "exceptions:read", "exceptions:write", false),
     ("Try a change", "", "replay", true),
     ("AI Advisor", "", "advisor:ask", true),
+    ("AI chat", "", "advisor:chat", true),
     ("Configuration", "config:read", "config:write", false),
     ("Security check", "doctor:read", "", false),
     ("Audit log", "audit:read", "", false),

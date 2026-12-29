@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crossterm::event::{KeyCode, KeyEvent};
-use rakitra_client::text::spark;
+use rakitra_client::text::{day_bounds, spark};
 use rakitra_client::{Client, EventQuery, Pulse, Statistics, StatisticsQuery};
 use rakitra_rules::Day;
 use ratatui::Frame;
@@ -71,7 +71,7 @@ impl Default for Numbers {
     }
 }
 
-/// Days in UTC, both included.
+/// Days in the time zone of the person, both included.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Range {
     from: Day,
@@ -80,10 +80,7 @@ struct Range {
 
 /// The first moment of a day, and of the day after it, in milliseconds.
 fn bounds(day: Day) -> (i64, i64) {
-    let end = day.end().duration_since(UNIX_EPOCH).map_or(0, |time| {
-        i64::try_from(time.as_millis()).unwrap_or(i64::MAX)
-    });
-    (end - 86_400_000, end)
+    day_bounds(&day.to_string()).unwrap_or_default()
 }
 
 fn range_form(range: &Rc<RefCell<Option<Range>>>) -> FormWindow {
@@ -92,7 +89,7 @@ fn range_form(range: &Rc<RefCell<Option<Range>>>) -> FormWindow {
     let form = Form::default()
         .text(
             "From",
-            "A UTC date, e.g. 2027-01-31.",
+            "A date, e.g. 2027-01-31.",
             &text(now.map(|range| range.from)),
         )
         .text(

@@ -11,6 +11,7 @@
   import Lock from '@lucide/svelte/icons/lock';
   import ScanEye from '@lucide/svelte/icons/scan-eye';
   import { router } from '$lib/router.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = {
     base: string;
@@ -19,29 +20,29 @@
     all: boolean;
   };
   let { base, tab, all }: Props = $props();
-  const overview = { label: '', items: [{ path: '', label: 'Overview', icon: House }] };
+  const overview = { label: '', items: [{ path: '', label: t('Overview'), icon: House }] };
   const settings = [
     {
-      label: 'Setup',
+      label: t('Setup'),
       items: [
-        { path: 'proxy', label: 'Connection', icon: Cable },
+        { path: 'proxy', label: t('Connection'), icon: Cable },
         { path: 'tls', label: 'HTTPS', icon: Lock },
       ],
     },
     {
-      label: 'Protection',
+      label: t('Protection'),
       items: [
-        { path: 'detection', label: 'Detection', icon: ScanEye },
-        { path: 'limits', label: 'Limits and logins', icon: Gauge },
-        { path: 'bot', label: 'Bots', icon: Bot },
-        { path: 'api', label: 'API protection', icon: Braces },
+        { path: 'detection', label: t('Detection'), icon: ScanEye },
+        { path: 'limits', label: t('Limits and logins'), icon: Gauge },
+        { path: 'bot', label: t('Bots'), icon: Bot },
+        { path: 'api', label: t('API protection'), icon: Braces },
       ],
     },
     {
-      label: 'Visitors',
+      label: t('Visitors'),
       items: [
-        { path: 'access', label: 'Sign-in gate', icon: KeyRound },
-        { path: 'blocking', label: 'Block page', icon: Ban },
+        { path: 'access', label: t('Sign-in gate'), icon: KeyRound },
+        { path: 'blocking', label: t('Block page'), icon: Ban },
       ],
     },
   ];
@@ -51,7 +52,7 @@
 </script>
 
 <nav
-  aria-label="Application sections"
+  aria-label={t('Application sections')}
   class="min-w-0 overflow-x-auto max-xl:relative max-xl:border-b xl:sticky xl:top-4"
 >
   <div class="flex gap-1 xl:flex-col xl:gap-5">

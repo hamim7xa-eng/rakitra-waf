@@ -14,6 +14,8 @@
   import Switch from '$lib/components/ui/switch.svelte';
   import Tags from '$lib/components/ui/tags.svelte';
   import { formatNumber } from '$lib/format';
+  import { t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
 
   type Props = { overview: Schemas['DataOverview']; refresh: () => Promise<void> };
   let { overview, refresh }: Props = $props();
@@ -35,7 +37,7 @@
   const share = $derived(Math.min(100, (used / limit) * 100));
   const size = (mb: number) =>
     mb >= 1024 ? `${formatNumber(Math.round((mb / 1024) * 10) / 10)} GB` : `${formatNumber(mb)} MB`;
-  const always = ['Passwords', 'Tokens', 'Cookies', 'Sign-in headers'];
+  const always = [t('Passwords'), t('Tokens'), t('Cookies'), t('Sign-in headers')];
 
   const send: Send = (step) => {
     const settings = {
@@ -70,66 +72,66 @@
   {#if done}<Notice kind="success">{done}</Notice>{/if}
   <Section
     icon={CalendarClock}
-    title="How long to keep things"
-    about="Older data is deleted by itself. Keeping less is better for privacy, keeping more helps to look back."
+    title={t('How long to keep things')}
+    about={t('Older data is deleted by itself. Keeping less is better for privacy, keeping more helps to look back.')}
   >
     <div class="grid gap-6 lg:grid-cols-3">
       <Count
-        label="Events"
-        unit="days"
-        hint="What was blocked or found suspicious. {formatNumber(overview.events)} now."
+        label={t('Events')}
+        unit={t('days')}
+        hint={t('What was blocked or found suspicious. {events} now.', { events: formatNumber(overview.events) })}
         bind:value={eventDays}
       />
       <Count
-        label="Recorded requests"
-        unit="days"
-        hint="Used to try out a change. {formatNumber(overview.recordings)} now."
+        label={t('Recorded requests')}
+        unit={t('days')}
+        hint={t('Used to try out a change. {recordings} now.', { recordings: formatNumber(overview.recordings) })}
         bind:value={recordingDays}
       />
       <Count
-        label="Audit log"
-        unit="days"
+        label={t('Audit log')}
+        unit={t('days')}
         min={30}
-        hint="Who did what. At least 30 days. {formatNumber(overview.audit_entries)} now."
+        hint={t('Who did what. At least 30 days. {audit_entries} now.', { audit_entries: formatNumber(overview.audit_entries) })}
         bind:value={auditDays}
       />
     </div>
   </Section>
   <Section
     icon={Replay}
-    title="Record requests"
-    about="With recorded requests you can see what a new rule would have done, before you turn it on."
+    title={t('Record requests')}
+    about={t('With recorded requests you can see what a new rule would have done, before you turn it on.')}
   >
-    {#snippet action()}<Switch label="Record requests" bare bind:checked={recording} />{/snippet}
+    {#snippet action()}<Switch label={t('Record requests')} bare bind:checked={recording} />{/snippet}
     {#if recording}
       <Count
-        label="Share of normal requests to record"
+        label={t('Share of normal requests to record')}
         unit="%"
         min={0}
         max={100}
-        hint={`Requests that match a rule are always recorded. Of the others, ${
-          Number(sample) === 0
-            ? 'none are'
+        hint={Number(sample) === 0
+            ? t('Requests that match a rule are always recorded. Of the others, none are.')
             : Number(sample) === 100
-              ? 'all are'
-              : `about ${sample} of every 100 are`
-        }.`}
+              ? t('Requests that match a rule are always recorded. Of the others, all are.')
+              : t('Requests that match a rule are always recorded. Of the others, about {count} of every 100 are.', { count: sample })}
         bind:value={sample}
       />
     {:else}
       <p class="text-muted-foreground">
-        “Try a change” and “Ready to block?” cannot tell you much without recorded requests.
+        {t('“Try a change” and “Ready to block?” cannot tell you much without recorded requests.')}
       </p>
     {/if}
   </Section>
   <Section
     icon={HardDrive}
-    title="Disk space"
-    about="When the limit is reached, the oldest data is deleted first, even if it is not that old yet."
+    title={t('Disk space')}
+    about={t('When the limit is reached, the oldest data is deleted first, even if it is not that old yet.')}
   >
     <div>
       <p id="used" class="mb-2">
-        <strong class="text-section-title">{size(used)}</strong> of {size(limit)} used
+        <Say text={t('<big>{used}</big> of {limit} used')} values={{ used: size(used), limit: size(limit) }}>
+          {#snippet big(text: string)}<strong class="text-section-title">{text}</strong>{/snippet}
+        </Say>
       </p>
       <div
         role="meter"
@@ -142,24 +144,24 @@
         <div class={['h-full rounded-full', share > 90 ? 'bg-danger' : 'bg-brand']} style:width="{share}%"></div>
       </div>
       {#if share > 90}
-        <p class="mt-2 text-warning">⚠ Almost full. The oldest data is deleted soon.</p>
+        <p class="mt-2 text-warning">{t('⚠ Almost full. The oldest data is deleted soon.')}</p>
       {/if}
     </div>
     <Count
-      label="Limit"
-      unit="MB"
+      label={t('Limit')}
+      unit={t('MB')}
       min={10}
-      hint={Number(maxMb) >= 1024 ? `That is ${size(Number(maxMb))}.` : undefined}
+      hint={Number(maxMb) >= 1024 ? t('That is {maxMb}.', { maxMb: size(Number(maxMb)) }) : undefined}
       bind:value={maxMb}
     />
   </Section>
   <Section
     icon={EyeOff}
-    title="Hide personal data"
-    about="These values are replaced before anything is stored, so nobody can read them later."
+    title={t('Hide personal data')}
+    about={t('These values are replaced before anything is stored, so nobody can read them later.')}
   >
     <div>
-      <p class="mb-2 font-semibold">Always hidden</p>
+      <p class="mb-2 font-semibold">{t('Always hidden')}</p>
       <ul class="flex flex-wrap gap-1.5">
         {#each always as text (text)}
           <li class="rounded-md bg-border/60 px-2 text-xs/7">
@@ -170,16 +172,16 @@
       </ul>
     </div>
     <Tags
-      label="Hide these fields too"
-      hint="The names of fields in your forms or addresses, for example national_id. Press Enter after each."
+      label={t('Hide these fields too')}
+      hint={t('The names of fields in your forms or addresses, for example national_id. Press Enter after each.')}
       placeholder="national_id"
       bind:value={mask}
     />
   </Section>
   {#if error}<Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>{/if}
-  <div class="flex justify-end"><Button type="submit">Review and save</Button></div>
+  <div class="flex justify-end"><Button type="submit">{t('Review and save')}</Button></div>
 </form>
 
 {#if plan}
-  <Review title="Data and privacy" {plan} {send} onclose={() => (plan = undefined)} ondone={saved} />
+  <Review title={t('Data and privacy')} {plan} {send} onclose={() => (plan = undefined)} ondone={saved} />
 {/if}

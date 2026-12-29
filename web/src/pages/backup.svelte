@@ -15,6 +15,8 @@
   import Title from '$lib/components/ui/title.svelte';
   import { formatAway, formatNumber, formatTime } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
+  import { n, t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   const backups = new Resource(() => ask(api.GET('/api/v1/backups')));
   let asking = $state.raw<{ name: string; action: 'restore' | 'remove' }>();
@@ -44,11 +46,11 @@
   const create = () =>
     attempt(async () => {
       const file: Schemas['BackupFile'] = await ask(api.POST('/api/v1/backups'));
-      return `Backup made: ${file.name}. Download it, and keep it somewhere else.`;
+      return t('Backup made: {name}. Download it, and keep it somewhere else.', { name: file.name });
     });
 
   const cancel = () =>
-    attempt(async () => (await ask(api.POST('/api/v1/backups/cancel-restore'))).message);
+    attempt(async () => said((await ask(api.POST('/api/v1/backups/cancel-restore'))).message));
 
   async function confirm() {
     if (!asking) return;
@@ -58,7 +60,7 @@
       const body = { passphrase };
       await ask(api.POST('/api/v1/backups/{name}/restore', { params, body }));
     } else {
-      done = (await ask(api.POST('/api/v1/backups/{name}/remove', { params }))).message;
+      done = said((await ask(api.POST('/api/v1/backups/{name}/remove', { params }))).message);
     }
     await backups.refresh();
   }
@@ -72,28 +74,28 @@
   function verdict(found: Schemas['Backups']) {
     const newest = found.files[0];
     const plan = {
-      daily: 'A new one is made every day.',
-      weekly: 'A new one is made every week.',
-      off: 'Automatic backups are off, so remember to make new ones.',
+      daily: t('A new one is made every day.'),
+      weekly: t('A new one is made every week.'),
+      off: t('Automatic backups are off, so remember to make new ones.'),
     }[found.schedule];
     if (found.error) {
-      return { look: 'danger' as const, title: 'The last backup did not work', text: found.error };
+      return { look: 'danger' as const, title: t('The last backup did not work'), text: said(found.error) };
     }
     if (!newest) {
-      return { look: 'warning' as const, title: 'There is no backup yet', text: plan };
+      return { look: 'warning' as const, title: t('There is no backup yet'), text: plan };
     }
     const old = Date.now() - newest.time > WEEK + WEEK / 7;
     return {
       look: old || found.schedule === 'off' ? ('warning' as const) : ('good' as const),
-      title: `The newest backup is from ${formatAway(newest.time)}`,
+      title: t('The newest backup is from {time}', { time: formatAway(newest.time) }),
       text: plan,
     };
   }
 </script>
 
 <Title
-  text="Backup"
-  about="A copy of everything this server needs: settings, accounts, events, and keys. With it you can start again after a mistake or on a new server."
+  text={t('Backup')}
+  about={t('A copy of everything this server needs: settings, accounts, events, and keys. With it you can start again after a mistake or on a new server.')}
 />
 <Load resource={backups}>
   {#snippet children(found)}
@@ -103,17 +105,17 @@
       {#if found.pending}
         <Verdict
           look="warning"
-          title="Restart the service to finish restoring"
-          text={`The backup of ${formatTime(found.pending.time)} is ready, with ${found.pending.apps} ${found.pending.apps === 1 ? 'application' : 'applications'}. Until the restart, nothing changes.`}
+          title={t('Restart the service to finish restoring')}
+          text={n(found.pending.apps, 'The backup of {time} is ready, with 1 application. Until the restart, nothing changes.', 'The backup of {time} is ready, with {count} applications. Until the restart, nothing changes.', { time: formatTime(found.pending.time) })}
         >
           {#snippet action()}
-            <Button variant="outline" disabled={busy} onclick={cancel}>Cancel restore</Button>
+            <Button variant="outline" disabled={busy} onclick={cancel}>{t('Cancel restore')}</Button>
           {/snippet}
           <div class="space-y-3">
             <RestartNote />
             {#if found.pending.missing.length}
               <div>
-                <p>These files are not on this server, and restoring does not bring them back:</p>
+                <p>{t('These files are not on this server, and restoring does not bring them back:')}</p>
                 <ul class="list-disc pl-5 font-mono text-xs/5">
                   {#each found.pending.missing as path (path)}
                     <li class="wrap-anywhere">{path}</li>
@@ -127,22 +129,22 @@
       {#if found.passphrase_set}
         <Verdict {...verdict(found)}>
           {#snippet action()}
-            <Button disabled={busy} onclick={create}>{busy ? 'Working…' : 'Back up now'}</Button>
+            <Button disabled={busy} onclick={create}>{busy ? t('Working…') : t('Back up now')}</Button>
           {/snippet}
         </Verdict>
         {@render list(found)}
       {:else}
         <Verdict
           look="warning"
-          title="Backups are not set up yet"
-          text="If this server breaks now, everything has to be set up again by hand. This takes a minute."
+          title={t('Backups are not set up yet')}
+          text={t('If this server breaks now, everything has to be set up again by hand. This takes a minute.')}
         />
         <div class="px-1 pt-2">
           <Steps
             steps={[
-              ['Choose a passphrase', 'It locks the backups, so that nobody else can read them.'],
-              ['Choose how often', 'The server then makes backups by itself.'],
-              ['Keep a copy elsewhere', 'Download one now and then. A backup on this server is lost with it.'],
+              [t('Choose a passphrase'), t('It locks the backups, so that nobody else can read them.')],
+              [t('Choose how often'), t('The server then makes backups by itself.')],
+              [t('Keep a copy elsewhere'), t('Download one now and then. A backup on this server is lost with it.')],
             ]}
           />
         </div>
@@ -158,30 +160,30 @@
   {#if found.files.length}
     <Card class="p-0">
       <div class="border-b px-5 py-4">
-        <h2 class="text-base/6 font-semibold">Your backups</h2>
+        <h2 class="text-base/6 font-semibold">{t('Your backups')}</h2>
         <p class="wrap-anywhere text-muted-foreground">
-          They are on this server, in {found.directory}. Download a copy and keep it somewhere else.
+          {t('They are on this server, in {directory}. Download a copy and keep it somewhere else.', { directory: found.directory })}
         </p>
       </div>
-      <ul aria-label="Your backups">
+      <ul aria-label={t('Your backups')}>
         {#each found.files as file (file.name)}
           <li class="flex flex-wrap items-center gap-x-6 gap-y-3 border-t px-5 py-4 first:border-t-0">
             <div class="min-w-0 flex-1 basis-64">
               <p class="font-semibold">{formatTime(file.time)}</p>
               <p class="text-muted-foreground">
-                {file.automatic ? 'Made automatically' : 'Made by hand'} · {size(file.bytes)}
+                {file.automatic ? t('Made automatically') : t('Made by hand')} · {size(file.bytes)}
               </p>
               <p class="font-mono text-xs/5 wrap-anywhere text-muted-foreground">{file.name}</p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <Button variant="ghost" onclick={() => open(file.name, 'remove')}>Delete</Button>
-              <Button variant="outline" onclick={() => open(file.name, 'restore')}>Restore</Button>
+              <Button variant="ghost" onclick={() => open(file.name, 'remove')}>{t('Delete')}</Button>
+              <Button variant="outline" onclick={() => open(file.name, 'restore')}>{t('Restore')}</Button>
               <a
                 href="/api/v1/backups/{encodeURIComponent(file.name)}/download"
                 download
                 class="inline-flex min-h-10 items-center rounded-control border bg-card px-4 font-semibold hover:bg-background"
               >
-                Download
+                {t('Download')}
               </a>
             </div>
           </li>
@@ -193,8 +195,8 @@
 
 {#if asking}
   <Confirm
-    title={asking.action === 'restore' ? 'Restore this backup?' : 'Delete this backup?'}
-    action={asking.action === 'restore' ? 'Prepare restore' : 'Delete'}
+    title={asking.action === 'restore' ? t('Restore this backup?') : t('Delete this backup?')}
+    action={asking.action === 'restore' ? t('Prepare restore') : t('Delete')}
     name={asking.action === 'restore' ? 'restore' : undefined}
     onclose={() => (asking = undefined)}
     onconfirm={confirm}
@@ -202,13 +204,11 @@
     <p class="font-mono text-xs/4 wrap-anywhere">{asking.name}</p>
     {#if asking.action === 'restore'}
       <p>
-        Everything goes back to how it was in this backup: settings, accounts, passwords, and events.
-        This happens when you restart the service, not before. The current files are moved aside, not
-        deleted.
+        {t('Everything goes back to how it was in this backup: settings, accounts, passwords, and events. This happens when you restart the service, not before. The current files are moved aside, not deleted.')}
       </p>
-      <Field label="Passphrase of this backup" type="password" autocomplete="off" required bind:value={passphrase} />
+      <Field label={t('Passphrase of this backup')} type="password" autocomplete="off" required bind:value={passphrase} />
     {:else}
-      <p>It cannot be brought back. Copies you downloaded stay.</p>
+      <p>{t('It cannot be brought back. Copies you downloaded stay.')}</p>
     {/if}
   </Confirm>
 {/if}

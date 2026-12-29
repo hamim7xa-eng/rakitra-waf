@@ -5,7 +5,7 @@ use std::pin::Pin;
 use std::rc::Rc;
 
 use crossterm::event::{KeyCode, KeyEvent};
-use rakitra_client::text::{date, describe_replay, one_line};
+use rakitra_client::text::{date, describe_replay, localize, one_line};
 use rakitra_client::{
     AccessPlan, BackupFile, Client, ClientError, CreatedToken, Done, Exception, ExceptionPlan,
     Feeds, Invited, MetricsPlan, PendingRestore, Plan, Replay, Target, UpdateInfo, Updates,
@@ -387,7 +387,7 @@ impl Review {
             }
         }
         for warning in &self.plan.warnings {
-            let text = format!("⚠ {}", clean(warning));
+            let text = format!("⚠ {}", localize(&clean(warning)));
             all.push(theme.span(text, Tone::Attention).into());
         }
         self.text = Text::new(all);

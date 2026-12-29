@@ -11,6 +11,7 @@
   import Count from '$lib/components/ui/count.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import Section from '$lib/components/ui/section.svelte';
+  import { n, t } from '$lib/i18n';
 
   type Props = { found: Schemas['Backups']; refresh: () => Promise<void> };
   let { found, refresh }: Props = $props();
@@ -53,20 +54,20 @@
   {#if done}<Notice kind="success">{done}</Notice>{/if}
   <Section
     icon={KeyRound}
-    title="Passphrase"
-    about="It locks every backup, because a backup contains passwords and keys. Without it nobody can open a backup, not even you. Keep it somewhere outside this server."
+    title={t('Passphrase')}
+    about={t('It locks every backup, because a backup contains passwords and keys. Without it nobody can open a backup, not even you. Keep it somewhere outside this server.')}
   >
     {#snippet action()}
       {#if found.passphrase_set && !changing}
-        <Button variant="outline" onclick={() => (changing = true)}>Change passphrase</Button>
+        <Button variant="outline" onclick={() => (changing = true)}>{t('Change passphrase')}</Button>
       {/if}
     {/snippet}
     {#if asked}
       <NewSecret
         kind="passphrase"
         hint={found.passphrase_set
-          ? 'Backups that exist still open with the old passphrase only.'
-          : 'A few random words are strong and easy to write down.'}
+          ? t('Backups that exist still open with the old passphrase only.')
+          : t('A few random words are strong and easy to write down.')}
         bind:value={passphrase}
         bind:ok
       />
@@ -76,27 +77,27 @@
           onclick={() => {
             changing = false;
             passphrase = '';
-          }}>Keep the current passphrase</Button
+          }}>{t('Keep the current passphrase')}</Button
         >
       {/if}
     {:else}
-      <p class="font-semibold text-success">✓ A passphrase is set</p>
+      <p class="font-semibold text-success">{t('✓ A passphrase is set')}</p>
     {/if}
   </Section>
   <Section
     icon={CalendarClock}
-    title="Automatic backups"
-    about="Made by the server itself. The oldest automatic ones make room for new ones. Backups you make yourself stay."
+    title={t('Automatic backups')}
+    about={t('Made by the server itself. The oldest automatic ones make room for new ones. Backups you make yourself stay.')}
   >
     <div>
-      <p class="mb-2 font-semibold" aria-hidden="true">How often</p>
+      <p class="mb-2 font-semibold" aria-hidden="true">{t('How often')}</p>
       <div class="w-fit">
         <Choice
-          label="How often"
+          label={t('How often')}
           options={[
-            { value: 'daily', label: 'Every day' },
-            { value: 'weekly', label: 'Every week' },
-            { value: 'off', label: 'Never' },
+            { value: 'daily', label: t('Every day') },
+            { value: 'weekly', label: t('Every week') },
+            { value: 'off', label: t('Never') },
           ]}
           bind:value={schedule}
         />
@@ -104,22 +105,24 @@
     </div>
     {#if schedule !== 'off'}
       <Count
-        label="How many to keep"
-        unit={keep === 1 ? 'backup' : 'backups'}
+        label={t('How many to keep')}
+        unit={n(keep, 'backup', 'backups')}
         max={1000}
         hint={keep > 1
-          ? `You can go back about ${keep} ${schedule === 'daily' ? 'days' : 'weeks'}.`
+          ? schedule === 'daily'
+            ? n(keep, 'You can go back about 1 day.', 'You can go back about {count} days.')
+            : n(keep, 'You can go back about 1 week.', 'You can go back about {count} weeks.')
           : undefined}
         bind:value={keep}
       />
     {/if}
     {#if error}<Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>{/if}
     <div class="flex justify-end">
-      <Button type="submit" disabled={asked && !ok}>Review and save</Button>
+      <Button type="submit" disabled={asked && !ok}>{t('Review and save')}</Button>
     </div>
   </Section>
 </form>
 
 {#if plan}
-  <Review title="Backup settings" {plan} {send} onclose={() => (plan = undefined)} ondone={saved} />
+  <Review title={t('Backup settings')} {plan} {send} onclose={() => (plan = undefined)} ondone={saved} />
 {/if}

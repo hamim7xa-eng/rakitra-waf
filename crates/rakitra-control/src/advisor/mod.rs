@@ -6,6 +6,8 @@
 //! answer is shown. `ask` puts them together.
 
 mod ask;
+mod chat;
+mod chat_check;
 mod check;
 mod look;
 mod mask;
@@ -19,8 +21,8 @@ use std::sync::Arc;
 use axum::extract::{Path, Query, State};
 use axum::{Extension, Json};
 use rakitra_client::{
-    Advice, AdviceFeedback, AdvisorChange, AdvisorState, AskRequest, Done, Facts, FactsRequest,
-    Failure, Plan,
+    Advice, AdviceFeedback, AdvisorChange, AdvisorState, AskRequest, Chat, ChatPreview,
+    ChatPreviewRequest, ChatRequest, ChatSummary, Done, Facts, FactsRequest, Failure, Plan,
 };
 use rakitra_rules::AdvisorConfig;
 
@@ -63,6 +65,14 @@ fn may_ask(caller: &Caller, config: &AdvisorConfig) -> Result<(), Refusal> {
     caller.permit(Scope::AdvisorAsk)
 }
 
+/// Whether someone may use the AI chat. It is a permission of its own, that viewers never have.
+fn may_chat(caller: &Caller, config: &AdvisorConfig) -> Result<(), Refusal> {
+    if !config.chats() {
+        return Err(Refusal::Forbidden("the AI chat is off".into()));
+    }
+    caller.permit(Scope::AdvisorChat)
+}
+
 /// Whether the AI Advisor can be asked, how it is set up, and which companies there are.
 #[utoipa::path(get, path = "/api/v1/advisor", responses((status = 200, body = AdvisorState), (status = "4XX", body = Failure)))]
 pub(crate) async fn state(
@@ -80,6 +90,9 @@ pub(crate) async fn state(
         (Some(provider), Some(file)) => read_key(provider, file).await.is_ok(),
         _ => false,
     };
+    let chat = chat::state(&status, &caller, &config)
+        .await
+        .map_err(Problem)?;
     let details = caller.permit(Scope::ConfigRead).is_ok();
     Ok(Json(AdvisorState {
         enabled: config.enabled,
@@ -92,6 +105,7 @@ pub(crate) async fn state(
         questions_left: config.questions_per_day.saturating_sub(asked),
         viewers_may_ask: config.viewers_may_ask,
         send_marked_values: config.send_marked_values,
+        chat,
         model: config.model,
         providers: provider::providers(),
     }))
@@ -250,6 +264,101 @@ pub(crate) async fn rate(
     }))
 }
 
+/// Conversations of the caller with the AI chat, the newest first. Nobody can see those of others.
+#[utoipa::path(get, path = "/api/v1/advisor/chats", responses((status = 200, body = [ChatSummary]), (status = "4XX", body = Failure)))]
+pub(crate) async fn chats(
+    State(status): Shared,
+    Extension(caller): Extension<Caller>,
+) -> Answer<Vec<ChatSummary>> {
+    chat::list(&status, &caller)
+        .await
+        .map(Json)
+        .map_err(Problem)
+}
+
+/// Starts a conversation. The answer comes later, see `/api/v1/advisor/chats/{id}`.
+#[utoipa::path(post, path = "/api/v1/advisor/chats", request_body = ChatRequest, responses((status = 200, body = Chat), (status = "4XX", body = Failure)))]
+pub(crate) async fn start_chat(
+    State(status): Shared,
+    Extension(caller): Extension<Caller>,
+    Json(request): Json<ChatRequest>,
+) -> Answer<Chat> {
+    chat::say(&status, caller, None, &request.text)
+        .await
+        .map(Json)
+        .map_err(Problem)
+}
+
+/// What would be sent of a message to the AI chat, masked. Sends nothing.
+#[utoipa::path(post, path = "/api/v1/advisor/chat-preview", request_body = ChatPreviewRequest, responses((status = 200, body = ChatPreview), (status = "4XX", body = Failure)))]
+pub(crate) async fn preview_chat(
+    State(status): Shared,
+    Extension(caller): Extension<Caller>,
+    Json(request): Json<ChatPreviewRequest>,
+) -> Answer<ChatPreview> {
+    chat::preview(&status, caller, &request)
+        .await
+        .map(Json)
+        .map_err(Problem)
+}
+
+#[utoipa::path(get, path = "/api/v1/advisor/chats/{id}", params(("id" = String, Path)), responses((status = 200, body = Chat), (status = "4XX", body = Failure)))]
+pub(crate) async fn read_chat(
+    State(status): Shared,
+    Extension(caller): Extension<Caller>,
+    Path(id): Path<String>,
+) -> Answer<Chat> {
+    chat::get(&status, &caller, &id)
+        .await
+        .map(Json)
+        .map_err(Problem)
+}
+
+/// Sends the next message of a conversation. All of it is sent again, masked.
+#[utoipa::path(post, path = "/api/v1/advisor/chats/{id}", params(("id" = String, Path)), request_body = ChatRequest, responses((status = 200, body = Chat), (status = "4XX", body = Failure)))]
+pub(crate) async fn continue_chat(
+    State(status): Shared,
+    Extension(caller): Extension<Caller>,
+    Path(id): Path<String>,
+    Json(request): Json<ChatRequest>,
+) -> Answer<Chat> {
+    chat::say(&status, caller, Some(&id), &request.text)
+        .await
+        .map(Json)
+        .map_err(Problem)
+}
+
+/// Ends the answer to the last message. Nothing more is sent.
+#[utoipa::path(post, path = "/api/v1/advisor/chats/{id}/stop", params(("id" = String, Path)), responses((status = 200, body = Chat), (status = "4XX", body = Failure)))]
+pub(crate) async fn stop_chat(
+    State(status): Shared,
+    Extension(caller): Extension<Caller>,
+    Path(id): Path<String>,
+) -> Answer<Chat> {
+    chat::stop(&status, &caller, &id)
+        .await
+        .map(Json)
+        .map_err(Problem)
+}
+
+/// Deletes a conversation of the caller from this server. The company may keep what it received.
+#[utoipa::path(post, path = "/api/v1/advisor/chats/{id}/delete", params(("id" = String, Path)), responses((status = 200, body = Done), (status = "4XX", body = Failure)))]
+pub(crate) async fn delete_chat(
+    State(status): Shared,
+    Extension(caller): Extension<Caller>,
+    Path(id): Path<String>,
+) -> Answer<Done> {
+    let delete = async {
+        chat::delete(&status, &caller, &id).await?;
+        Ok(Done {
+            message: "deleted from this server".into(),
+        })
+    };
+    status
+        .audited(&caller, "advisor.chat-delete", &id, delete)
+        .await
+}
+
 async fn first_facts(
     status: &Arc<Status>,
     caller: Caller,
@@ -326,11 +435,15 @@ fn allowed(sheet: Result<Masked, Refusal>) -> Result<Option<Masked>, Refusal> {
 #[cfg(test)]
 mod ask_tests;
 #[cfg(test)]
+mod chat_tests;
+#[cfg(test)]
 mod measure;
 #[cfg(test)]
 mod pretend;
 #[cfg(test)]
 mod servers;
+#[cfg(test)]
+mod talks;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

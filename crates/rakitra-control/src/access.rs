@@ -27,6 +27,8 @@ pub(crate) enum Scope {
     AuditRead,
     /// Asking the AI Advisor. It only gets to see what the person who asks may see.
     AdvisorAsk,
+    /// Conversations with the AI chat. Whoever has it still only sees what they may see.
+    AdvisorChat,
     /// Backups, which hold everything, and restoring them.
     Backup,
     /// Looking for updates and preparing them. Only signed ones are accepted.
@@ -42,7 +44,7 @@ pub(crate) enum Role {
     Admin,
 }
 
-const SCOPES: [(Scope, &str, Role); 18] = [
+const SCOPES: [(Scope, &str, Role); 19] = [
     (Scope::AppsRead, "apps:read", Role::Viewer),
     (Scope::AppsMode, "apps:mode", Role::Operator),
     (Scope::RulesRead, "rules:read", Role::Viewer),
@@ -58,6 +60,7 @@ const SCOPES: [(Scope, &str, Role); 18] = [
     (Scope::DoctorRead, "doctor:read", Role::Operator),
     (Scope::AuditRead, "audit:read", Role::Admin),
     (Scope::AdvisorAsk, "advisor:ask", Role::Operator),
+    (Scope::AdvisorChat, "advisor:chat", Role::Operator),
     (Scope::Backup, "backup:write", Role::Admin),
     (Scope::Update, "update:write", Role::Admin),
     (Scope::AccountsWrite, "accounts:write", Role::Admin),
@@ -104,6 +107,7 @@ impl Scope {
                 | Self::ExceptionsWrite
                 | Self::Replay
                 | Self::AdvisorAsk
+                | Self::AdvisorChat
         )
     }
 

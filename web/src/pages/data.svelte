@@ -6,11 +6,12 @@
   import Load from '$lib/components/ui/load.svelte';
   import Title from '$lib/components/ui/title.svelte';
   import { Resource } from '$lib/resource.svelte';
+  import { t } from '$lib/i18n';
 
   const data = new Resource(() => ask(api.GET('/api/v1/data')));
 </script>
 
-<Title text="Data and privacy" about="What this server remembers about visitors, how long, and what it hides. Nothing is sent to the makers of Rakitra WAF." />
+<Title text={t('Data and privacy')} about={t('What this server remembers about visitors, how long, and what it hides. Nothing is sent to the makers of Rakitra WAF.')} />
 <Load resource={data}>
   {#snippet children(overview)}
     <DataForm {overview} refresh={data.refresh} />

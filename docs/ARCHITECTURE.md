@@ -141,6 +141,16 @@ The audit log is in SQLite. Triggers refuse changes, and refuse deleting entries
 - `mask.rs` is the only file that can make a `Safe` or a `Masked`. New code can only send data through it, so forgetting to mask does not compile.
 - What is not known to be harmless is replaced by its kind. A new kind of value has to be allowed there, not forbidden.
 
+## AI chat
+
+The chat ([plan](AI-ASSISTANT.md)) is in the same folder and uses the same `look.rs`, `mask.rs`, and `provider/`.
+
+- `chat.rs` runs one message in the background, at most one for each person. A conversation remembers which rights and applications it needed (`chats.scopes`, `chats.apps`). Whoever lacks one of them can only delete it.
+- `store/chat.rs` asks for the person in every query about a conversation. The texts are stored masked, with a list of who is who. `named` puts real names back for the owner.
+- `Cloak::message` masks what someone types. `Cloak::again` masks old text once more before it is sent, because a name can be new since then.
+- `chat_check.rs` checks the answer. It has no list of actions, because the chat has none.
+- `FOR_CHAT` in `prompt.rs` lists the looks that only the chat has. The three questions of the Advisor were measured without them.
+
 ## Incidents and reports
 
 An incident is a group of events of one visitor ([plan](AI-ASSISTANT.md)). An IPv6 visitor is a `/64` network.
@@ -150,6 +160,13 @@ An incident is a group of events of one visitor ([plan](AI-ASSISTANT.md)). An IP
 - `store/incidents.rs` keeps the counts per application and stage. The level is calculated from the counts that a person may see, so nobody can tell from it that there is more.
 - With several servers and PostgreSQL, a lock lets one of them group at a time.
 - `report/story.rs` has all the words of a report and makes one document of it. `pdf.rs`, `html.rs`, and `markdown.rs` only write that document down. Reports are made when someone asks, and are not stored. What a visitor sent is escaped, and the HTML file has no scripts and loads nothing.
+- The words of a report are in `report/words/`, one file for each language. `letters.rs` puts the letters into a PDF: English and Indonesian use the fonts that every reader has, and the other languages a part of Noto Sans, which is in the program.
+
+## Languages and times
+
+- Everything is stored and sent in UTC. Only what a person reads is turned into their time: by the browser in the panel, and by `rakitra-client/src/text.rs` on the command line and in the TUI. A report gets `time_zone` and `language` with its request.
+- Only the panel and its reports have other languages. In the panel, English texts are the keys (`t('Save')`), and `web/src/lib/languages/` has the translations. A language is only loaded when someone uses it. `tests/languages.test.ts` fails when a translation is missing.
+- The server answers in English. The panel translates the sentences it knows (`said`), and shows others as they are. A new sentence of the server needs a line under `server` in each language file.
 
 ## Terminal interface
 

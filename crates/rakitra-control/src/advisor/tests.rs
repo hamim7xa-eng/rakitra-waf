@@ -86,6 +86,7 @@ pub(super) async fn start_with(more: &str) -> (Panel, crate::Api) {
         )
         .await
         .unwrap();
+    while store.group_events(|_| 3).await.unwrap() {}
     let api = crate::Api::new("0", panel.manager.clone());
     (panel, api)
 }
@@ -119,6 +120,8 @@ fn all_looks() -> Vec<Look> {
         Look::Applications { .. }
         | Look::Events { .. }
         | Look::Event { .. }
+        | Look::Incidents { .. }
+        | Look::Incident { .. }
         | Look::Similar { .. }
         | Look::Visitor { .. }
         | Look::Statistics { .. }
@@ -140,6 +143,9 @@ fn all_looks() -> Vec<Look> {
         { "look": "events", "app": "application 1", "visitor": "visitor 1", "rule": "sqli-001",
           "action": "blocked", "hours": 24 },
         { "look": "event", "event": "event 1" },
+        { "look": "incidents" },
+        { "look": "incidents", "app": "application 1", "visitor": "visitor 1", "hours": 24 },
+        { "look": "incident", "incident": "incident 1" },
         { "look": "similar", "event": "event 1" },
         { "look": "visitor", "visitor": "visitor 1" },
         { "look": "statistics" },
@@ -255,7 +261,7 @@ async fn tokens_only_see_what_they_may() {
         ask_all(&api, caller.unwrap()).await
     };
     let (sent, names, answered) = ask(&["advisor:ask", "events:read"], &["shop"]).await;
-    assert_eq!(answered, 8);
+    assert_eq!(answered, 11);
     assert!(!sent.contains("blog") && !names.contains("blog"));
     let (sent, _, _) = ask(&["advisor:ask", "events:read"], &[]).await;
     assert!(sent.contains("blogpage"));

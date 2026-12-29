@@ -24,14 +24,16 @@
   import { RuleTitles } from '$lib/rule-titles.svelte';
   import { session } from '$lib/session.svelte';
   import { categoryNames, countryName } from '$lib/statistics';
+  import { t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
 
   /** From links in the statistics, see `eventsPath`. */
   const asked = new URLSearchParams(location.hash.slice(1));
   const periods = [
-    { value: '1', label: '1 hour' },
-    { value: '24', label: '24 hours' },
-    { value: '168', label: '7 days' },
-    { value: '720', label: '30 days' },
+    { value: '1', label: t('1 hour') },
+    { value: '24', label: t('24 hours') },
+    { value: '168', label: t('7 days') },
+    { value: '720', label: t('30 days') },
   ];
   const wanted = Number(asked.get('hours') ?? 24);
 
@@ -100,7 +102,7 @@
   }
 </script>
 
-<Title text="Events" about="Requests that looked like an attack. Select one to see why, and what was sent.">
+<Title text={t('Events')} about={t('Requests that looked like an attack. Select one to see why, and what was sent.')}>
   <ExportLink
     path="/api/v1/events/export"
     query={{
@@ -124,20 +126,20 @@
       <input
         type="search"
         class="field pl-9"
-        aria-label="Search events"
-        placeholder="Block ID, IP address, or rule, then Enter"
+        aria-label={t('Search events')}
+        placeholder={t('Block ID, IP address, or rule, then Enter')}
         autocapitalize="off"
         spellcheck="false"
         bind:value={text}
       />
     </div>
-    <Choice label="Time" options={periods} bind:value={hours} onchange={() => search()} />
+    <Choice label={t('Time')} options={periods} bind:value={hours} onchange={() => search()} />
     <Choice
-      label="Result"
+      label={t('Result')}
       options={[
-        { value: '', label: 'All' },
-        { value: 'blocked', label: 'Blocked' },
-        { value: 'flagged', label: 'Let through' },
+        { value: '', label: t('All') },
+        { value: 'blocked', label: t('Blocked') },
+        { value: 'flagged', label: t('Let through') },
       ]}
       bind:value={action}
       onchange={() => search()}
@@ -146,76 +148,77 @@
   <div class="flex flex-wrap items-center gap-3">
     <select
       class="field w-auto max-w-full"
-      aria-label="Kind of attack"
+      aria-label={t('Kind of attack')}
       bind:value={category}
       onchange={() => search()}
     >
-      <option value="">All kinds of attacks</option>
+      <option value="">{t('All kinds of attacks')}</option>
       {#each Object.entries(categoryNames) as [name, label] (name)}
         <option value={name}>{label}</option>
       {/each}
     </select>
     <select
       class="field w-auto max-w-full"
-      aria-label="Country"
+      aria-label={t('Country')}
       bind:value={country}
       onchange={() => search()}
     >
-      <option value="">All countries</option>
+      <option value="">{t('All countries')}</option>
       {#each countries as { code, name } (code)}<option value={code}>{name}</option>{/each}
     </select>
     <select
       class="field w-auto max-w-full"
-      aria-label="Application"
+      aria-label={t('Application')}
       bind:value={app}
       onchange={() => search()}
     >
-      <option value="">All applications</option>
+      <option value="">{t('All applications')}</option>
       <!-- The list is loaded later than a chosen application is shown. -->
       {#if app && !apps.data}<option>{app}</option>{/if}
       {#each apps.data ?? [] as item (item.name)}<option>{item.name}</option>{/each}
     </select>
     {#if filtered}
-      <Button variant="ghost" onclick={clear}>Clear filters</Button>
+      <Button variant="ghost" onclick={clear}>{t('Clear filters')}</Button>
     {/if}
-    <div class="ml-auto"><Switch label="Update live" bind:checked={live} /></div>
+    <div class="ml-auto"><Switch label={t('Update live')} bind:checked={live} /></div>
   </div>
 </form>
 {#if incident}
   <p class="mb-4 rounded-card border bg-card p-4">
-    Only events of
-    <a href={incidentPath(incident)} class="link font-mono" onclick={router.follow}>{incident}</a>
+    <Say text={t('Only events of <link>{incident}</link>')} values={{ incident }}>
+      {#snippet link(text: string)}<a href={incidentPath(incident)} class="link font-mono" onclick={router.follow}>{text}</a>{/snippet}
+    </Say>
   </p>
 {/if}
 {#if done}
   <Notice kind="success" class="mb-4">
     {done}
-    <a href="/protection/access" class="link" onclick={router.follow}>See the list</a>
+    <a href="/protection/access" class="link" onclick={router.follow}>{t('See the list')}</a>
   </Notice>
 {:else if country && session.can('access:write')}
   <div class="mb-4 flex flex-wrap items-center gap-3 rounded-card border bg-card p-4">
     <p class="min-w-0 flex-1 basis-60">
-      <strong>Too many attacks from {countryName(country)}?</strong>
+      <strong>{t('Too many attacks from {country}?', { country: countryName(country) })}</strong>
       <span class="text-muted-foreground">
-        You can refuse all its visitors. You see what that would do before it takes effect.
+        {t('You can refuse all its visitors. You see what that would do before it takes effect.')}
       </span>
     </p>
-    <Button variant="outline" onclick={() => (refusing = true)}>Block this country</Button>
+    <Button variant="outline" onclick={() => (refusing = true)}>{t('Block this country')}</Button>
   </div>
 {/if}
 <Load resource={events}>
   {#snippet children(list)}
     {#if list.length === 0}
       <Card class="py-12 text-center">
-        <h2 class="text-section-title font-semibold">Nothing found</h2>
+        <h2 class="text-section-title font-semibold">{t('Nothing found')}</h2>
         <p class="mt-1 text-muted-foreground">
           {filtered
-            ? 'No event fits all of these filters.'
-            : 'No request looked like an attack in this time.'}
+            ? t('No event fits all of these filters.')
+            : t('No request looked like an attack in this time.')}
         </p>
       </Card>
     {:else}
-      <ul class="divide-y overflow-hidden rounded-card border bg-card" aria-label="Events">
+      <ul class="divide-y overflow-hidden rounded-card border bg-card" aria-label={t('Events')}>
         {#each list as event (event.number)}
           {const blocked = $derived(event.action === 'blocked')}
           {const Icon = $derived(blocked ? Ban : Flag)}
@@ -238,23 +241,23 @@
                 >
                   {event.rules.length
                     ? titles.all(event.rules.map((hit) => hit.rule))
-                    : 'Could not be checked'}
+                    : t('Could not be checked')}
                   <span class="sr-only">, {event.id}</span>
                 </button>
                 <span class={blocked ? 'text-danger' : 'text-warning'}>
-                  · {blocked ? 'Blocked' : 'Let through'}
+                  · {blocked ? t('Blocked') : t('Let through')}
                 </span>
               </p>
               <p class="truncate text-muted-foreground" title={event.path}>
                 <span class="font-mono text-xs/4 text-foreground">{event.method} {event.path}</span>
                 · {event.app}{event.rules[0] && !settingOf(event.rules[0].rule, event.app)
-                  ? `, in ${placeText(event.rules[0].location)}`
+                  ? t(', in {place}', { place: placeText(event.rules[0].location) })
                   : ''}
               </p>
             </div>
             <p class="min-w-0 max-md:col-start-2">
               <span class="block truncate">
-                {event.country ? countryName(event.country) : 'Unknown country'}
+                {event.country ? countryName(event.country) : t('Unknown country')}
               </span>
               <span class="font-mono text-xs/4 text-muted-foreground">{event.client ?? '-'}</span>
             </p>
@@ -274,7 +277,7 @@
         onclick={() => {
           limit = Math.min(limit * 2, 1000);
           void events.refresh();
-        }}>Show more</Button
+        }}>{t('Show more')}</Button
       >
     {/if}
   {/snippet}
@@ -283,7 +286,7 @@
   <AccessAdd
     kind="country"
     apps={(apps.data ?? []).map((item) => item.name)}
-    start={{ app, values: [country], reason: `Attacks from ${countryName(country)}` }}
+    start={{ app, values: [country], reason: t('Attacks from {country}', { country: countryName(country) }) }}
     onclose={() => (refusing = false)}
     ondone={(text) => (done = text)}
   />

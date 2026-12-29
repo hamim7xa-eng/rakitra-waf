@@ -16,6 +16,7 @@
   import { formatAway, formatDate, formatExact, formatNumber } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
 
   const STEP = 100;
   const access = new Resource(() => ask(api.GET('/api/v1/access')));
@@ -78,12 +79,12 @@
 </script>
 
 <Title
-  text="IPs and countries"
-  about="Who may open your applications, whatever they send. A change works right away."
+  text={t('IPs and countries')}
+  about={t('Who may open your applications, whatever they send. A change works right away.')}
 >
   {#if mayWrite}
     {#if kind === 'ip'}
-      <Button variant="outline" onclick={() => (adding = 'csv')}>Import CSV</Button>
+      <Button variant="outline" onclick={() => (adding = 'csv')}>{t('Import CSV')}</Button>
     {/if}
     <Button disabled={!ready} onclick={() => (adding = 'typed')}>{kinds[kind].add}</Button>
   {/if}
@@ -94,7 +95,7 @@
   {#snippet children(data)}
     <div class="mb-3 flex flex-wrap items-center gap-3">
       <Choice
-        label="List"
+        label={t('List')}
         options={Object.entries(kinds).map(([value, { label }]) => ({
           value,
           label: count(value) ? `${label} (${formatNumber(count(value))})` : label,
@@ -104,41 +105,44 @@
       <input
         type="search"
         class="field w-auto min-w-0 flex-1 basis-56"
-        aria-label="Search the list"
-        placeholder="Search value, reason, or person"
+        aria-label={t('Search the list')}
+        placeholder={t('Search value, reason, or person')}
         bind:value={search}
       />
     </div>
     <p class="mb-4 text-muted-foreground">{kinds[kind].about}</p>
     {#if !ready}
       <Notice kind="warning" class="mb-4">
-        First install the database at the bottom of this page. Without it, nobody knows
-        {kind === 'country' ? 'which country' : 'which network'} an IP belongs to.
+        {t('First install the database at the bottom of this page.')}
+        {kind === 'country'
+          ? t('Without it, nobody knows which country an IP belongs to.')
+          : t('Without it, nobody knows which network an IP belongs to.')}
       </Notice>
     {/if}
     {#each only as text (text)}
       <Notice kind="warning" class="mb-4">
-        <strong>{text}</strong> Everyone else is blocked, also when their country is unknown.
+        <strong>{text}</strong> {t('Everyone else is blocked, also when their country is unknown.')}
       </Notice>
     {/each}
     {#if chosen.length > 1}
       <div class="mb-4 flex items-center gap-4">
-        <span>{formatNumber(chosen.length)} selected</span>
-        <Button variant="outline" onclick={() => review(chosen)}>Remove selected</Button>
+        <span>{t('{count} selected', { count: formatNumber(chosen.length) })}</span>
+        <Button variant="outline" onclick={() => review(chosen)}>{t('Remove selected')}</Button>
       </div>
     {/if}
     {#if found.length === 0}
       <Card class="py-10 text-center">
         <h2 class="text-base/6 font-semibold">
-          {search ? 'Nothing matches your search' : 'This list is empty'}
+          {search ? t('Nothing matches your search') : t('This list is empty')}
         </h2>
         {#if !search}
           <p class="mt-1 text-muted-foreground">
             {{
-              ip: 'No IP is blocked by hand.',
-              country: 'Visitors from every country can get in.',
-              asn: 'Visitors from every network can get in.',
-            }[kind]} The rules still check what everyone sends.
+              ip: t('No IP is blocked by hand.'),
+              country: t('Visitors from every country can get in.'),
+              asn: t('Visitors from every network can get in.'),
+            }[kind]}
+            {t('The rules still check what everyone sends.')}
           </p>
         {/if}
       </Card>
@@ -152,7 +156,7 @@
                 <input
                   type="checkbox"
                   class="mt-1"
-                  aria-label="Select {valueText(entry)}"
+                  aria-label={t('Select {entry}', { entry: valueText(entry) })}
                   value={entry.id}
                   bind:group={chosen}
                 />
@@ -170,14 +174,13 @@
                 {#if entry.id}
                   <p class="mt-1 wrap-anywhere">{entry.reason}</p>
                   <p class="text-xs/5 wrap-anywhere text-muted-foreground">
-                    {entry.app ?? 'All applications'} · {entry.owner}{entry.created
+                    {entry.app ?? t('All applications')} · {entry.owner}{entry.created
                       ? `, ${formatDate(entry.created)}`
                       : ''}
                   </p>
                 {:else}
                   <p class="mt-1 text-muted-foreground">
-                    {entry.app ?? 'All applications'} · Written in the configuration file, and can
-                    only be changed there.
+                    {entry.app ?? t('All applications')} · {t('Written in the configuration file, and can only be changed there.')}
                   </p>
                 {/if}
               </div>
@@ -188,23 +191,23 @@
                   <p title={entry.expires ? formatExact(entry.expires) : undefined}>
                     {#if entry.expires}
                       <span class={entry.expires - Date.now() < DAY ? 'text-warning' : ''}>
-                        Ends {formatAway(entry.expires)}
+                        {t('Ends {expires}', { expires: formatAway(entry.expires) })}
                       </span>
-                    {:else}Never ends{/if}
+                    {:else}{t('Never ends')}{/if}
                   </p>
                   {#if entry.list === 'deny'}
                     <p class="text-muted-foreground">
                       {entry.used
-                        ? `Blocked ${formatNumber(entry.used)} ${entry.used === 1 ? 'request' : 'requests'}`
-                        : 'Blocked nothing yet'}
+                        ? n(entry.used, 'Blocked 1 request', 'Blocked {count} requests')
+                        : t('Blocked nothing yet')}
                     </p>
                   {/if}
                 </div>
                 {#if mayWrite}
                   <Button
                     variant="outline"
-                    aria-label="Remove {valueText(entry)}"
-                    onclick={() => entry.id && review([entry.id])}>Remove</Button
+                    aria-label={t('Remove {entry}', { entry: valueText(entry) })}
+                    onclick={() => entry.id && review([entry.id])}>{t('Remove')}</Button
                   >
                 {/if}
               </div>
@@ -214,7 +217,7 @@
       </ul>
       {#if found.length > limit}
         <Button variant="outline" class="mt-4" onclick={() => (limit += STEP)}>
-          Show more ({formatNumber(found.length - limit)} left)
+          {t('Show more ({value} left)', { value: formatNumber(found.length - limit) })}
         </Button>
       {/if}
     {/if}
@@ -234,12 +237,12 @@
 {/if}
 {#if removal}
   <Confirm
-    title="Remove from the list?"
-    action="Remove"
+    title={t('Remove from the list?')}
+    action={t('Remove')}
     onclose={() => (removal = undefined)}
     onconfirm={async () => {
       const { entries } = await remove(false);
-      await finish(`Removed from the list: ${formatNumber(entries.length)}.`);
+      await finish(t('Removed from the list: {count}.', { count: formatNumber(entries.length) }));
     }}
   >
     <AccessImpact plan={removal} />

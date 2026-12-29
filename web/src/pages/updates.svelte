@@ -14,6 +14,9 @@
   import Title from '$lib/components/ui/title.svelte';
   import { formatNumber } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
+  import { t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
+  import { said } from '$lib/server-text';
 
   const updates = new Resource(() => ask(api.GET('/api/v1/updates')));
   let busy = $state(false);
@@ -34,19 +37,19 @@
   }
 
   const prepared = (version: string) =>
-    `Version ${version} is ready, and its signature is valid. Restart the service to install it.`;
+    t('Version {version} is ready, and its signature is valid. Restart the service to install it.', { version });
 
   const check = () =>
     attempt(async () => {
       const found = await ask(api.POST('/api/v1/updates/check'));
-      return found.available ? '' : 'You already have the newest version.';
+      return found.available ? '' : t('You already have the newest version.');
     });
 
   const download = () =>
     attempt(async () => prepared((await ask(api.POST('/api/v1/updates/download'))).version));
 
   const cancel = () =>
-    attempt(async () => (await ask(api.POST('/api/v1/updates/cancel'))).message);
+    attempt(async () => said((await ask(api.POST('/api/v1/updates/cancel'))).message));
 
   async function upload(input: HTMLInputElement) {
     const file = input.files?.[0];
@@ -69,23 +72,23 @@
     if (found.pending) {
       return {
         look: 'warning' as const,
-        title: `Restart the service to install version ${found.pending.version}`,
-        text: `Until then, version ${found.version} keeps running.`,
+        title: t('Restart the service to install version {version}', { version: found.pending.version }),
+        text: t('Until then, version {version} keeps running.', { version: found.version }),
       };
     }
     if (!found.trusted) {
       return {
         look: 'neutral' as const,
-        title: `You run version ${found.version}`,
-        text: 'This program was built without a key to check releases, so it cannot update itself. Install a new version the way you installed this one.',
+        title: t('You run version {version}', { version: found.version }),
+        text: t('This program was built without a key to check releases, so it cannot update itself. Install a new version the way you installed this one.'),
       };
     }
     return {
       look: 'neutral' as const,
-      title: `You run version ${found.version}`,
+      title: t('You run version {version}', { version: found.version }),
       text: found.source
-        ? `New versions come from ${found.source}. It is contacted only when you ask.`
-        : 'No address for new versions is set, so this page cannot look for them.',
+        ? t('New versions come from {source}. It is contacted only when you ask.', { source: found.source })
+        : t('No address for new versions is set, so this page cannot look for them.'),
     };
   }
   const EXAMPLE = `update:
@@ -93,8 +96,8 @@
 </script>
 
 <Title
-  text="Updates"
-  about="New versions repair mistakes and recognize new attacks. Only versions with a valid signature can be installed, and nothing installs itself."
+  text={t('Updates')}
+  about={t('New versions repair mistakes and recognize new attacks. Only versions with a valid signature can be installed, and nothing installs itself.')}
 />
 <Load resource={updates}>
   {#snippet children(found)}
@@ -104,10 +107,10 @@
       <Verdict {...verdict(found)}>
         {#snippet action()}
           {#if found.pending}
-            <Button variant="outline" disabled={busy} onclick={cancel}>Cancel update</Button>
+            <Button variant="outline" disabled={busy} onclick={cancel}>{t('Cancel update')}</Button>
           {:else if found.trusted && found.source}
             <Button variant={found.available ? 'outline' : 'primary'} disabled={busy} onclick={check}>
-              {busy ? 'Working…' : 'Check for updates'}
+              {busy ? t('Working…') : t('Check for updates')}
             </Button>
           {/if}
         {/snippet}
@@ -115,10 +118,7 @@
           <div class="space-y-3">
             <RestartNote />
             <p class="text-muted-foreground">
-              The signature is valid. The current version is kept, so you can go back with
-              <code class="font-mono text-xs/5 wrap-anywhere"
-                >sudo /usr/bin/rakitra-waf.previous update rollback</code
-              >.
+              <Say text={t('The signature is valid. The current version is kept, so you can go back with <code>sudo /usr/bin/rakitra-waf.previous update rollback</code>.')} />
             </p>
           </div>
         {/if}
@@ -126,21 +126,21 @@
       {#if found.available && !found.pending}
         <Section
           icon={Rocket}
-          title="Version {found.available.version} is available"
-          about="✓ Valid signature · {formatNumber(Math.ceil(found.available.bytes / 1024 / 1024))} MB"
+          title={t('Version {version} is available', { version: found.available.version })}
+          about={t('✓ Valid signature · {value} MB', { value: formatNumber(Math.ceil(found.available.bytes / 1024 / 1024)) })}
         >
           <div>
-            <h3 class="font-semibold">What is new</h3>
+            <h3 class="font-semibold">{t('What is new')}</h3>
             <p class="max-w-prose wrap-anywhere whitespace-pre-wrap">
-              {found.available.notes || 'The maker did not describe it.'}
+              {found.available.notes || t('The maker did not describe it.')}
             </p>
           </div>
           <div class="flex flex-wrap items-center justify-end gap-3">
             <p class="mr-auto text-muted-foreground">
-              Your website keeps running. The new version starts after you restart the service.
+              {t('Your website keeps running. The new version starts after you restart the service.')}
             </p>
             <Button disabled={busy} onclick={download}>
-              {busy ? 'Working…' : 'Download and prepare'}
+              {busy ? t('Working…') : t('Download and prepare')}
             </Button>
           </div>
         </Section>
@@ -148,18 +148,18 @@
       {#if found.trusted}
         <Section
           icon={PackageOpen}
-          title="Install from a file"
-          about="For servers without internet. Get the .rkpkg file on another computer, and upload it here."
+          title={t('Install from a file')}
+          about={t('For servers without internet. Get the .rkpkg file on another computer, and upload it here.')}
         >
           {#snippet action()}
             <label
               class="inline-flex min-h-10 cursor-pointer items-center rounded-control border px-4 font-semibold hover:bg-background has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
             >
-              {busy ? 'Working…' : 'Choose a file'}
+              {busy ? t('Working…') : t('Choose a file')}
               <input
                 type="file"
                 accept=".rkpkg"
-                aria-label="Upload an update file"
+                aria-label={t('Upload an update file')}
                 class="sr-only"
                 disabled={busy}
                 onchange={(event) => upload(event.currentTarget)}
@@ -170,14 +170,14 @@
         {#if !found.source}
           <Section
             icon={Rocket}
-            title="Look for updates here"
-            about="Add the address of the releases to the configuration. This page can then check it when you ask."
+            title={t('Look for updates here')}
+            about={t('Add the address of the releases to the configuration. This page can then check it when you ask.')}
           >
             <Snippet text={EXAMPLE} />
           </Section>
         {/if}
       {/if}
-      <p class="px-1 text-muted-foreground">Built for {found.target}.</p>
+      <p class="px-1 text-muted-foreground">{t('Built for {target}.', { target: found.target })}</p>
     </div>
   {/snippet}
 </Load>

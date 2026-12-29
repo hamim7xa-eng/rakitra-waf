@@ -6,13 +6,13 @@
 
 use std::sync::Arc;
 
-use rakitra_client::{EventQuery, StatisticsQuery, Totals};
+use rakitra_client::{EventQuery, Incident, IncidentQuery, StatisticsQuery, Totals, stage_name};
 use serde::Deserialize;
 
-use super::mask::{Cloak, Kind, LINES, Masked, Safe};
-use super::may_ask;
+use super::mask::{Cloak, Given, Kind, LINES, Masked, Safe, ids};
 use super::ready::{Subject, Trial};
 use super::tasks::{Seen, Tasks};
+use super::{may_ask, may_chat};
 use crate::Status;
 use crate::access::{Caller, Scope};
 use crate::manager::{RECENT, Refusal, diff};
@@ -27,11 +27,14 @@ const LONGEST_HOURS: u32 = 90 * 24;
 const TOP: usize = 5;
 /// Events that are shown of one visitor.
 const EVENTS_OF_VISITOR: usize = 10;
+/// IDs in one message that are looked up. The others count as unknown.
+const IDS: usize = 20;
 /// Places where a rule found something that are shown in full.
 const EXAMPLES: usize = 3;
 
 const MODES: [&str; 3] = ["block", "detect", "off"];
 const ACTIONS: [&str; 2] = ["blocked", "flagged"];
+const LEVELS: [&str; 4] = ["critical", "high", "medium", "low"];
 const METHODS: [&str; 9] = [
     "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE",
 ];
@@ -81,6 +84,19 @@ pub(super) enum Look {
     },
     Event {
         event: String,
+    },
+    /// Attack chains.
+    Incidents {
+        #[serde(default)]
+        app: Option<String>,
+        #[serde(default)]
+        visitor: Option<String>,
+        #[serde(default)]
+        hours: Option<u32>,
+    },
+    /// One of them, step by step.
+    Incident {
+        incident: String,
     },
     /// Events with the same rule, page, and field.
     Similar {
@@ -133,6 +149,8 @@ impl Look {
             Self::Applications { .. } => &[Scope::AppsRead],
             Self::Events { .. }
             | Self::Event { .. }
+            | Self::Incidents { .. }
+            | Self::Incident { .. }
             | Self::Similar { .. }
             | Self::Visitor { .. }
             | Self::Statistics { .. }
@@ -158,6 +176,19 @@ pub(super) struct Known {
     pub rules: usize,
 }
 
+/// Why the questions are asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Purpose {
+    /// A fixed question to the Advisor.
+    Ask,
+    /// A message in the AI chat. All that was looked at before is sent again, so the person must
+    /// still be allowed to see all of it.
+    Chat,
+    /// An earlier answer is compared with what is the case now. Then nothing is sent, and people
+    /// who may not ask can do it too.
+    Read,
+}
+
 /// Where the questions of one conversation are answered.
 pub(super) struct Desk {
     status: Arc<Status>,
@@ -169,9 +200,7 @@ pub(super) struct Desk {
     apps: Option<Vec<String>>,
     seen: Seen,
     trial: Option<Trial>,
-    /// Whether it is only compared with an earlier answer. Then nothing is sent, and people who
-    /// may not ask can do it too.
-    reading: bool,
+    purpose: Purpose,
 }
 
 impl Desk {
@@ -183,7 +212,7 @@ impl Desk {
             scopes: Vec::new(),
             seen: Seen::default(),
             trial: None,
-            reading: false,
+            purpose: Purpose::Ask,
             caller,
             cloak,
         })
@@ -193,9 +222,88 @@ impl Desk {
     pub async fn reading(status: &Arc<Status>, caller: Caller) -> Outcome<Self> {
         let desk = Self::open(status, caller).await?;
         Ok(Self {
-            reading: true,
+            purpose: Purpose::Read,
             ..desk
         })
+    }
+
+    /// For a message in the chat. `given`, `scopes` and `apps` are those of the conversation so far,
+    /// and the caller has to be allowed to see all of it.
+    pub async fn chat(
+        status: &Arc<Status>,
+        caller: Caller,
+        given: Vec<Given>,
+        scopes: &[String],
+        apps: Vec<String>,
+    ) -> Outcome<Self> {
+        let mut desk = Self::open(status, caller).await?;
+        desk.purpose = Purpose::Chat;
+        desk.cloak.restore(given);
+        for name in scopes {
+            let scope = Scope::for_token(name)
+                .or_else(|| (name == Scope::AccountsWrite.name()).then_some(Scope::AccountsWrite));
+            desk.scopes.push(scope.ok_or_else(|| {
+                Refusal::Unavailable("this conversation was made by another version".into())
+            })?);
+        }
+        // Also what the person writes can be about any application that they may see.
+        desk.apps = (!desk.caller.apps.is_empty()).then_some(apps);
+        desk.widen();
+        Ok(desk)
+    }
+
+    /// What a person wrote, masked. IDs of events and incidents get their masked names, when the
+    /// person may see them.
+    pub async fn message(&mut self, text: &str) -> Outcome<Safe> {
+        self.check(&[]).await?;
+        let mut known = Vec::new();
+        for id in ids(text).into_iter().take(IDS) {
+            let alias = match id.starts_with("INC-") {
+                true => self.incident_alias(&id).await,
+                false => self.introduce(&id).await.map(|known| known.event),
+            };
+            let alias = match alias {
+                Ok(alias) => Some(alias),
+                Err(Refusal::NotFound(_) | Refusal::Forbidden(_)) => None,
+                Err(other) => return Err(other),
+            };
+            known.push((id, alias));
+        }
+        let masked = self.cloak.message(text, &known);
+        masked.ok_or_else(|| {
+            Refusal::Invalid(
+                "this text is encoded too often to be checked, so it is not sent".into(),
+            )
+        })
+    }
+
+    async fn incident_alias(&mut self, id: &str) -> Outcome<Safe> {
+        self.check(&[Scope::EventsRead]).await?;
+        let apps = self.caller.apps.clone();
+        let found = self.status.manager.incident(id, &apps).await?;
+        Ok(self.cloak.alias(Kind::Incident, &found.incident.id))
+    }
+
+    /// Text and facts of earlier messages, masked again with the names of this moment.
+    pub fn cloak(&mut self) -> &mut Cloak {
+        &mut self.cloak
+    }
+
+    pub fn given(&self) -> Vec<Given> {
+        self.cloak.given()
+    }
+
+    /// Adds the applications of the caller to those that the answers may be about.
+    fn widen(&mut self) {
+        match &mut self.apps {
+            Some(_) if self.caller.apps.is_empty() => self.apps = None,
+            Some(apps) => {
+                let new = self.caller.apps.iter().filter(|app| !apps.contains(app));
+                let new: Vec<_> = new.cloned().collect();
+                apps.extend(new);
+            }
+            None => {}
+        }
     }
 
     pub fn caller(&self) -> &Caller {
@@ -375,8 +483,25 @@ impl Desk {
     /// Looks up again what the person may do. That can change while a question is answered.
     async fn check(&mut self, scopes: &[Scope]) -> Outcome<()> {
         self.caller = self.status.accounts.again(&self.caller).await?;
-        if !self.reading {
-            may_ask(&self.caller, &self.status.manager.config().await.advisor)?;
+        let config = self.status.manager.config().await.advisor;
+        match self.purpose {
+            Purpose::Ask => may_ask(&self.caller, &config)?,
+            Purpose::Chat => {
+                may_chat(&self.caller, &config)?;
+                for scope in &self.scopes {
+                    self.caller.permit(*scope)?;
+                }
+                let sees = match &self.apps {
+                    None => self.caller.apps.is_empty(),
+                    Some(apps) => apps.iter().all(|app| self.caller.sees(app)),
+                };
+                if !sees {
+                    return Err(Refusal::Forbidden(
+                        "this conversation used applications that you may no longer see".into(),
+                    ));
+                }
+            }
+            Purpose::Read => {}
         }
         for scope in scopes {
             self.caller.permit(*scope)?;
@@ -388,15 +513,8 @@ impl Desk {
                 self.scopes.push(*scope);
             }
         }
-        match &mut self.apps {
-            _ if scopes.is_empty() => {}
-            Some(_) if self.caller.apps.is_empty() => self.apps = None,
-            Some(apps) => {
-                let new = self.caller.apps.iter().filter(|app| !apps.contains(app));
-                let new: Vec<_> = new.cloned().collect();
-                apps.extend(new);
-            }
-            None => {}
+        if !scopes.is_empty() {
+            self.widen();
         }
         Ok(())
     }
@@ -448,6 +566,24 @@ impl Desk {
                 self.events(&query).await
             }
             Look::Event { event } => self.event(event).await,
+            Look::Incidents {
+                app,
+                visitor,
+                hours,
+            } => {
+                let query = IncidentQuery {
+                    app: self.app(app.as_deref())?,
+                    client: match visitor {
+                        Some(visitor) => Some(self.resolve(Kind::Visitor, visitor)?),
+                        None => None,
+                    },
+                    since_hours: Some(period(*hours)),
+                    limit: u32::try_from(LINES).ok(),
+                    ..IncidentQuery::default()
+                };
+                self.incidents(&query).await
+            }
+            Look::Incident { incident } => self.incident(incident).await,
             Look::Similar { event, rule } => self.similar(event, *rule).await,
             Look::Visitor { visitor } => self.visitor(visitor).await,
             Look::Statistics { app, hours } => self.statistics(app.as_deref(), *hours).await,
@@ -572,6 +708,95 @@ impl Desk {
             row.push(Safe::join([rule, place], " in "));
         }
         row
+    }
+
+    async fn incidents(&mut self, query: &IncidentQuery) -> Outcome<Masked> {
+        let apps = self.caller.chosen_apps(query.app.as_ref())?;
+        let list = self.status.manager.incidents(query, &apps).await?;
+        let title = "Incidents: events of one visitor that belong together";
+        let mut sheet = Masked::new(Safe::fixed(title));
+        for item in &list {
+            let mut row = vec![
+                self.cloak.alias(Kind::Incident, &item.id),
+                Cloak::word(&item.level, &LEVELS).before("severity "),
+                Safe::time(item.first).before("from "),
+                Safe::time(item.last).before("to "),
+                self.cloak.visitor(Some(&item.client)),
+            ];
+            row.extend(Cloak::country(item.country.as_deref()));
+            row.push(self.apps_of(item));
+            row.push(counted(
+                item.events,
+                item.not_blocked,
+                " events, not blocked: ",
+            ));
+            row.push(stages_of(item).before("stages: "));
+            sheet.row(row);
+        }
+        Ok(sheet.or("There are none"))
+    }
+
+    fn apps_of(&mut self, incident: &Incident) -> Safe {
+        let apps = incident.apps.iter().take(TOP);
+        let apps: Vec<_> = apps.map(|app| self.cloak.app(app)).collect();
+        Safe::join(apps, ", ")
+    }
+
+    async fn incident(&mut self, alias: &str) -> Outcome<Masked> {
+        let id = self.resolve(Kind::Incident, alias)?;
+        let apps = self.caller.apps.clone();
+        let detail = match self.status.manager.incident(&id, &apps).await {
+            Err(Refusal::NotFound(_)) => return Err(missing(Kind::Incident)),
+            other => other?,
+        };
+        let item = &detail.incident;
+        let name = self.cloak.alias(Kind::Incident, &item.id);
+        let mut sheet = Masked::new(name.before("Steps of "));
+        sheet.line("Severity", Cloak::word(&item.level, &LEVELS));
+        sheet.line("Visitor", self.cloak.visitor(Some(&item.client)));
+        if item.client.contains('/') {
+            sheet.note("This visitor is a network. Look at an event to see a single one");
+        }
+        sheet.maybe("Country", Cloak::country(item.country.as_deref()));
+        let apps = self.apps_of(item);
+        sheet.line("Applications", apps);
+        let times = [Safe::time(item.first), Safe::time(item.last)];
+        sheet.line("From, to", Safe::join(times, ", "));
+        sheet.line("Events", Safe::number(item.events));
+        sheet.line("Of these, not blocked", Safe::number(item.not_blocked));
+        sheet.line("Stages", stages_of(item));
+        // The title and the last line take some of them.
+        let shown = LINES.saturating_sub(10);
+        for step in detail.steps.iter().take(shown) {
+            let mut row = vec![
+                Safe::time(step.first),
+                Safe::fixed(stage_name(&step.stage)),
+                self.cloak.text(&step.title),
+            ];
+            let rule = step.rule.as_deref();
+            row.extend(rule.map(|rule| self.cloak.rule(rule)));
+            row.extend([
+                Cloak::word(&step.action, &ACTIONS),
+                Safe::number(step.events).before("events: "),
+                self.cloak.app(&step.app),
+                Cloak::word(&step.method, &METHODS),
+                self.cloak.path(&step.path),
+            ]);
+            if step.pages > 1 {
+                row.push(Safe::number(step.pages).before("different pages: "));
+            }
+            let event = self.cloak.alias(Kind::Event, &step.event);
+            row.push(event.before("first is "));
+            sheet.row(row);
+        }
+        if detail.steps.len() > shown {
+            let rest = number(detail.steps.len() - shown);
+            sheet.line("Steps after these, which are left out", rest);
+        }
+        if detail.left_out > 0 {
+            sheet.line("Events without a step", Safe::number(detail.left_out));
+        }
+        Ok(sheet)
     }
 
     async fn event(&mut self, alias: &str) -> Outcome<Masked> {
@@ -1064,6 +1289,14 @@ async fn cloak(status: &Status, caller: &Caller) -> Outcome<Cloak> {
 /// The same for what does not exist and for what may not be seen.
 fn missing(kind: Kind) -> Refusal {
     Refusal::NotFound(format!("there is no such {}", kind.word()))
+}
+
+fn stages_of(incident: &Incident) -> Safe {
+    let stages = incident.stages.iter();
+    Safe::join(
+        stages.map(|stage| Safe::fixed(stage_name(&stage.stage))),
+        ", ",
+    )
 }
 
 fn period(hours: Option<u32>) -> u32 {

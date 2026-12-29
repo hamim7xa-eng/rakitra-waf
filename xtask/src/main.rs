@@ -71,8 +71,8 @@ enum Task {
         #[arg(long)]
         cases: Option<usize>,
         /// event: was this a real visitor? next: what should I do first? ready: can this rule
-        /// start to block?
-        #[arg(long, default_value = "event", value_parser = ["event", "next", "ready"])]
+        /// start to block? chat: questions in someone's own words
+        #[arg(long, default_value = "event", value_parser = ["event", "next", "ready", "chat"])]
         question: String,
     },
     /// Measure the time one inspection takes. Run it with `cargo run --release -p xtask -- bench`
@@ -131,6 +131,7 @@ fn main() -> Result<ExitCode> {
             let measure = match question.as_str() {
                 "next" => "advisor::servers::measure_next",
                 "ready" => "advisor::trials::measure_ready",
+                "chat" => "advisor::talks::measure_chat",
                 _ => "advisor::measure::measure",
             };
             let mut test = std::process::Command::new(env!("CARGO"));

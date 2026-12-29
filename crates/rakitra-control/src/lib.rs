@@ -130,6 +130,13 @@ pub use store::{Recorder, Store, StoreError};
         advisor::answer,
         advisor::stop,
         advisor::rate,
+        advisor::chats,
+        advisor::start_chat,
+        advisor::preview_chat,
+        advisor::read_chat,
+        advisor::continue_chat,
+        advisor::stop_chat,
+        advisor::delete_chat,
         api::false_positives,
         api::exceptions,
         api::add_exception,
@@ -461,6 +468,32 @@ impl Api {
             .route(
                 "/advisor/answers/{id}/feedback",
                 only(Scope::EventsRead, post(advisor::rate)),
+            )
+            .route(
+                "/advisor/chats",
+                only(
+                    Scope::AdvisorChat,
+                    get(advisor::chats).post(advisor::start_chat),
+                ),
+            )
+            .route(
+                "/advisor/chat-preview",
+                only(Scope::AdvisorChat, post(advisor::preview_chat)),
+            )
+            .route(
+                "/advisor/chats/{id}",
+                only(
+                    Scope::AdvisorChat,
+                    get(advisor::read_chat).post(advisor::continue_chat),
+                ),
+            )
+            .route(
+                "/advisor/chats/{id}/stop",
+                only(Scope::AdvisorChat, post(advisor::stop_chat)),
+            )
+            .route(
+                "/advisor/chats/{id}/delete",
+                only(Scope::AdvisorChat, post(advisor::delete_chat)),
             )
             .route("/exceptions", exceptions)
             .route(

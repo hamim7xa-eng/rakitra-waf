@@ -12,6 +12,8 @@
   import Section from '$lib/components/ui/section.svelte';
   import Switch from '$lib/components/ui/switch.svelte';
   import { Resource } from '$lib/resource.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = { settings: Settings; extras: Extras; app?: Schemas['App'] };
   let { settings = $bindable(), extras = $bindable(), app }: Props = $props();
@@ -19,19 +21,19 @@
 </script>
 
 {#if app?.certificate}
-  <Section icon={CircleCheck} title="Certificate in use" about={certificateText(app)}>
+  <Section icon={CircleCheck} title={t('Certificate in use')} about={certificateText(app)}>
     {#if app.certificate.fingerprint}
       <p class="font-mono text-xs/5 wrap-anywhere text-muted-foreground">
-        SHA-256 {app.certificate.fingerprint}
+        {t('SHA-256 {fingerprint}', { fingerprint: app.certificate.fingerprint })}
       </p>
     {/if}
-    {#if app.certificate.error}<p class="text-danger">✕ {app.certificate.error}</p>{/if}
+    {#if app.certificate.error}<p class="text-danger">✕ {said(app.certificate.error)}</p>{/if}
   </Section>
 {/if}
 <Section
   icon={Lock}
-  title="Certificate"
-  about="Shows browsers that this really is your website, and encrypts what visitors send."
+  title={t('Certificate')}
+  about={t('Shows browsers that this really is your website, and encrypts what visitors send.')}
 >
   <Load resource={options}>
     {#snippet children(data)}
@@ -42,22 +44,22 @@
   </Load>
 </Section>
 {#if settings.tls}
-  <Section icon={Shield} title="How strict to be">
+  <Section icon={Shield} title={t('How strict to be')}>
     <Switch
-      label="Send visitors to HTTPS"
-      hint="Someone who opens http:// ends up at https://."
+      label={t('Send visitors to HTTPS')}
+      hint={t('Someone who opens http:// ends up at https://.')}
       bind:checked={settings.tls.redirect}
     />
     <Switch
-      label="Make browsers remember HTTPS (HSTS)"
-      hint="Turn this on when HTTPS has worked well for a while. Browsers refuse plain HTTP for a year, and you cannot take that back quickly."
+      label={t('Make browsers remember HTTPS (HSTS)')}
+      hint={t('Turn this on when HTTPS has worked well for a while. Browsers refuse plain HTTP for a year, and you cannot take that back quickly.')}
       bind:checked={settings.tls.hsts}
     />
     <div>
-      <p class="mb-1 font-semibold" aria-hidden="true">Oldest TLS version</p>
+      <p class="mb-1 font-semibold" aria-hidden="true">{t('Oldest TLS version')}</p>
       <div class="flex">
         <Choice
-          label="Oldest TLS version"
+          label={t('Oldest TLS version')}
           options={[
             { value: '1.2', label: 'TLS 1.2' },
             { value: '1.3', label: 'TLS 1.3' },
@@ -71,7 +73,7 @@
         />
       </div>
       <p class="mt-1 text-muted-foreground">
-        TLS 1.2 also works for older phones and programs. TLS 1.3 only for recent ones.
+        {t('TLS 1.2 also works for older phones and programs. TLS 1.3 only for recent ones.')}
       </p>
     </div>
   </Section>

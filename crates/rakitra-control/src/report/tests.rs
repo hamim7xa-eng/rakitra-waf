@@ -67,7 +67,8 @@ fn subject() -> Subject {
         recording: Vec::new(),
         author: "Ana".into(),
         made: START + 60 * MINUTE,
-        utc_offset: 7 * 60,
+        zone: TimeZone::get("Asia/Jakarta").unwrap(),
+        language: Language::English,
         kept_days: 30,
     }
 }
@@ -92,7 +93,7 @@ fn says_what_happened_in_plain_words() {
         "There were 4 requests between 09:17 and 09:19. 1 of them got through.",
         "| **SQL injection** | Tries to read or change your database through a form or link. | 4 | 1 |",
         "| 09:14:09 | Scanning (9 requests to 9 pages) | `GET /wp-admin` | Blocked |",
-        "Made with [Rakitra WAF](https://github.com/rakitra-apps/rakitra-waf)",
+        "Made with [Rakitra WAF](https://waf.rakitra.app)",
     ] {
         assert!(report.contains(part), "{part}\n\n{report}");
     }
@@ -111,6 +112,59 @@ fn every_format_has_the_credit() {
     };
     assert!(pdf.starts_with(b"%PDF-") && pdf.ends_with(b"%%EOF"));
     assert!(has("Made with Rakitra WAF") && has(ADDRESS) && has("page 1 of "));
+}
+
+#[test]
+fn speaks_every_language() {
+    for (language, parts) in [
+        (
+            Language::Indonesian,
+            [
+                "# Laporan insiden INC-",
+                "27 Desember 2026",
+                "| **Injeksi SQL** |",
+            ],
+        ),
+        (
+            Language::Chinese,
+            ["# 事件报告 INC-", "2026年12月27日", "| **SQL 注入** |"],
+        ),
+        (
+            Language::Russian,
+            [
+                "# Отчёт об инциденте INC-",
+                "27 декабря 2026",
+                "| **SQL-инъекция** |",
+            ],
+        ),
+        (
+            Language::Hindi,
+            ["# घटना रिपोर्ट INC-", "27 दिसंबर 2026", "| **SQL इंजेक्शन** |"],
+        ),
+    ] {
+        let mut subject = subject();
+        subject.language = language;
+        let report = text(&subject, Format::Markdown);
+        for part in parts {
+            assert!(report.contains(part), "{part}\n\n{report}");
+        }
+        assert!(
+            report.contains(ADDRESS) && !report.contains("The visitor"),
+            "{report}"
+        );
+        let html = text(&subject, Format::Html);
+        assert!(html.contains(&format!("<html lang=\"{}\">", language.code())));
+        let pdf = write(&subject, Format::Pdf);
+        assert!(
+            pdf.starts_with(b"%PDF-") && pdf.len() < 400_000,
+            "{}",
+            pdf.len()
+        );
+        if let Some(folder) = std::env::var_os("RAKITRA_WAF_REPORTS") {
+            let name = format!("report.{}.pdf", language.code());
+            std::fs::write(std::path::PathBuf::from(folder).join(name), pdf).unwrap();
+        }
+    }
 }
 
 /// Visitors choose paths, and people choose names.

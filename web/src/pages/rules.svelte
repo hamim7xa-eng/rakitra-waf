@@ -17,6 +17,8 @@
   import { router } from '$lib/router.svelte';
   import { actionText, detectorAbout, modeChange, ruleModes } from '$lib/rules';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Rule = Schemas['RuleSummary'];
   const rules = new Resource(() => ask(api.GET('/api/v1/rules')));
@@ -79,9 +81,9 @@
           <a
             href="/protection/rules/{encodeURIComponent(rule.id)}"
             class="hover:text-brand hover:underline"
-            onclick={router.follow}>{rule.name}</a
+            onclick={router.follow}>{said(rule.name)}</a
           >
-        {:else}{rule.name}{/if}
+        {:else}{said(rule.name)}{/if}
       </h3>
       {#if rule.detector || rule.note}
         <p class="wrap-anywhere text-muted-foreground">
@@ -90,9 +92,11 @@
       {/if}
       <p class="mt-1 text-xs/5 wrap-anywhere text-muted-foreground">
         <span class="font-mono">{rule.id}</span>
-        · {rule.apps.join(', ') || 'All applications'} · {actionText(rule)}
+        · {rule.apps.join(', ') || t('All applications')} · {actionText(rule)}
         {#if rule.expires}
-          · {rule.ended ? 'ended after' : 'until'} {rule.expires}
+          · {rule.ended
+            ? t('ended after {date}', { date: rule.expires })
+            : t('until {date}', { date: rule.expires })}
         {/if}
       </p>
       {#if open}
@@ -102,25 +106,25 @@
           onclick={router.follow}
         >
           <Flag class="size-4" aria-hidden="true" />
-          {open === 1 ? '1 possible mistake' : `${open} possible mistakes`} to check
+          {n(open, '1 possible mistake to check', '{count} possible mistakes to check')}
         </a>
       {/if}
     </div>
     <div class="flex items-center gap-4 max-sm:w-full max-sm:justify-between max-sm:pl-14">
       <p class="whitespace-nowrap sm:w-28 sm:text-right">
         <span class="font-semibold tabular-nums">
-          {rule.hits == null ? 'Unknown' : formatNumber(rule.hits)}
+          {rule.hits == null ? t('Unknown') : formatNumber(rule.hits)}
         </span>
         <span class="text-xs/4 text-muted-foreground sm:block">
-          {rule.hits === 1 ? 'match' : 'matches'} in 7 days
+          {n(rule.hits ?? 0, 'match in 7 days', 'matches in 7 days')}
         </span>
       </p>
       {#if rule.ended}
-        <span class="w-36 text-muted-foreground">Ended</span>
+        <span class="w-36 text-muted-foreground">{t('Ended')}</span>
       {:else if mayWrite}
         <select
           class="field w-36"
-          aria-label="What {rule.name} does"
+          aria-label={t('What {name} does', { name: rule.name })}
           value={rule.mode}
           onchange={(event) => change(rule, event.currentTarget)}
         >
@@ -136,25 +140,25 @@
 {/snippet}
 
 <Title
-  text="Rules"
-  about="What Rakitra WAF looks for in every request. A rule can block what it finds, or only record it."
+  text={t('Rules')}
+  about={t('What Rakitra WAF looks for in every request. A rule can block what it finds, or only record it.')}
 >
   {#if mayWrite}
     <Button variant="outline" onclick={() => router.go('/protection/rules/_patch')}>
-      Close a known hole
+      {t('Close a known hole')}
     </Button>
-    <Button onclick={() => router.go('/protection/rules/_new')}>Add rule</Button>
+    <Button onclick={() => router.go('/protection/rules/_new')}>{t('Add rule')}</Button>
   {/if}
 </Title>
 {#if done}<Notice kind="success" class="mb-4">{done}</Notice>{/if}
 {#if error}<Notice kind="danger" class="mb-4">{error}</Notice>{/if}
-<Load resource={rules} empty="No rules yet, so attacks are not recognized.">
+<Load resource={rules} empty={t('No rules yet, so attacks are not recognized.')}>
   {#snippet children()}
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <Choice
-        label="What rules do"
+        label={t('What rules do')}
         options={[
-          { value: '', label: `All (${all.length})` },
+          { value: '', label: t('All ({count})', { count: all.length }) },
           ...Object.entries(ruleModes).map(([value, label]) => ({
             value,
             label: `${label} (${inMode(value).length})`,
@@ -165,32 +169,31 @@
       <input
         type="search"
         class="field w-auto min-w-0 flex-1 basis-56"
-        aria-label="Search rules"
-        placeholder="Search name, ID, or CVE"
+        aria-label={t('Search rules')}
+        placeholder={t('Search name, ID, or CVE')}
         bind:value={search}
       />
     </div>
     {#if recording && !mode}
       <p class="mb-4 text-muted-foreground">
-        {recording === 1 ? '1 rule only records' : `${recording} rules only record`}, so what they
-        find still gets through.
+        {n(recording, '1 rule only records, so what it finds still gets through.', '{count} rules only record, so what they find still gets through.')}
         {#if session.can('apps:read')}
           <a href="/protection/readiness" class="link" onclick={router.follow}>
-            See which can start to block
+            {t('See which can start to block')}
           </a>
         {/if}
       </p>
     {/if}
     {#if shown.length === 0}
       <Card class="py-10 text-center text-muted-foreground">
-        {search.trim() ? 'No rules match your search.' : 'No rules here.'}
+        {search.trim() ? t('No rules match your search.') : t('No rules here.')}
       </Card>
     {/if}
     {#if custom.length || (!filtered && mayWrite)}
       <section class="mb-6" aria-labelledby="own">
-        <h2 id="own" class="text-section-title font-semibold">Your own rules</h2>
+        <h2 id="own" class="text-section-title font-semibold">{t('Your own rules')}</h2>
         <p class="mb-3 text-muted-foreground">
-          Made for your applications, for example to close a page or a known hole.
+          {t('Made for your applications, for example to close a page or a known hole.')}
         </p>
         {#if custom.length}
           <ul class="rounded-card border bg-card">
@@ -199,10 +202,10 @@
         {:else}
           <Card class="flex flex-wrap items-center gap-4 border-dashed">
             <p class="min-w-0 flex-1 basis-64 text-muted-foreground">
-              None yet, and that is fine. The built-in protection below works without them.
+              {t('None yet, and that is fine. The built-in protection below works without them.')}
             </p>
             <Button variant="outline" onclick={() => router.go('/protection/rules/_new')}>
-              Start from an example
+              {t('Start from an example')}
             </Button>
           </Card>
         {/if}
@@ -210,9 +213,9 @@
     {/if}
     {#if builtin.length}
       <section aria-labelledby="builtin">
-        <h2 id="builtin" class="text-section-title font-semibold">Built-in protection</h2>
+        <h2 id="builtin" class="text-section-title font-semibold">{t('Built-in protection')}</h2>
         <p class="mb-3 text-muted-foreground">
-          Known kinds of attacks. How they are recognized is part of Rakitra WAF.
+          {t('Known kinds of attacks. How they are recognized is part of Rakitra WAF.')}
         </p>
         <ul class="rounded-card border bg-card">
           {#each builtin as rule (rule.id)}{@render row(rule)}{/each}

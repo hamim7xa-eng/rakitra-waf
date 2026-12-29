@@ -35,10 +35,7 @@ fn state(theme: Theme, status: &ClusterStatus) -> Vec<Line<'static>> {
     match status.role.as_deref() {
         Some("node") => {
             let title = match status.synced {
-                Some(time) => format!(
-                    "This server follows the main one, last at {} UTC",
-                    moment(time)
-                ),
+                Some(time) => format!("This server follows the main one, last at {}", moment(time)),
                 None => "This server follows the main one, but has not reached it yet".into(),
             };
             let text = "Change settings on the main server. They arrive here by themselves. When \

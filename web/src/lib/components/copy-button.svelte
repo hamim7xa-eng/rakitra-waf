@@ -3,6 +3,7 @@
   import Button from '$lib/components/ui/button.svelte';
   import Check from '@lucide/svelte/icons/check';
   import Copy from '@lucide/svelte/icons/copy';
+  import { t } from '$lib/i18n';
 
   type Props = { text: string; label: string; class?: string };
   let { text, label, class: className }: Props = $props();
@@ -26,6 +27,6 @@
     <Copy class="size-4" aria-hidden="true" />
   {/if}
   <span role="status">
-    {result === 'copied' ? 'Copied' : result === 'blocked' ? 'Select and copy it' : label}
+    {result === 'copied' ? t('Copied') : result === 'blocked' ? t('Select and copy it') : label}
   </span>
 </Button>

@@ -3,18 +3,22 @@
 //! says. The other files only decide how that looks, so every format says the same.
 
 mod html;
+mod letters;
 mod markdown;
 mod pdf;
 mod story;
 #[cfg(test)]
 mod tests;
 mod widths;
+mod words;
 
+use jiff::tz::TimeZone;
 use rakitra_client::IncidentDetail;
 
+pub(crate) use words::Language;
+
 pub(crate) const PRODUCT: &str = "Rakitra WAF";
-pub(crate) const ABOUT: &str = "the free and open source web application firewall";
-pub(crate) const ADDRESS: &str = "github.com/rakitra-apps/rakitra-waf";
+pub(crate) const ADDRESS: &str = "https://waf.rakitra.app";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Format {
@@ -54,8 +58,9 @@ pub(crate) struct Subject {
     pub recording: Vec<String>,
     pub author: String,
     pub made: i64,
-    /// In minutes.
-    pub utc_offset: i64,
+    /// Times are written for this place.
+    pub zone: TimeZone,
+    pub language: Language,
     pub kept_days: i64,
 }
 
@@ -128,11 +133,11 @@ enum State {
 }
 
 impl State {
-    fn text(self) -> String {
+    fn text(self, language: Language) -> String {
         match self {
-            Self::NotSeen => "Not seen".into(),
-            Self::Blocked => "All blocked".into(),
-            Self::NotBlocked(count) => format!("{count} not blocked"),
+            Self::NotSeen => language.say("state.none").into(),
+            Self::Blocked => language.say("state.blocked").into(),
+            Self::NotBlocked(count) => language.count("state.passed", count, &[]),
         }
     }
 }
@@ -166,6 +171,7 @@ enum Block {
 }
 
 struct Document {
+    language: Language,
     id: String,
     /// `critical`, `high`, `medium`, or `low`.
     level: String,

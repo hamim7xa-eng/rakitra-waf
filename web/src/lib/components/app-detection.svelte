@@ -13,23 +13,25 @@
   import Methods from '$lib/components/ui/methods.svelte';
   import Section from '$lib/components/ui/section.svelte';
   import Switch from '$lib/components/ui/switch.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = { settings: Settings; rules: Schemas['AppRule'][] };
   let { settings = $bindable(), rules }: Props = $props();
   const modes = Object.entries(modeNames) as [Mode, string][];
   type Limit = { key: keyof Settings['limits']; label: string; hint?: string };
   const sizes: Limit[] = [
-    { key: 'body_bytes', label: 'Whole request', hint: 'Files included. Raise it for large uploads.' },
-    { key: 'text_bytes', label: 'Request without files', hint: 'Forms, JSON, and other text.' },
-    { key: 'url_bytes', label: 'Web address (URL)' },
-    { key: 'header_bytes', label: 'All headers together' },
-    { key: 'response_bytes', label: 'Start of an answer', hint: 'Only used by rules that inspect answers.' },
+    { key: 'body_bytes', label: t('Whole request'), hint: t('Files included. Raise it for large uploads.') },
+    { key: 'text_bytes', label: t('Request without files'), hint: t('Forms, JSON, and other text.') },
+    { key: 'url_bytes', label: t('Web address (URL)') },
+    { key: 'header_bytes', label: t('All headers together') },
+    { key: 'response_bytes', label: t('Start of an answer'), hint: t('Only used by rules that inspect answers.') },
   ];
   const counts: Limit[] = [
-    { key: 'headers', label: 'Number of headers' },
-    { key: 'parameters', label: 'Number of form fields and parameters' },
-    { key: 'depth', label: 'Levels in JSON and XML', hint: 'How deep values may be nested.' },
-    { key: 'inspection_ms', label: 'Inspection time in milliseconds' },
+    { key: 'headers', label: t('Number of headers') },
+    { key: 'parameters', label: t('Number of form fields and parameters') },
+    { key: 'depth', label: t('Levels in JSON and XML'), hint: t('How deep values may be nested.') },
+    { key: 'inspection_ms', label: t('Inspection time in milliseconds') },
   ];
 
   let editing = $state<{ index: number; endpoint: Endpoint }>();
@@ -62,12 +64,12 @@
 
 <Section
   icon={Gauge}
-  title="Sensitivity"
-  about="Every rule that matches adds points, usually 5. A request with enough points is an attack."
+  title={t('Sensitivity')}
+  about={t('Every rule that matches adds points, usually 5. A request with enough points is an attack.')}
 >
   <Field
-    label="Points needed to block"
-    hint="Lower is stricter and stops more real visitors by mistake. Higher lets more attacks through. 5 suits most applications."
+    label={t('Points needed to block')}
+    hint={t('Lower is stricter and stops more real visitors by mistake. Higher lets more attacks through. 5 suits most applications.')}
     type="number"
     min="1"
     required
@@ -75,8 +77,8 @@
     bind:value={settings.threshold}
   />
   <Switch
-    label="Let requests through when inspection fails"
-    hint="Not recommended. An attack that makes the inspection fail would get through too."
+    label={t('Let requests through when inspection fails')}
+    hint={t('Not recommended. An attack that makes the inspection fail would get through too.')}
     bind:checked={
       () => settings.on_engine_error === 'pass',
       (pass) => (settings.on_engine_error = pass ? 'pass' : 'reject')
@@ -85,14 +87,14 @@
 </Section>
 <Section
   icon={Route}
-  title="Exceptions for some pages"
-  about="Be stricter or softer for a part of your application, for example only record on /editor/*. The first line that fits a request counts."
+  title={t('Exceptions for some pages')}
+  about={t('Be stricter or softer for a part of your application, for example only record on /editor/*. The first line that fits a request counts.')}
 >
   {#snippet action()}
-    <Button variant="outline" onclick={add}>+ Page</Button>
+    <Button variant="outline" onclick={add}>{t('+ Page')}</Button>
   {/snippet}
   {#if settings.endpoints.length === 0}
-    <p class="text-muted-foreground">None. Every page uses the mode of the application.</p>
+    <p class="text-muted-foreground">{t('None. Every page uses the mode of the application.')}</p>
   {:else}
     <ul class="space-y-3">
       {#each settings.endpoints as endpoint, index (index)}
@@ -100,26 +102,26 @@
           <div class="min-w-0 flex-1 basis-52">
             <p class="font-mono text-xs/5 wrap-anywhere">{endpoint.path}</p>
             <p class="wrap-anywhere text-muted-foreground">
-              {endpoint.methods.join(', ') || 'Every method'} · {describe(endpoint)}
+              {endpoint.methods.join(', ') || t('Every method')} · {describe(endpoint)}
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
             {#if index > 0}
               <Button
                 variant="ghost"
-                aria-label="Move {endpoint.path} up"
-                onclick={() => raise(index)}>Move up</Button
+                aria-label={t('Move {path} up', { path: endpoint.path })}
+                onclick={() => raise(index)}>{t('Move up')}</Button
               >
             {/if}
             <Button
               variant="outline"
-              aria-label="Edit {endpoint.path}"
-              onclick={() => edit(index, endpoint)}>Edit</Button
+              aria-label={t('Edit {path}', { path: endpoint.path })}
+              onclick={() => edit(index, endpoint)}>{t('Edit')}</Button
             >
             <Button
               variant="ghost"
-              aria-label="Remove {endpoint.path}"
-              onclick={() => settings.endpoints.splice(index, 1)}>Remove</Button
+              aria-label={t('Remove {path}', { path: endpoint.path })}
+              onclick={() => settings.endpoints.splice(index, 1)}>{t('Remove')}</Button
             >
           </div>
         </li>
@@ -129,8 +131,8 @@
 </Section>
 <Section
   icon={Ruler}
-  title="Largest requests"
-  about="What is larger than this cannot be inspected completely, so Protect mode refuses it. Raise a number if real visitors run into it."
+  title={t('Largest requests')}
+  about={t('What is larger than this cannot be inspected completely, so Protect mode refuses it. Raise a number if real visitors run into it.')}
 >
   <div class="grid gap-4 sm:grid-cols-2">
     {#each sizes as { key, label, hint } (key)}
@@ -143,35 +145,35 @@
 </Section>
 
 {#if editing}
-  <Dialog title="Exception for a page" onclose={() => (editing = undefined)}>
+  <Dialog title={t('Exception for a page')} onclose={() => (editing = undefined)}>
     <form onsubmit={save} class="space-y-4">
       <Field
-        label="Path"
-        hint="Starts with /. End with * for everything below it, for example /admin/*."
+        label={t('Path')}
+        hint={t('Starts with /. End with * for everything below it, for example /admin/*.')}
         placeholder="/admin/*"
         pattern="/.*"
         required
         bind:value={editing.endpoint.path}
       />
       <Methods bind:value={editing.endpoint.methods} />
-      <Field label="Mode">
+      <Field label={t('Mode')}>
         {#snippet control(id)}
           {#if editing}
             <select {id} class="field" bind:value={editing.endpoint.mode}>
-              <option value={null}>Same as application</option>
+              <option value={null}>{t('Same as application')}</option>
               {#each modes as [value, label] (value)}<option {value}>{label}</option>{/each}
             </select>
           {/if}
         {/snippet}
       </Field>
       <fieldset class="space-y-2">
-        <legend class="font-semibold">Only for some rules</legend>
+        <legend class="font-semibold">{t('Only for some rules')}</legend>
         <p class="text-muted-foreground">
-          Often better than changing the whole page: switch off just the rule that gets in the way.
+          {t('Often better than changing the whole page: switch off just the rule that gets in the way.')}
         </p>
         {#each rules as rule (rule.id)}
           <label class="flex items-center justify-between gap-4">
-            <span>{rule.name} <span class="font-mono text-xs/4">{rule.id}</span></span>
+            <span>{said(rule.name)} <span class="font-mono text-xs/4">{rule.id}</span></span>
             <select
               class="field w-40"
               bind:value={
@@ -183,18 +185,18 @@
                 }
               }
             >
-              <option value="">Same as rule</option>
+              <option value="">{t('Same as rule')}</option>
               {#each modes as [value, label] (value)}<option {value}>{label}</option>{/each}
             </select>
           </label>
         {/each}
       </fieldset>
       <div class="flex justify-end gap-2">
-        <Button variant="outline" onclick={() => (editing = undefined)}>Cancel</Button>
+        <Button variant="outline" onclick={() => (editing = undefined)}>{t('Cancel')}</Button>
         <Button
           type="submit"
           disabled={!editing.endpoint.mode && Object.keys(editing.endpoint.rules).length === 0}
-          >Keep</Button
+          >{t('Keep')}</Button
         >
       </div>
     </form>

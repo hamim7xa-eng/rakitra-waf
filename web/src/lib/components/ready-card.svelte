@@ -11,6 +11,8 @@
   import { formatNumber } from '$lib/format';
   import { router } from '$lib/router.svelte';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Item = Schemas['Readiness'];
   type Props = {
@@ -31,9 +33,9 @@
   let { title, about, state: ready, rows, test, subject, eager, action, onstart }: Props = $props();
   const id = $props.id();
   const looks = {
-    ready: { icon: CircleCheck, text: 'Safe to start', color: 'text-success' },
-    review: { icon: Flag, text: 'Check the mistakes first', color: 'text-warning' },
-    waiting: { icon: Clock, text: 'Still collecting', color: 'text-muted-foreground' },
+    ready: { icon: CircleCheck, text: t('Safe to start'), color: 'text-success' },
+    review: { icon: Flag, text: t('Check the mistakes first'), color: 'text-warning' },
+    waiting: { icon: Clock, text: t('Still collecting'), color: 'text-muted-foreground' },
   };
   const look = (name: string) => looks[name as keyof typeof looks] ?? looks.waiting;
   const main = $derived(look(ready));
@@ -77,7 +79,9 @@
                 {#each parts as { now, goal, unit } (unit)}
                   <div class="min-w-28 flex-1">
                     <p class="text-xs/5">
-                      {formatNumber(now)} of {formatNumber(goal)} {unit}
+                      {unit === 'days'
+                        ? t('{now} of {goal} days', { now: formatNumber(now), goal: formatNumber(goal) })
+                        : t('{now} of {goal} requests', { now: formatNumber(now), goal: formatNumber(goal) })}
                     </p>
                     <div class="h-1.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
                       <div
@@ -90,19 +94,17 @@
               </div>
             {:else if item.state === 'review' && doubts(item.why)}
               <span class="text-warning">
-                It may have found real visitors {doubts(item.why) === 1
-                  ? 'in 1 place'
-                  : `in ${doubts(item.why)} places`}.
+                {n(doubts(item.why), 'It may have found real visitors in 1 place.', 'It may have found real visitors in {count} places.')}
               </span>
               {#if session.can('events:read')}
-                <a href="/activity/false-positive" class="link" onclick={router.follow}>Check now</a>
+                <a href="/activity/false-positive" class="link" onclick={router.follow}>{t('Check now')}</a>
               {/if}
             {:else if item.state === 'ready'}
-              No possible mistakes in {item.days} days.
-            {:else}{item.why}{/if}
+              {t('No possible mistakes in {days} days.', { days: item.days })}
+            {:else}{said(item.why)}{/if}
           </div>
           <span class="text-muted-foreground sm:w-68 sm:text-right">
-            Found {formatNumber(item.events)} in {formatNumber(item.requests)} requests
+            {t('Found {events} in {requests} requests', { events: formatNumber(item.events), requests: formatNumber(item.requests) })}
           </span>
         </li>
       {/each}
@@ -115,11 +117,11 @@
       <div class="flex flex-wrap items-center justify-end gap-3 border-t bg-background/60 px-5 py-4">
         {#if ready !== 'ready' && onstart}
           <p class="mr-auto text-muted-foreground max-sm:w-full">
-            {ready === 'review' ? 'Blocking now could turn away real visitors.' : 'Better wait until there is enough to judge.'}
+            {ready === 'review' ? t('Blocking now could turn away real visitors.') : t('Better wait until there is enough to judge.')}
           </p>
         {/if}
         {#if test}
-          <Button variant="outline" onclick={() => router.go(test)}>See who would be blocked</Button>
+          <Button variant="outline" onclick={() => router.go(test)}>{t('See who would be blocked')}</Button>
         {/if}
         {#if onstart}
           <Button variant={ready === 'ready' ? 'primary' : 'outline'} onclick={onstart}>{action}</Button>

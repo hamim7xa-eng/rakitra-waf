@@ -11,6 +11,8 @@ use rakitra_client::{
     Enrollment, Invited, NewInvitation, NewToken, RoleChange, User,
 };
 
+use rakitra_client::text::localize;
+
 use crate::manage::{date, hours, one_line, output_file, saved};
 use crate::{Server, ask, print, run};
 
@@ -376,7 +378,9 @@ pub fn users(command: &UserCommand) -> Result<bool> {
         UserCommand::Disable { email, server } => (server, set_disabled(server, email, true)?),
         UserCommand::Enable { email, server } => (server, set_disabled(server, email, false)?),
     };
-    print(server, &done, |out| writeln!(out, "{}", done.message))?;
+    print(server, &done, |out| {
+        writeln!(out, "{}", localize(&done.message))
+    })?;
     Ok(true)
 }
 
@@ -463,7 +467,9 @@ pub fn tokens(command: &TokenCommand) -> Result<bool> {
         }
         TokenCommand::Revoke { id, server } => {
             let done = ask(server, async |client| client.revoke_token(*id).await)?;
-            print(server, &done, |out| writeln!(out, "{}", done.message))?;
+            print(server, &done, |out| {
+                writeln!(out, "{}", localize(&done.message))
+            })?;
         }
     }
     Ok(true)

@@ -47,6 +47,51 @@ impl AdvisorProvider {
     }
 }
 
+/// What the AI chat may do. It is a choice of its own, also when the Advisor is on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatMode {
+    #[default]
+    Off,
+    /// It answers questions, and only reads.
+    Look,
+}
+
+impl ChatMode {
+    pub const ALL: [Self; 2] = [Self::Off, Self::Look];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Look => "look",
+        }
+    }
+}
+
+/// Conversations in your own words. They use the company and the key of the Advisor.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ChatConfig {
+    pub mode: ChatMode,
+    /// For the whole server.
+    pub messages_per_day: u32,
+    /// For one person or token.
+    pub messages_per_person: u32,
+    /// How long a conversation can be read. Never longer than events are kept.
+    pub keep_days: u32,
+}
+
+impl Default for ChatConfig {
+    fn default() -> Self {
+        Self {
+            mode: ChatMode::Off,
+            messages_per_day: 200,
+            messages_per_person: 50,
+            keep_days: 30,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct AdvisorConfig {
@@ -63,6 +108,7 @@ pub struct AdvisorConfig {
     pub viewers_may_ask: bool,
     /// Whether the value that a rule matched is sent, masked.
     pub send_marked_values: bool,
+    pub chat: ChatConfig,
 }
 
 impl Default for AdvisorConfig {
@@ -77,6 +123,7 @@ impl Default for AdvisorConfig {
             questions_per_day: 100,
             viewers_may_ask: false,
             send_marked_values: true,
+            chat: ChatConfig::default(),
         }
     }
 }
@@ -112,6 +159,11 @@ fn is_region(text: &str) -> bool {
 }
 
 impl AdvisorConfig {
+    /// Whether people can chat. Without the Advisor there is nobody to ask.
+    pub fn chats(&self) -> bool {
+        self.enabled && self.chat.mode != ChatMode::Off
+    }
+
     pub(crate) fn problems(&self, problems: &mut Vec<String>) {
         let mut add = |text: &str| problems.push(format!("advisor.{text}"));
         if self.enabled {
@@ -130,6 +182,15 @@ impl AdvisorConfig {
         }
         if !(1..=10_000).contains(&self.questions_per_day) {
             add("questions_per_day must be 1 to 10000");
+        }
+        if !(1..=10_000).contains(&self.chat.messages_per_day) {
+            add("chat.messages_per_day must be 1 to 10000");
+        }
+        if !(1..=10_000).contains(&self.chat.messages_per_person) {
+            add("chat.messages_per_person must be 1 to 10000");
+        }
+        if !(1..=365).contains(&self.chat.keep_days) {
+            add("chat.keep_days must be 1 to 365");
         }
         if self.provider == Some(AdvisorProvider::GoogleVertex) {
             if self.enabled && (self.project.is_none() || self.region.is_none()) {
@@ -165,6 +226,12 @@ pub(crate) fn loosened(old: &Config, new: &Config, found: &mut Vec<String>) {
     } else if new.send_marked_values && !old.send_marked_values {
         found.push(format!(
             "the values that rules matched are sent to {name}, masked"
+        ));
+    }
+    if new.chats() && (!old.chats() || old.provider != Some(provider)) {
+        found.push(format!(
+            "what people write in the AI chat, and what it looks at for them, is sent to {name}, \
+             masked"
         ));
     }
 }
@@ -229,6 +296,27 @@ mod tests {
     }
 
     #[test]
+    fn the_chat_has_limits_that_make_sense() {
+        let base = "advisor: {enabled: true, provider: openai, model: a, api_key_file: k, chat: {mode: look";
+        assert!(parse(&format!("{base}}}}}")).unwrap().advisor.chats());
+        for (field, most) in [
+            ("messages_per_day", 10_000),
+            ("messages_per_person", 10_000),
+            ("keep_days", 365),
+        ] {
+            assert!(parse(&format!("{base}, {field}: {most}}}}}")).is_ok());
+            for wrong in [0, most + 1] {
+                let error = parse(&format!("{base}, {field}: {wrong}}}}}")).unwrap_err();
+                assert!(error.contains(&format!("advisor.chat.{field}")), "{error}");
+            }
+        }
+        // Without the Advisor there is nobody to ask.
+        let off = parse("advisor: {chat: {mode: look}}").unwrap();
+        assert!(!off.advisor.chats());
+        assert!(parse("advisor: {chat: {mode: act}}").is_err());
+    }
+
+    #[test]
     fn a_region_or_project_cannot_become_another_address() {
         for region in [
             "global",
@@ -285,6 +373,11 @@ mod tests {
         assert!(crate::loosened(&openai, &with("deepseek", ""))[0].ends_with("sent to DeepSeek"));
         assert!(crate::loosened(&hidden, &openai)[0].contains("values that rules matched"));
         assert!(crate::loosened(&openai, &hidden).is_empty());
+        let chat = with("openai", ", chat: {mode: look}");
+        assert!(crate::loosened(&openai, &chat)[0].contains("AI chat"));
+        assert_eq!(crate::loosened(&off, &chat).len(), 2);
+        assert!(crate::loosened(&chat, &openai).is_empty());
+        assert!(crate::loosened(&chat, &chat).is_empty());
         assert!(crate::loosened(&openai, &off).is_empty());
         assert!(crate::loosened(&openai, &openai).is_empty());
     }
@@ -297,6 +390,11 @@ mod tests {
             provider: Some(AdvisorProvider::Deepseek),
             model: "deepseek-flash".into(),
             api_key_file: Some("/k".into()),
+            chat: ChatConfig {
+                mode: ChatMode::Look,
+                keep_days: 7,
+                ..ChatConfig::default()
+            },
             ..AdvisorConfig::default()
         };
         let text = edit_advisor(&start, &on).unwrap();

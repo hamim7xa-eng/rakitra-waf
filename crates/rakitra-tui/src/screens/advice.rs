@@ -3,7 +3,7 @@
 //! start to block (EZ-13). Nothing is sent before the person asks.
 
 use crossterm::event::{KeyCode, KeyEvent};
-use rakitra_client::text::date;
+use rakitra_client::text::{date, localize, next_day};
 use rakitra_client::{
     Advice, AdviceAnswer, AdviceStep, AdvisorState, AskRequest, Done, EventDetail, Fact, Facts,
     FactsRequest, KnownAs,
@@ -273,8 +273,9 @@ impl AdviceView {
                 .into()
         } else if state.questions_left == 0 {
             format!(
-                "All {} questions of today were asked. You can ask again after 00:00 UTC.",
-                state.questions_per_day
+                "All {} questions of today were asked. You can ask again after {}.",
+                state.questions_per_day,
+                next_day()
             )
         } else {
             let company = state.company().map_or("the company", |found| &found.name);
@@ -372,7 +373,7 @@ fn answer_lines(
     for reason in &answer.reasons {
         lines.push(
             vec![
-                span(format!("· {}", clean(&reason.text))),
+                span(format!("· {}", localize(&clean(&reason.text)))),
                 theme.span(in_facts(&reason.facts), Tone::Muted),
             ]
             .into(),
@@ -428,7 +429,11 @@ pub fn facts(theme: Theme, about: &str, facts: &[Fact], names: &[KnownAs]) -> Ve
             ]
             .into(),
         );
-        lines.extend(fact.lines.iter().map(|line| span(clean(line)).into()));
+        lines.extend(
+            fact.lines
+                .iter()
+                .map(|line| span(localize(&clean(line))).into()),
+        );
     }
     if !names.is_empty() {
         lines.push(Line::default());
@@ -652,6 +657,7 @@ mod tests {
             questions_left: 5,
             viewers_may_ask: false,
             send_marked_values: true,
+            chat: rakitra_client::ChatState::default(),
             providers: Vec::new(),
         }
     }

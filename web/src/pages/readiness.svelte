@@ -14,12 +14,13 @@
   import { router } from '$lib/router.svelte';
   import { modeChange } from '$lib/rules';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
 
   type Item = Schemas['Readiness'];
   const steps: [string, string][] = [
-    ['Record first', 'The rule writes down what it finds. Nobody is blocked yet.'],
-    ['Check for mistakes', 'Did it find real visitors? Let those through first.'],
-    ['Start to block', 'When a week passed without mistakes. You decide.'],
+    [t('Record first'), t('The rule writes down what it finds. Nobody is blocked yet.')],
+    [t('Check for mistakes'), t('Did it find real visitors? Let those through first.')],
+    [t('Start to block'), t('When a week passed without mistakes. You decide.')],
   ];
   /** Every card looks for its own earlier answer, so with more cards they wait for the button. */
   const FEW = 10;
@@ -54,7 +55,7 @@
   async function start(id: string, name: string) {
     error = done = '';
     try {
-      change = { title: `${name}: start to block`, ...(await modeChange(id, 'block')) };
+      change = { title: t('{name}: start to block', { name }), ...(await modeChange(id, 'block')) };
     } catch (problem) {
       error = message(problem);
     }
@@ -62,8 +63,8 @@
 </script>
 
 <Title
-  text="Ready to block?"
-  about="Some rules only record. This page tells when it is safe to let them block, so that no real visitor is turned away by mistake."
+  text={t('Ready to block?')}
+  about={t('Some rules only record. This page tells when it is safe to let them block, so that no real visitor is turned away by mistake.')}
 />
 <Steps {steps} />
 {#if done}<Notice kind="success" class="mb-4">{done}</Notice>{/if}
@@ -74,30 +75,29 @@
     {#if apps.length + rules.length === 0}
       <Card class="flex flex-col items-center gap-2 py-12 text-center">
         <CircleCheck class="size-10 text-success" />
-        <h2 class="text-section-title font-semibold">Nothing is waiting</h2>
+        <h2 class="text-section-title font-semibold">{t('Nothing is waiting')}</h2>
         <p class="max-w-md text-muted-foreground">
-          Every rule that is on already blocks. A new rule starts by only recording, and then
-          appears here.
+          {t('Every rule that is on already blocks. A new rule starts by only recording, and then appears here.')}
         </p>
       </Card>
     {/if}
     {#if apps.length}
       <section class="mb-6">
-        <h2 class="text-section-title font-semibold">Applications that only record</h2>
+        <h2 class="text-section-title font-semibold">{t('Applications that only record')}</h2>
         <p class="mb-3 text-muted-foreground">
-          No rule blocks here, whatever the rule itself is set to.
+          {t('No rule blocks here, whatever the rule itself is set to.')}
         </p>
         <ul class="space-y-4">
           {#each apps as { name, items, state: ready } (name)}
             <li>
               <ReadyCard
                 title={name}
-                about="{items.length} {items.length === 1 ? 'rule records' : 'rules record'} for this application"
+                about={n(items.length, '1 rule records for this application', '{count} rules record for this application')}
                 state={ready}
                 rows={items.map((item) => ({ label: item.name, item }))}
                 subject={{ app: name }}
                 {eager}
-                action="Open its protection mode"
+                action={t('Open its protection mode')}
                 onstart={() => router.go(`/apps/${name}`)}
               />
             </li>
@@ -107,9 +107,9 @@
     {/if}
     {#if rules.length}
       <section>
-        <h2 class="text-section-title font-semibold">Rules that only record</h2>
+        <h2 class="text-section-title font-semibold">{t('Rules that only record')}</h2>
         <p class="mb-3 text-muted-foreground">
-          What they find still reaches your applications.
+          {t('What they find still reaches your applications.')}
         </p>
         <ul class="space-y-4">
           {#each rules as { name, items, state: ready } (name)}
@@ -123,7 +123,7 @@
                 test={session.can('replay') ? `/protection/replay#rule=${encodeURIComponent(name)}` : undefined}
                 subject={{ rule: name }}
                 {eager}
-                action="Start to block"
+                action={t('Start to block')}
                 onstart={session.can('config:write') ? () => start(name, title) : undefined}
               />
             </li>

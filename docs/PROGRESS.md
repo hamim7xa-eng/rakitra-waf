@@ -2,7 +2,7 @@
 
 As of December 29, 2026. Start here when picking the work back up.
 
-Other documents: [business requirements](BUSINESS-REQUIREMENTS.md) (what is being built), [wireframes](WIREFRAMES.md) (how it looks), [AI Advisor plan](AI-ADVISOR.md) (all 5 stages are done), [incidents and AI chat plan](AI-ASSISTANT.md) (stage 1 of 4 is built, one measurement is open), [architecture](ARCHITECTURE.md) (how the code works), [user guide](USER-GUIDE.md) (how to use it), [feature status](../xtask/features.toml), and the [changelog](../CHANGELOG.md).
+Other documents: [business requirements](BUSINESS-REQUIREMENTS.md) (what is being built), [wireframes](WIREFRAMES.md) (how it looks), [AI Advisor plan](AI-ADVISOR.md) (all 5 stages are done), [incidents and AI chat plan](AI-ASSISTANT.md) (stages 1 and 2 of 4 are built, two measurements are open), [architecture](ARCHITECTURE.md) (how the code works), [user guide](USER-GUIDE.md) (how to use it), [feature status](../xtask/features.toml), and the [changelog](../CHANGELOG.md).
 
 ## In short
 
@@ -69,6 +69,22 @@ Stage 1 of the [incidents and AI chat plan](AI-ASSISTANT.md) is built (December 
 An old mistake was repaired too: at every restart, two upgrades of the SQLite database ran again, and answers of the AI Advisor lost what they were about.
 
 All 512 Rust tests (5 were skipped, as before) and 76 web tests passed. On a running server, made-up attacks were grouped correctly, and the pages and reports were looked at in a browser, wide, narrow, and dark. Not tried: PostgreSQL with the new database version (11). Not measured: the delay for each request. Grouping runs beside the requests, so none is expected, but stage 1 is only complete when this is measured.
+
+Stage 2 of the same plan is built (December 29, 2026), on the branch `feature/ai-chat`: an AI chat that only looks. People ask in their own words, in the panel, with `rakitra-waf chat`, or in the TUI. The model looks things up with the rights of that person, which are checked again before every look and for every old message. What people type is masked before it is sent and before it is stored. It has no function to change anything. It is off by default, apart from the Advisor.
+
+All 551 Rust tests (6 were skipped: the usual 2, and the 4 measurements with a real model) and 82 web tests passed. In the tests, pretend models tried to change things, made up facts and names, repeated text of an attacker, and never stopped looking. None of them got anything that the person may not see, and no known secret, IP, domain, or name was sent. That means that no hole was found, not that there is none. The pages were looked at in a browser, wide, narrow, and dark, with made-up answers; masking and the incident button were tried there on a real server.
+
+The chat then got its own menu in the panel and a new page that fills the window: conversations by day on the left, every step of the model as it happens, facts that open in place, and the question box at the bottom. The server did not change for this, so the Rust tests were not run again. In the TUI it is still a tab under Activity.
+
+**No real model was asked yet**, so nobody knows how good its answers are. 14 questions are ready for it: `cargo xtask advisor --question chat`. Stage 2 is only complete when one model passes. Also not tried: PostgreSQL with the new database version (12).
+
+The panel speaks five languages, and people see their own time (December 29, 2026). The panel and its reports can be in English, Indonesian, Chinese, Russian, or Hindi, with a separate choice for reports, under Settings, "Language and time". The command line, the TUI, and the documentation stay in English. The server and its data stay in UTC, and the panel, the command line, the TUI, and reports show the time zone of the reader, who can also choose one (`--time-zone`, `RAKITRA_WAF_TIME_ZONE`, or the settings of the panel). The menu can be made narrow and shows the version, the conversations of the AI chat moved to the right and are closed at first, and reports only link to https://waf.rakitra.app.
+
+All 558 Rust tests (6 were skipped, as before) and 96 web tests passed. Four tests of the TUI failed once while all other tests ran at the same time on the same computer, and passed when that part ran alone. In a headless browser on a running server, 31 pages were opened in the four new languages, wide and on a phone in dark mode, without errors or text that is too wide. Looking at the reports also showed mistakes that are repaired: a long Russian name covered the value next to it, and Hindi letters at the bottom of a page were not joined.
+
+Three tests of the TUI failed now and then, also on GitHub, because they pressed a key before the page had its data (December 29, 2026). They now wait for the data. The TUI tests then passed 8 times in a row on a Mac.
+
+**No native speaker has read the translations.** Answers of the AI Advisor and some technical messages of the server are still in English. `cargo deny` was not run, because it is not installed here; the licenses of all packages were compared with `deny.toml` by a script. The offline package now also has the licenses of the fonts, but was not built again.
 
 ## Next
 

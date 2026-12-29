@@ -3,6 +3,8 @@
 <script lang="ts">
   import { api, ask, message, type Schemas } from '$lib/api/client';
   import Button from '$lib/components/ui/button.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = {
     settings: Schemas['AppConfig'];
@@ -11,7 +13,7 @@
     text?: string;
     onanswer?: (address: string, answer: Schemas['UpstreamAnswer']) => void;
   };
-  let { settings, address, label, text = 'Test', onanswer }: Props = $props();
+  let { settings, address, label, text = t('Test'), onanswer }: Props = $props();
   let busy = $state(false);
   /** Only shown as long as it is about what is written. */
   let result = $state.raw<{ about: string; answer: Schemas['UpstreamAnswer'] }>();
@@ -37,15 +39,15 @@
 </script>
 
 <Button variant="outline" aria-label={label} disabled={busy || !address.trim()} onclick={test}>
-  {busy ? 'Testing…' : text}
+  {busy ? t('Testing…') : text}
 </Button>
 <span role="status" class="min-w-0 wrap-anywhere empty:hidden">
   {#if answer?.problem}
     <span class={answer.status ? 'text-warning' : 'text-danger'}>
       {answer.status ? '⚠' : '✕'}
-      {answer.problem}
+      {said(answer.problem)}
     </span>
   {:else if answer}
-    <span class="text-success">✓ {answer.milliseconds} ms</span> (HTTP {answer.status})
+    <span class="text-success">{t('✓ {milliseconds} ms', { milliseconds: answer.milliseconds })}</span> (HTTP {answer.status})
   {/if}
 </span>

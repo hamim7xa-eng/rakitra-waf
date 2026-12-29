@@ -6,6 +6,7 @@ mod accounts;
 mod advisor;
 mod apps;
 mod backup;
+mod chat;
 mod cluster;
 mod connect;
 mod data;
@@ -52,6 +53,9 @@ const DEFAULT_SOCKET: &str = "/run/rakitra-waf/admin.sock";
 #[derive(Debug, Parser)]
 #[command(name = BINARY, version, about = "Web application firewall that is safe to run in block mode")]
 pub struct Cli {
+    /// Show times for this time zone, e.g. Asia/Jakarta. The one of this computer when absent
+    #[arg(long, global = true, env = "RAKITRA_WAF_TIME_ZONE")]
+    pub time_zone: Option<String>,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -118,6 +122,11 @@ pub enum Command {
     Events {
         #[command(subcommand)]
         command: EventsCommand,
+    },
+    /// Ask the AI chat in your own words. It only reads
+    Chat {
+        #[command(subcommand)]
+        command: chat::ChatCommand,
     },
     /// See attack chains, and make reports of them
     Incident {
@@ -268,6 +277,7 @@ pub fn execute(command: &Command) -> Result<bool> {
         Command::Rule { command } => rules::execute(command),
         Command::Access { command } => access::execute(command),
         Command::Events { command } => manage::events(command),
+        Command::Chat { command } => chat::execute(command),
         Command::Incident { command } => incidents::execute(command),
         Command::Stats(arguments) => statistics::statistics(arguments),
         Command::FalsePositive { command } => manage::false_positives(command),

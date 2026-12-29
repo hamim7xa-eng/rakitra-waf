@@ -2,6 +2,7 @@
 import { api, ask, type Schemas } from './api/client';
 import { findingPage } from './doctor';
 import { session } from './session.svelte';
+import { t } from './i18n';
 
 export type Provider = Schemas['AdvisorProvider'];
 
@@ -34,11 +35,11 @@ class Advisor {
 export const advisor = new Advisor();
 
 export const verdicts: Record<string, string> = {
-  attack: 'Probably an attack',
-  visitor: 'Probably a real visitor',
-  unsure: 'Not sure',
-  ready: 'It can start to block',
-  wait: 'Better wait',
+  attack: t('Probably an attack'),
+  visitor: t('Probably a real visitor'),
+  unsure: t('Not sure'),
+  ready: t('It can start to block'),
+  wait: t('Better wait'),
 };
 
 type Task = Schemas['AdviceTask'];
@@ -55,14 +56,14 @@ export function taskPath(step: string, task: Task, can: (scope: string) => boole
 
 /** What a step means, and the button that opens it. The server only names steps that fit. */
 export const stepTexts: Record<string, { text: string; button?: string }> = {
-  let_through: { text: 'Let this value through on this page', button: 'Open the form' },
-  mark_attack: { text: 'Mark it as an attack', button: 'Go to the answer' },
-  block_ip: { text: 'Block this visitor', button: 'Open the form' },
-  open_setting: { text: 'Look at the setting that stopped it', button: 'Open the setting' },
-  ask_visitor: { text: 'Ask the visitor for the ID on the block page' },
-  do_nothing: { text: 'Leave it as it is' },
-  start_block: { text: 'Let it start to block', button: 'Start' },
-  check_mistakes: { text: 'Look at the possible mistakes', button: 'Open' },
-  try_replay: { text: 'Try it with recorded requests', button: 'Try it' },
-  keep_recording: { text: 'Let it record longer' },
+  let_through: { text: t('Let this value through on this page'), button: t('Open the form') },
+  mark_attack: { text: t('Mark it as an attack'), button: t('Go to the answer') },
+  block_ip: { text: t('Block this visitor'), button: t('Open the form') },
+  open_setting: { text: t('Look at the setting that stopped it'), button: t('Open the setting') },
+  ask_visitor: { text: t('Ask the visitor for the ID on the block page') },
+  do_nothing: { text: t('Leave it as it is') },
+  start_block: { text: t('Let it start to block'), button: t('Start') },
+  check_mistakes: { text: t('Look at the possible mistakes'), button: t('Open') },
+  try_replay: { text: t('Try it with recorded requests'), button: t('Try it') },
+  keep_recording: { text: t('Let it record longer') },
 };

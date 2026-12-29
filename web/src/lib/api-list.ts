@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { t } from './i18n';
 /** The addresses in an OpenAPI document, to show them as a list. */
 type Json = Record<string, unknown>;
 
@@ -17,15 +18,15 @@ const object = (value: unknown): Json =>
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 const kinds: Record<string, string> = {
-  string: 'text',
-  integer: 'whole number',
-  number: 'number',
-  boolean: 'yes or no',
-  array: 'list',
-  object: 'group',
+  string: t('text'),
+  integer: t('whole number'),
+  number: t('number'),
+  boolean: t('yes or no'),
+  array: t('list'),
+  object: t('group'),
 };
-const kind = (schema: unknown) => kinds[String(object(schema).type)] ?? 'anything';
-const places: Record<string, string> = { path: 'in the address', query: 'after the ?' };
+const kind = (schema: unknown) => kinds[String(object(schema).type)] ?? t('anything');
+const places: Record<string, string> = { path: t('in the address'), query: t('after the ?') };
 
 export function endpoints(document: unknown): Endpoint[] {
   return Object.entries(object(object(document).paths)).flatMap(([path, item]) =>
@@ -38,7 +39,7 @@ export function endpoints(document: unknown): Endpoint[] {
           .filter(({ name }) => name)
           .map(({ name, in: place, required, schema }) => ({
             name: String(name),
-            place: places[String(place)] ?? `in the ${place}`,
+            place: places[String(place)] ?? t('in the {place}', { place }),
             kind: kind(schema),
             required: required === true,
           }));
@@ -47,7 +48,7 @@ export function endpoints(document: unknown): Endpoint[] {
         const required = list(body.required);
         const fields = Object.entries(object(body.properties)).map(([name, schema]) => ({
           name,
-          place: 'in the body',
+          place: t('in the body'),
           kind: kind(schema),
           required: required.includes(name),
         }));

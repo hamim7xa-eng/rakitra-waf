@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- W17: lets one value through, after showing what that does. -->
 <script lang="ts">
-  import { api, ask, message, type Schemas } from '$lib/api/client';
+  import { api, ask, message, type Schemas, sentence } from '$lib/api/client';
   import Button from '$lib/components/ui/button.svelte';
   import Choice from '$lib/components/ui/choice.svelte';
   import Dialog from '$lib/components/ui/dialog.svelte';
@@ -10,6 +10,9 @@
   import { placeText } from '$lib/events';
   import { formatNumber, formatTime } from '$lib/format';
   import type { RuleTitles } from '$lib/rule-titles.svelte';
+  import { t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
+  import { said } from '$lib/server-text';
 
   type Props = {
     event: Schemas['Event'];
@@ -58,7 +61,7 @@
         plan = answer;
         return;
       }
-      ondone(`This gets through until ${formatTime(answer.exception.expires)}.`);
+      ondone(t('This gets through until {expires}.', { expires: formatTime(answer.exception.expires) }));
       onclose();
     } catch (problem) {
       error = message(problem);
@@ -70,18 +73,18 @@
 
 {#snippet scope(app: string, methods: string[], path: string, location: string | null, ids: string[])}
   <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-card border bg-background p-4">
-    <dt class="text-muted-foreground">No longer checks</dt>
-    <dd class="font-semibold">{location ? placeText(location) : 'the whole request'}</dd>
-    <dt class="text-muted-foreground">For</dt>
+    <dt class="text-muted-foreground">{t('No longer checks')}</dt>
+    <dd class="font-semibold">{location ? placeText(location) : t('the whole request')}</dd>
+    <dt class="text-muted-foreground">{t('For')}</dt>
     <dd>{titles.all(ids)}</dd>
-    <dt class="text-muted-foreground">Only on</dt>
+    <dt class="text-muted-foreground">{t('Only on')}</dt>
     <dd class="wrap-anywhere">
-      <span class="font-mono text-xs/4">{methods.join(', ')} {path}</span> of {app}
+      <Say text={t('<code>{page}</code> of {app}')} values={{ page: `${methods.join(', ')} ${path}`, app }} />
     </dd>
   </dl>
 {/snippet}
 
-<Dialog title="Let this through" {onclose}>
+<Dialog title={t('Let this through')} {onclose}>
   <form onsubmit={submit} class="space-y-5">
     {#if plan}
       {const { exception, impact, warnings } = $derived(plan)}
@@ -93,33 +96,33 @@
         exception.rules,
       )}
       <div>
-        <h3 class="font-semibold">What will change</h3>
+        <h3 class="font-semibold">{t('What will change')}</h3>
         <ul class="mt-2 list-disc space-y-1 pl-5">
           <li>
             {#if impact.newly_allowed}
-              <strong>{formatNumber(impact.newly_allowed)}</strong> of the
-              {formatNumber(impact.examined)} requests recorded in the last 7 days would now get through.
+              <Say
+                text={t('<b>{count}</b> of the {all} requests recorded in the last 7 days would now get through.')}
+                values={{ count: formatNumber(impact.newly_allowed), all: formatNumber(impact.examined) }}
+              />
             {:else}
-              None of the {formatNumber(impact.examined)} recorded requests would change. It only helps
-              requests from now on.
+              {t('None of the {examined} recorded requests would change. It only helps requests from now on.', { examined: formatNumber(impact.examined) })}
             {/if}
           </li>
           <li>
             {impact.allowed_attacks
-              ? `${formatNumber(impact.allowed_attacks)} of them were marked as attacks.`
-              : 'None of them were marked as an attack.'}
+              ? t('{allowed_attacks} of them were marked as attacks.', { allowed_attacks: formatNumber(impact.allowed_attacks) })
+              : t('None of them were marked as an attack.')}
           </li>
-          <li>Attacks in other values and on other pages are still blocked.</li>
+          <li>{t('Attacks in other values and on other pages are still blocked.')}</li>
         </ul>
       </div>
-      {#each warnings as warning (warning)}<Notice kind="warning">{warning}.</Notice>{/each}
+      {#each warnings as warning (warning)}<Notice kind="warning">{sentence(said(warning))}</Notice>{/each}
     {:else}
       <p class="text-muted-foreground">
-        This makes an exception, as small as possible. Everything else about the request is still
-        checked.
+        {t('This makes an exception, as small as possible. Everything else about the request is still checked.')}
       </p>
       {#if places.length > 1}
-        <Field label="Which value is safe?" hint="Several values were stopped. Make one exception for each.">
+        <Field label={t('Which value is safe?')} hint={t('Several values were stopped. Make one exception for each.')}>
           {#snippet control(id)}
             <select {id} class="field" bind:value={place}>
               {#each places as item (item)}<option value={item}>{placeText(item)}</option>{/each}
@@ -129,30 +132,30 @@
       {/if}
       {@render scope(event.app, [event.method], event.path, place, rules)}
       <Field
-        label="Why is this safe?"
-        hint="Your team sees this later, for example: customers may use HTML in comments."
+        label={t('Why is this safe?')}
+        hint={t('Your team sees this later, for example: customers may use HTML in comments.')}
         required
         bind:value={reason}
       />
       <div class="space-y-1">
-        <p class="font-semibold">For how long?</p>
+        <p class="font-semibold">{t('For how long?')}</p>
         <div class="flex">
           <Choice
-            label="For how long?"
-            options={['7', '30', '90'].map((value) => ({ value, label: `${value} days` }))}
+            label={t('For how long?')}
+            options={['7', '30', '90'].map((value) => ({ value, label: t('{value} days', { value }) }))}
             bind:value={days}
           />
         </div>
-        <p class="text-muted-foreground">Then it is checked again. You can give it more time later.</p>
+        <p class="text-muted-foreground">{t('Then it is checked again. You can give it more time later.')}</p>
       </div>
     {/if}
     {#if error}<Notice kind="danger">{error}</Notice>{/if}
     <div class="flex justify-end gap-2">
       <Button variant="outline" onclick={() => (plan ? (plan = undefined) : onclose())}>
-        {plan ? 'Back' : 'Cancel'}
+        {plan ? t('Back') : t('Cancel')}
       </Button>
       <Button type="submit" disabled={busy}>
-        {plan ? 'Let it through' : busy ? 'Checking…' : 'See the effect'}
+        {plan ? t('Let it through') : busy ? t('Checking…') : t('See the effect')}
       </Button>
     </div>
   </form>

@@ -16,11 +16,12 @@
   import Notice from '$lib/components/ui/notice.svelte';
   import Option from '$lib/components/ui/option.svelte';
   import Title from '$lib/components/ui/title.svelte';
-  import { formatNumber } from '$lib/format';
+  import { formatNumber, lower } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
   import { router } from '$lib/router.svelte';
   import { modeChange, ruleModes } from '$lib/rules';
   import { session } from '$lib/session.svelte';
+  import { t } from '$lib/i18n';
 
   const rules = new Resource(() => ask(api.GET('/api/v1/rules')));
   const apps = new Resource(() => ask(api.GET('/api/v1/apps')));
@@ -28,10 +29,10 @@
     (rules.data ?? []).filter((rule) => rule.mode !== 'block' && !rule.ended),
   );
   const ranges = [
-    { value: '1', label: '1 hour' },
-    { value: '24', label: '24 hours' },
-    { value: '168', label: '7 days' },
-    { value: '720', label: '30 days' },
+    { value: '1', label: t('1 hour') },
+    { value: '24', label: t('24 hours') },
+    { value: '168', label: t('7 days') },
+    { value: '720', label: t('30 days') },
   ];
 
   /** Chosen on another page. */
@@ -132,7 +133,7 @@
   };
 
   const apply = () =>
-    propose('Use this configuration', async () => {
+    propose(t('Use this configuration'), async () => {
       const text = yaml;
       const send: Send = (step) =>
         ask(api.POST('/api/v1/config/apply', { body: { yaml: text, note: '', ...step } }));
@@ -158,21 +159,21 @@
 {/snippet}
 
 <Title
-  text="Try a change"
-  about="See who would be blocked before it is real. The change is tried on requests that were recorded earlier. Nothing reaches your applications, and no visitor notices."
+  text={t('Try a change')}
+  about={t('See who would be blocked before it is real. The change is tried on requests that were recorded earlier. Nothing reaches your applications, and no visitor notices.')}
 />
 <div class="space-y-4">
   <Card>
     <form onsubmit={run}>
       <fieldset disabled={running !== undefined} class="min-w-0 space-y-6">
         <fieldset class="min-w-0">
-          <legend>{@render question(1, 'What do you want to try?')}</legend>
+          <legend>{@render question(1, t('What do you want to try?'))}</legend>
           <div class="grid gap-3 md:grid-cols-3">
             <Option
               icon={Shield}
               name="subject"
-              title="Block with everything"
-              text="As if all rules that only record would block."
+              title={t('Block with everything')}
+              text={t('As if all rules that only record would block.')}
               checked={subject === 'enforce'}
               onselect={() => ((subject = 'enforce'), reset())}
             />
@@ -181,10 +182,10 @@
               <Option
                 icon={ListFilter}
                 name="subject"
-                title="Block with one rule"
+                title={t('Block with one rule')}
                 text={rules.data && !drafts.length
-                  ? 'All rules block already.'
-                  : 'As if one rule that is off or only records would block.'}
+                  ? t('All rules block already.')
+                  : t('As if one rule that is off or only records would block.')}
                 checked={subject === 'rule'}
                 disabled={rules.data !== undefined && !drafts.length}
                 onselect={() => ((subject = 'rule'), reset())}
@@ -192,15 +193,15 @@
               <Option
                 icon={FileText}
                 name="subject"
-                title="Use another configuration"
-                text="For a whole configuration file in YAML."
+                title={t('Use another configuration')}
+                text={t('For a whole configuration file in YAML.')}
                 checked={subject === 'yaml'}
                 onselect={() => ((subject = 'yaml'), reset())}
               />
             {/if}
           </div>
           {#if subject === 'rule' && drafts.length}
-            <Field label="Rule" class="mt-4 max-w-xl">
+            <Field label={t('Rule')} class="mt-4 max-w-xl">
               {#snippet control(id)}
                 <select
                   {id}
@@ -209,7 +210,7 @@
                   onchange={reset}
                 >
                   {#each drafts as item (item.id)}
-                    <option value={item.id}>{item.name} (now: {ruleModes[item.mode].toLowerCase()})</option>
+                    <option value={item.id}>{item.name} ({t('now: {mode}', { mode: lower(ruleModes[item.mode]) })})</option>
                   {/each}
                 </select>
               {/snippet}
@@ -217,8 +218,8 @@
           {/if}
           {#if subject === 'yaml'}
             <div class="mt-4 space-y-4">
-              <Field label="Read from file" type="file" accept=".yaml,.yml" onchange={read} />
-              <Field label="YAML" hint="The whole configuration, not just the part that changes.">
+              <Field label={t('Read from file')} type="file" accept=".yaml,.yml" onchange={read} />
+              <Field label="YAML" hint={t('The whole configuration, not just the part that changes.')}>
                 {#snippet control(id)}
                   <textarea
                     {id}
@@ -234,24 +235,25 @@
           {/if}
         </fieldset>
         <div>
-          {@render question(2, 'On which requests?')}
+          {@render question(2, t('On which requests?'))}
           <div class="flex flex-wrap items-center gap-3">
-            <Choice label="From the last" options={ranges} bind:value={hours} onchange={reset} />
-            <select class="field w-auto" aria-label="Application" bind:value={app} onchange={reset}>
-              <option value="">All applications</option>
+            <Choice label={t('From the last')} options={ranges} bind:value={hours} onchange={reset} />
+            <select class="field w-auto" aria-label={t('Application')} bind:value={app} onchange={reset}>
+              <option value="">{t('All applications')}</option>
               {#each apps.data ?? [] as item (item.name)}<option>{item.name}</option>{/each}
             </select>
           </div>
         </div>
         {#if quiet.length}
           <Notice kind="warning">
-            {quiet.map((item) => item.name).join(', ')} only {quiet.length === 1 ? 'records' : 'record'}, so
-            this rule cannot block there.
+            {quiet.length === 1
+              ? t('{names} only records, so this rule cannot block there.', { names: quiet[0]?.name })
+              : t('{names} only record, so this rule cannot block there.', { names: quiet.map((item) => item.name).join(', ') })}
           </Notice>
         {/if}
         {#if rules.error || apps.error}<Notice kind="danger">{rules.error || apps.error}</Notice>{/if}
         {#if !running}
-          <div class="flex justify-end"><Button type="submit">Show the effect</Button></div>
+          <div class="flex justify-end"><Button type="submit">{t('Show the effect')}</Button></div>
         {/if}
       </fieldset>
     </form>
@@ -259,16 +261,16 @@
       <div class="mt-4 flex flex-wrap items-center gap-4">
         <progress
           class="progress min-w-40 flex-1"
-          aria-label="Progress"
+          aria-label={t('Progress')}
           max="100"
           value={progress ? percent : undefined}
         ></progress>
         <span>
           {#if progress}
-            {percent}%, {formatNumber(progress.examined)} of {formatNumber(progress.total)} requests
-          {:else}Preparing…{/if}
+            {t('{percent}%, {examined} of {total} requests', { percent, examined: formatNumber(progress.examined), total: formatNumber(progress.total) })}
+          {:else}{t('Preparing…')}{/if}
         </span>
-        <Button variant="outline" onclick={cancel}>Cancel</Button>
+        <Button variant="outline" onclick={cancel}>{t('Cancel')}</Button>
       </div>
     {/if}
   </Card>
@@ -280,21 +282,21 @@
     <ReplayResult {result} />
     {#if subject === 'enforce'}
       <p>
-        Nothing changed yet.
+        {t('Nothing changed yet.')}
         <a href="/protection/readiness" class="link" onclick={router.follow}>
-          See which rules are ready to block
+          {t('See which rules are ready to block')}
         </a>
       </p>
     {:else if session.can('config:write')}
       <div class="flex flex-wrap items-center justify-end gap-3">
-        <p class="mr-auto text-muted-foreground">Nothing changed yet.</p>
+        <p class="mr-auto text-muted-foreground">{t('Nothing changed yet.')}</p>
         {#if rule}
           {#if rule.mode === 'off'}
-            <Button variant="outline" onclick={() => activate('detect')}>Only record</Button>
+            <Button variant="outline" onclick={() => activate('detect')}>{t('Only record')}</Button>
           {/if}
-          <Button onclick={() => activate('block')}>Start to block</Button>
+          <Button onclick={() => activate('block')}>{t('Start to block')}</Button>
         {:else}
-          <Button onclick={apply}>Review and use it</Button>
+          <Button onclick={apply}>{t('Review and use it')}</Button>
         {/if}
       </div>
     {/if}

@@ -14,13 +14,14 @@
   import Section from '$lib/components/ui/section.svelte';
   import { formatTime } from '$lib/format';
   import { session } from '$lib/session.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = { app: Schemas['App']; ondone: (text: string) => void | Promise<void> };
   let { app, ondone }: Props = $props();
   const about: Record<Mode, string> = {
-    block: 'Attacks are stopped before they reach your application.',
-    detect: 'Attacks are only recorded. They still reach your application.',
-    off: 'Nothing is inspected. Only for a short time, to find a problem.',
+    block: t('Attacks are stopped before they reach your application.'),
+    detect: t('Attacks are only recorded. They still reach your application.'),
+    off: t('Nothing is inspected. Only for a short time, to find a problem.'),
   };
   const icons = { block: Shield, detect: Eye, off: Octagon };
   const modes: Mode[] = ['block', 'detect', 'off'];
@@ -56,12 +57,12 @@
 
 <Section
   icon={Shield}
-  title="Protection mode"
-  about="What happens when a request looks like an attack. A change takes effect right away."
+  title={t('Protection mode')}
+  about={t('What happens when a request looks like an attack. A change takes effect right away.')}
 >
   <form onsubmit={preview} class="space-y-4">
     <fieldset disabled={!allowed}>
-      <legend class="sr-only">Mode</legend>
+      <legend class="sr-only">{t('Mode')}</legend>
       <div class="grid gap-3 md:grid-cols-3">
         {#each modes as option (option)}
           <Option
@@ -77,41 +78,41 @@
     </fieldset>
     {#if app.paused_until}
       <Notice kind="warning">
-        Protection is off and turns itself back on at {formatTime(app.paused_until)}.
+        {t('Protection is off and turns itself back on at {paused_until}.', { paused_until: formatTime(app.paused_until) })}
       </Notice>
     {/if}
     {#if !allowed}
-      <p class="text-muted-foreground">Changing the mode requires the Operator role.</p>
+      <p class="text-muted-foreground">{t('Changing the mode requires the Operator role.')}</p>
     {:else if mode !== app.mode}
       <div class="grid gap-4 md:grid-cols-2">
         <Field
-          label="Reason"
-          hint={mode === 'off' ? undefined : 'Optional. Shown in the history.'}
+          label={t('Reason')}
+          hint={mode === 'off' ? undefined : t('Optional. Shown in the history.')}
           required={mode === 'off'}
           bind:value={reason}
         />
         {#if mode === 'off'}
-          <Field label="Turn back on after">
+          <Field label={t('Turn back on after')}>
             {#snippet control(id)}
               <select {id} class="field" bind:value={hours}>
-                <option value={1}>1 hour</option>
-                <option value={4}>4 hours</option>
-                <option value={24}>1 day</option>
-                <option value={168}>7 days</option>
+                <option value={1}>{t('1 hour')}</option>
+                <option value={4}>{t('4 hours')}</option>
+                <option value={24}>{t('1 day')}</option>
+                <option value={168}>{t('7 days')}</option>
               </select>
             {/snippet}
           </Field>
         {/if}
       </div>
       {#if error}<Notice kind="danger">{error}</Notice>{/if}
-      <Button type="submit" disabled={busy}>Review changes</Button>
+      <Button type="submit" disabled={busy}>{t('Review changes')}</Button>
     {/if}
   </form>
 </Section>
 
 {#if plan}
   <Review
-    title="Change the mode of {app.name}"
+    title={t('Change the mode of {name}', { name: app.name })}
     {plan}
     {send}
     onclose={() => (plan = undefined)}

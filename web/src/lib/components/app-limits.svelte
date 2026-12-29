@@ -18,6 +18,8 @@
   import Section from '$lib/components/ui/section.svelte';
   import { Resource } from '$lib/resource.svelte';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
 
   type Props = { settings: Settings; name: string };
   let { settings = $bindable(), name }: Props = $props();
@@ -91,7 +93,7 @@
 
   const counted = (key: string) => {
     const [, header] = key.split(':');
-    return header ? `per value of the ${header} header` : 'per visitor address';
+    return header ? t('per value of the {header} header', { header }) : t('per visitor address');
   };
 
   const params = $derived({ path: { name } });
@@ -112,22 +114,22 @@
 
 {#snippet manage(name: string, edit: () => void, remove: () => void)}
   <div class="flex gap-2">
-    <Button variant="outline" aria-label="Edit {name}" onclick={edit}>Edit</Button>
-    <Button variant="ghost" aria-label="Remove {name}" onclick={remove}>Remove</Button>
+    <Button variant="outline" aria-label={t('Edit {name}', { name })} onclick={edit}>{t('Edit')}</Button>
+    <Button variant="ghost" aria-label={t('Remove {name}', { name })} onclick={remove}>{t('Remove')}</Button>
   </div>
 {/snippet}
 
 <Section
   icon={Gauge}
-  title="Rate limits"
-  about="How many requests one visitor may send. Stops scrapers and floods that would slow your application down."
+  title={t('Rate limits')}
+  about={t('How many requests one visitor may send. Stops scrapers and floods that would slow your application down.')}
 >
   {#snippet action()}
-    <Button variant="outline" onclick={addRate}>+ Limit</Button>
+    <Button variant="outline" onclick={addRate}>{t('+ Limit')}</Button>
   {/snippet}
   {#if rates.length === 0}
     <p class="text-muted-foreground">
-      None yet. Start with 300 requests per minute in Detect mode, and see who would be refused.
+      {t('None yet. Start with 300 requests per minute in Detect mode, and see who would be refused.')}
     </p>
   {:else}
     <ul class="space-y-3">
@@ -139,9 +141,12 @@
               <span class="font-normal text-muted-foreground">· {modeNames[item.mode]}</span>
             </p>
             <p class="wrap-anywhere text-muted-foreground">
-              {item.requests} requests per {per(item.seconds)}, {counted(item.key)}, on
-              <span class="font-mono text-xs/4">{item.path}</span>. Then:
-              {item.action === 'challenge' ? 'browser check' : 'refused'}.
+              <Say
+                text={item.action === 'challenge'
+                  ? n(item.requests, '1 request per {time}, {counted}, on <code>{path}</code>. Then: browser check.', '{count} requests per {time}, {counted}, on <code>{path}</code>. Then: browser check.')
+                  : n(item.requests, '1 request per {time}, {counted}, on <code>{path}</code>. Then: refused.', '{count} requests per {time}, {counted}, on <code>{path}</code>. Then: refused.')}
+                values={{ time: per(item.seconds), counted: counted(item.key), path: item.path }}
+              />
             </p>
           </div>
           {@render manage(
@@ -157,14 +162,14 @@
 
 <Section
   icon={LogIn}
-  title="Login protection"
-  about="Locks someone out for a while after too many wrong passwords, so passwords cannot be guessed."
+  title={t('Login protection')}
+  about={t('Locks someone out for a while after too many wrong passwords, so passwords cannot be guessed.')}
 >
   {#snippet action()}
-    <Button variant="outline" onclick={addLogin}>+ Login page</Button>
+    <Button variant="outline" onclick={addLogin}>{t('+ Login page')}</Button>
   {/snippet}
   {#if logins.length === 0}
-    <p class="text-muted-foreground">None yet. Add the address that your login form is sent to.</p>
+    <p class="text-muted-foreground">{t('None yet. Add the address that your login form is sent to.')}</p>
   {:else}
     <ul class="space-y-3">
       {#each logins as item, index (index)}
@@ -175,9 +180,10 @@
               <span class="font-normal text-muted-foreground">· {modeNames[item.mode]}</span>
             </p>
             <p class="wrap-anywhere text-muted-foreground">
-              {item.attempts} failed logins in {duration(item.seconds)} on
-              <span class="font-mono text-xs/4">{item.path}</span>, then locked out for
-              {duration(item.lock_seconds)}.
+              <Say
+                text={n(item.attempts, '1 failed login in {time} on <code>{path}</code>, then locked out for {lock}.', '{count} failed logins in {time} on <code>{path}</code>, then locked out for {lock}.')}
+                values={{ time: duration(item.seconds), path: item.path, lock: duration(item.lock_seconds) }}
+              />
             </p>
           </div>
           {@render manage(
@@ -193,29 +199,29 @@
 
 <Section
   icon={Lock}
-  title="Locked out now"
-  about="Visitors who failed to log in too often. The lock ends by itself."
+  title={t('Locked out now')}
+  about={t('Visitors who failed to log in too often. The lock ends by itself.')}
 >
   {#snippet action()}
-    <Button variant="outline" onclick={locks.refresh}>Reload</Button>
+    <Button variant="outline" onclick={locks.refresh}>{t('Reload')}</Button>
   {/snippet}
   {#if error}<Notice kind="danger">{error}</Notice>{/if}
   <Load resource={locks}>
     {#snippet children(data)}
       {#if data.length === 0}
-        <p class="text-muted-foreground">Nobody is locked out.</p>
+        <p class="text-muted-foreground">{t('Nobody is locked out.')}</p>
       {:else}
         <ul class="space-y-3">
           {#each data as lock (lock.id)}
             <li class="flex flex-wrap items-center gap-3">
               <span class="min-w-0 flex-1 basis-52 wrap-anywhere">
-                <span class="font-mono text-xs/4">{lock.address}</span>, account {lock.account}
+                <Say text={t('<code>{address}</code>, account {account}')} values={{ address: lock.address, account: lock.account }} />
                 <span class="block text-muted-foreground">
-                  {lock.rule}, {lock.seconds_left} seconds left
+                  {lock.rule}, {n(lock.seconds_left, '1 second left', '{count} seconds left')}
                 </span>
               </span>
               {#if session.can('apps:mode')}
-                <Button variant="outline" onclick={() => unlock(lock.id)}>Unlock</Button>
+                <Button variant="outline" onclick={() => unlock(lock.id)}>{t('Unlock')}</Button>
               {/if}
             </li>
           {/each}
@@ -226,11 +232,11 @@
 </Section>
 
 {#if rate}
-  <Dialog title="Rate limit" onclose={() => (rate = undefined)}>
+  <Dialog title={t('Rate limit')} onclose={() => (rate = undefined)}>
     <form onsubmit={saveRate} class="space-y-5">
       <Field
-        label="Name"
-        hint="Lowercase letters, numbers, and hyphens."
+        label={t('Name')}
+        hint={t('Lowercase letters, numbers, and hyphens.')}
         placeholder="general"
         pattern="[a-z0-9\-]+"
         required
@@ -238,36 +244,36 @@
       />
       <div class="grid gap-4 sm:grid-cols-2">
         <Field
-          label="Maximum requests"
+          label={t('Maximum requests')}
           type="number"
           min="1"
           required
           bind:value={rate.rule.requests}
         />
-        <Amount label="Within" kind="time" bind:value={rate.rule.seconds} />
+        <Amount label={t('Within')} kind="time" bind:value={rate.rule.seconds} />
       </div>
       <Field
-        label="Page"
-        hint="/* means every page. /api/* means everything below /api."
+        label={t('Page')}
+        hint={t('/* means every page. /api/* means everything below /api.')}
         pattern="/.*"
         required
         bind:value={rate.rule.path}
       />
       <Methods bind:value={rate.rule.methods} />
       <Field
-        label="Count per"
-        hint="ip counts each visitor address. header:x-api-key counts each value of that header; visitors choose those values themselves, so also add a limit per ip."
+        label={t('Count per')}
+        hint={t('ip counts each visitor address. header:x-api-key counts each value of that header; visitors choose those values themselves, so also add a limit per ip.')}
         required
         bind:value={rate.rule.key}
       />
       <div>
-        <p class="mb-1 font-semibold" aria-hidden="true">Over the limit</p>
+        <p class="mb-1 font-semibold" aria-hidden="true">{t('Over the limit')}</p>
         <div class="flex">
           <Choice
-            label="Over the limit"
+            label={t('Over the limit')}
             options={[
-              { value: 'block', label: 'Refuse' },
-              { value: 'challenge', label: 'Check the browser' },
+              { value: 'block', label: t('Refuse') },
+              { value: 'challenge', label: t('Check the browser') },
             ]}
             bind:value={
               () => rate?.rule.action ?? 'block',
@@ -279,53 +285,53 @@
         </div>
         <p class="mt-1 text-muted-foreground">
           {rate.rule.action === 'challenge'
-            ? 'A real browser solves a short calculation and continues. Programs without JavaScript do not.'
-            : 'The visitor gets HTTP 429 until the period is over.'}
+            ? t('A real browser solves a short calculation and continues. Programs without JavaScript do not.')
+            : t('The visitor gets HTTP 429 until the period is over.')}
         </p>
       </div>
       <ModeChoice bind:value={rate.rule.mode} />
       <div class="flex justify-end gap-2">
-        <Button variant="outline" onclick={() => (rate = undefined)}>Cancel</Button>
-        <Button type="submit">Keep</Button>
+        <Button variant="outline" onclick={() => (rate = undefined)}>{t('Cancel')}</Button>
+        <Button type="submit">{t('Keep')}</Button>
       </div>
     </form>
   </Dialog>
 {/if}
 
 {#if login}
-  <Dialog title="Login protection" onclose={() => (login = undefined)}>
+  <Dialog title={t('Login protection')} onclose={() => (login = undefined)}>
     <form onsubmit={saveLogin} class="space-y-5">
       <Field
-        label="Name"
-        hint="Lowercase letters, numbers, and hyphens."
+        label={t('Name')}
+        hint={t('Lowercase letters, numbers, and hyphens.')}
         pattern="[a-z0-9\-]+"
         required
         bind:value={login.rule.name}
       />
       <Field
-        label="Address the login form is sent to"
-        hint="WordPress uses /wp-login.php, many others /login."
+        label={t('Address the login form is sent to')}
+        hint={t('WordPress uses /wp-login.php, many others /login.')}
         pattern="/.*"
         required
         bind:value={login.rule.path}
       />
       <Methods bind:value={login.rule.methods} />
       <Field
-        label="Status of a failed login"
-        hint="What your application answers to a wrong password, usually 401 or 403. If it answers 200, failures cannot be recognized; use a rate limit instead."
+        label={t('Status of a failed login')}
+        hint={t('What your application answers to a wrong password, usually 401 or 403. If it answers 200, failures cannot be recognized; use a rate limit instead.')}
         required
         bind:value={login.statuses}
       />
       <Field
-        label="Field with the user name"
-        hint="For example email. Then failures count per address and account. Leave empty to count per address only."
+        label={t('Field with the user name')}
+        hint={t('For example email. Then failures count per address and account. Leave empty to count per address only.')}
         bind:value={
           () => login?.rule.username_field ?? '',
           (value) => login && (login.rule.username_field = value)
         }
       />
       <Field
-        label="Allowed failures"
+        label={t('Allowed failures')}
         type="number"
         min="1"
         max="100"
@@ -333,13 +339,13 @@
         bind:value={login.rule.attempts}
       />
       <div class="grid gap-4 sm:grid-cols-2">
-        <Amount label="Within" kind="time" bind:value={login.rule.seconds} />
-        <Amount label="Lock out for" kind="time" bind:value={login.rule.lock_seconds} />
+        <Amount label={t('Within')} kind="time" bind:value={login.rule.seconds} />
+        <Amount label={t('Lock out for')} kind="time" bind:value={login.rule.lock_seconds} />
       </div>
       <ModeChoice bind:value={login.rule.mode} />
       <div class="flex justify-end gap-2">
-        <Button variant="outline" onclick={() => (login = undefined)}>Cancel</Button>
-        <Button type="submit">Keep</Button>
+        <Button variant="outline" onclick={() => (login = undefined)}>{t('Cancel')}</Button>
+        <Button type="submit">{t('Keep')}</Button>
       </div>
     </form>
   </Dialog>

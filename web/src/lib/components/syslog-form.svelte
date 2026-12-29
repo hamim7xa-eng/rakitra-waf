@@ -12,6 +12,8 @@
   import Section from '$lib/components/ui/section.svelte';
   import Switch from '$lib/components/ui/switch.svelte';
   import { formatNumber } from '$lib/format';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = { syslog?: Schemas['Syslog'] | null; refresh: () => Promise<void> };
   let { syslog, refresh }: Props = $props();
@@ -55,30 +57,30 @@
 </script>
 
 <form onsubmit={save} class="space-y-4">
-  <h2 class="text-section-title font-semibold">Do you collect logs in one place?</h2>
+  <h2 class="text-section-title font-semibold">{t('Do you collect logs in one place?')}</h2>
   {#if done}<Notice kind="success">{done}</Notice>{/if}
   <Section
     icon={ScrollText}
-    title="Log server (SIEM)"
-    about="Sends every event, and who did what in the panel, to a program such as Splunk, Wazuh, or Graylog. Passwords and tokens are masked, but the IPs of visitors are included."
+    title={t('Log server (SIEM)')}
+    about={t('Sends every event, and who did what in the panel, to a program such as Splunk, Wazuh, or Graylog. Passwords and tokens are masked, but the IPs of visitors are included.')}
   >
-    {#snippet action()}<Switch label="Log server (SIEM)" bare bind:checked={enabled} />{/snippet}
+    {#snippet action()}<Switch label={t('Log server (SIEM)')} bare bind:checked={enabled} />{/snippet}
     {#if enabled}
       <Field
-        label="Address of the log server"
-        hint="The name or IP, a colon, and the port."
+        label={t('Address of the log server')}
+        hint={t('The name or IP, a colon, and the port.')}
         placeholder="siem.example.com:6514"
         required
         class="max-w-md"
         bind:value={address}
       />
       <div>
-        <p class="mb-2 font-semibold" aria-hidden="true">Connection</p>
+        <p class="mb-2 font-semibold" aria-hidden="true">{t('Connection')}</p>
         <div class="w-fit">
           <Choice
-            label="Connection"
+            label={t('Connection')}
             options={[
-              { value: 'tls', label: 'Encrypted (TLS)' },
+              { value: 'tls', label: t('Encrypted (TLS)') },
               { value: 'tcp', label: 'TCP' },
               { value: 'udp', label: 'UDP' },
             ]}
@@ -87,16 +89,16 @@
         </div>
         {#if protocol !== 'tls'}
           <p class="mt-2 text-warning">
-            ⚠ Not encrypted. Use it only on a private network.
-            {#if protocol === 'udp'}Messages can also get lost without a notice.{/if}
+            {t('⚠ Not encrypted. Use it only on a private network.')}
+            {#if protocol === 'udp'}{t('Messages can also get lost without a notice.')}{/if}
           </p>
         {/if}
       </div>
       <div>
-        <p class="mb-2 font-semibold" aria-hidden="true">Format</p>
+        <p class="mb-2 font-semibold" aria-hidden="true">{t('Format')}</p>
         <div class="w-fit">
           <Choice
-            label="Format"
+            label={t('Format')}
             options={[
               { value: 'json', label: 'JSON' },
               { value: 'cef', label: 'CEF' },
@@ -105,13 +107,13 @@
           />
         </div>
         <p class="mt-1 text-muted-foreground">
-          Most programs read JSON. Choose CEF if yours asks for it, for example ArcSight.
+          {t('Most programs read JSON. Choose CEF if yours asks for it, for example ArcSight.')}
         </p>
       </div>
       {#if protocol === 'tls'}
         <Field
-          label="Your own certificate authority (optional)"
-          hint="Path of a PEM file on this server. Leave it empty if the certificate comes from a public authority."
+          label={t('Your own certificate authority (optional)')}
+          hint={t('Path of a PEM file on this server. Leave it empty if the certificate comes from a public authority.')}
           placeholder="/etc/rakitra-waf/siem-ca.pem"
           class="max-w-md"
           bind:value={ca}
@@ -123,31 +125,31 @@
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
         <div class="min-w-0 flex-1 basis-56 wrap-anywhere">
           {#if status.error}
-            <p class="text-danger">✕ No connection: {status.error}</p>
+            <p class="text-danger">{t('✕ No connection: {error}', { error: said(status.error) })}</p>
           {:else if status.connected}
-            <p class="text-success">✓ Connected</p>
+            <p class="text-success">{t('✓ Connected')}</p>
           {:else}
-            <p class="text-muted-foreground">◐ Connecting…</p>
+            <p class="text-muted-foreground">{t('◐ Connecting…')}</p>
           {/if}
           <p class="text-muted-foreground">
-            {formatNumber(status.sent)} sent{status.waiting
-              ? `, ${formatNumber(status.waiting)} waiting`
-              : ''}
+            {status.waiting
+              ? t('{sent} sent, {waiting} waiting', { sent: formatNumber(status.sent), waiting: formatNumber(status.waiting) })
+              : t('{sent} sent', { sent: formatNumber(status.sent) })}
           </p>
           {#if status.dropped}
             <p class="text-warning">
-              ⚠ {formatNumber(status.dropped)} were lost, because the log server was away too long.
+              {t('⚠ {dropped} were lost, because the log server was away too long.', { dropped: formatNumber(status.dropped) })}
             </p>
           {/if}
         </div>
-        <div><IntegrationTest target="syslog" label="the log server" {refresh} /></div>
+        <div><IntegrationTest target="syslog" label={t('the log server')} {refresh} /></div>
       </div>
     {/if}
     {#if error}<Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>{/if}
-    <div class="flex justify-end"><Button type="submit">Review and save log server</Button></div>
+    <div class="flex justify-end"><Button type="submit">{t('Review and save log server')}</Button></div>
   </Section>
 </form>
 
 {#if plan}
-  <Review title="Log server" {plan} {send} onclose={() => (plan = undefined)} ondone={saved} />
+  <Review title={t('Log server')} {plan} {send} onclose={() => (plan = undefined)} ondone={saved} />
 {/if}

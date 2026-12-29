@@ -1,6 +1,6 @@
 # Incidents and AI chat: plan
 
-Status: **stage 1 is built: incidents, and reports without AI** (December 29, 2026). The delay per request still has to be measured. The chat, AI in reports, and prepared changes are not built.
+Status: **stages 1 and 2 are built** (December 29, 2026): incidents, reports without AI, and a chat that only looks. Two measurements are open: the delay per request, and the quality of the answers of a real model in the chat. AI in reports and prepared changes are not built.
 
 This plan adds three things to the [AI Advisor](AI-ADVISOR.md), and a separate track for better detection:
 
@@ -47,6 +47,8 @@ Rakitra WAF makes incidents with fixed rules, so the result is always the same a
 
 ## 3. AI chat
 
+Only the first row of the table below is built. The chat has no function to prepare or change anything.
+
 ### What it can do
 
 | Kind | Examples | What happens |
@@ -75,6 +77,16 @@ Never possible through the chat: people, roles, tokens, and passwords; secrets a
 ```
 
 The chain itself comes from section 2. The AI explains it, looks for what is missing, and may say that two incidents look like the same attacker. That is shown as a suggestion of the AI, and does not change the incidents.
+
+**Limits of a conversation:** 30 messages of at most 2,000 characters, and 24 hours to go on. For one message, the model can look at most 10 times and has 120 seconds. Everyone together can send 200 messages a day, and one person 50. An administrator can change the last two.
+
+**What is stored:** only the masked text, on this server. A password that someone types is not stored. Real names are put back when the owner reads it. Nobody else can read it, also not an administrator. The audit log says who asked and what the model looked at, not the text.
+
+**Built differently than planned:**
+
+- The whole conversation is sent again with each message. When there are more than 30,000 letters of older facts, the oldest are left out, and the model is told so.
+- An answer is a list of parts. Each is marked as found, a suggestion, general knowledge, or advice. "Found" without a fact becomes a suggestion, and numbers that are not in the facts are named in a warning. This does not prove that the text says the same as the fact.
+- Names of colleagues and of applications that the person may not see are replaced in what someone types. For people with only some applications, "See what was sent" says so in general but does not show which words, because that would tell them what else exists.
 
 ### Approving a change
 
@@ -113,7 +125,7 @@ What is new compared to the Advisor: free text, long conversations, and prepared
 
 It is off by default, and is turned on separately from the Advisor. An administrator chooses between "only look" and "look and prepare". Looking is the default.
 
-**What remains:** the model can still give a wrong explanation, masking can miss something private, and a person can approve without reading. The first two are measured, but cannot be brought to zero with certainty.
+**What remains:** someone can type something private that no rule recognizes, such as the name of a customer. The page asks people not to. Also, the model can still give a wrong explanation, masking can miss something private, and a person can approve without reading. The first two are measured, but cannot be brought to zero with certainty.
 
 ## 5. 99%, and "no holes"
 
@@ -180,7 +192,7 @@ Each stage is useful by itself. The next one starts only when "done when" is met
 | Stage | Contents | Done when |
 |---|---|---|
 | 1. Incidents | Grouping, stages, rank, panel, CLI, TUI, and reports without AI | Made-up attacks with a known chain are grouped correctly, and the added delay per request is not measurable |
-| 2. Chat that only looks | Conversations, new looks, masking of typed text | The zeros of section 5 are met, and one model meets targets on a fixed set of questions |
+| 2. Chat that only looks | Conversations, new looks, masking of typed text | The zeros of section 5 are met, and one model meets targets on a fixed set of questions. *Open: 14 questions are ready (`cargo xtask advisor --question chat`), but no real model was asked* |
 | 3. Reports with AI | Summary, explanation, and advice | No number in a report comes from the model, and a person checked the reasons |
 | 4. Prepared changes | Cards and approval | 0 changes without approval and 0 less strict changes, with a pretend model that tries everything |
 | D. Better detection | Section 5, "Catching attacks" | 99% and below 0.1%, or the best result is recorded |
@@ -201,12 +213,13 @@ On December 29, 2026: the AI never prepares less strict changes, and stage 1 com
 | Question | Decision |
 |---|---|
 | May the AI prepare less strict changes? | No, it only opens the form. This is what an attacker wants most |
+| What comes after stage 1? | Stage 2, the chat |
+| How long are conversations kept? | 30 days to read, and at most as long as events. An administrator can change it |
 
 ### To make
 
 | Question | Advice |
 |---|---|
 | May it ever block by itself? | No. An attacker could use it to block your customers |
-| What comes after stage 1? | D, then 2 to 4 |
+| What comes after stage 2? | D, then 3 and 4 |
 | Must the chat be ready before version 1.0? | No, like the Advisor. Incidents may be |
-| How long are conversations kept? | 30 days to read, and at most as long as events |

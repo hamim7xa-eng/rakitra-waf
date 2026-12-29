@@ -359,7 +359,7 @@ impl Screen for Exceptions {
             ("STATUS", Constraint::Length(9)),
             ("LETS THROUGH", Constraint::Fill(3)),
             ("ON PAGE", Constraint::Fill(4)),
-            ("ENDS UTC", Constraint::Length(11)),
+            ("ENDS", Constraint::Length(11)),
             ("USED", Constraint::Length(6)),
         ];
         let rows = self.shown().into_iter().map(|item| {

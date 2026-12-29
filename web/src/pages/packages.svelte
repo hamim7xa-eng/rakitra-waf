@@ -15,6 +15,8 @@
   import { Resource } from '$lib/resource.svelte';
   import { ruleModes } from '$lib/rules';
   import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   const sets = new Resource(() => ask(api.GET('/api/v1/rule-sets')));
   const feeds = new Resource(() => ask(api.GET('/api/v1/feeds')));
@@ -66,8 +68,8 @@
 {/snippet}
 
 <Title
-  text="Rule packages"
-  about="Rules and lists that others keep up to date. All of them are optional, and nothing installs itself."
+  text={t('Rule packages')}
+  about={t('Rules and lists that others keep up to date. All of them are optional, and nothing installs itself.')}
 />
 {#if error}<Notice kind="danger" class="mb-4">{error}</Notice>{/if}
 <div class="space-y-4">
@@ -75,12 +77,12 @@
     {#snippet children(data)}
       <Section
         icon={Bandage}
-        title="Fixes for known holes"
-        about="Close a known hole in software you use, until you can update it. They are also called virtual patches."
+        title={t('Fixes for known holes')}
+        about={t('Close a known hole in software you use, until you can update it. They are also called virtual patches.')}
       >
         {#snippet action()}
           {#if mayWrite && (data.patch_version || data.patches.length)}
-            <Button variant="outline" disabled={busy} onclick={check}>Check for new fixes</Button>
+            <Button variant="outline" disabled={busy} onclick={check}>{t('Check for new fixes')}</Button>
           {/if}
         {/snippet}
         {#if data.patches.length}
@@ -91,7 +93,7 @@
                   <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <strong class="wrap-anywhere">{patch.name}</strong>
                     {#if patch.applied}{@render pill(patch.applied)}{/if}
-                    {#if patch.changed}<span class="text-info">New version</span>{/if}
+                    {#if patch.changed}<span class="text-info">{t('New version')}</span>{/if}
                   </p>
                   {#if patch.note}<p class="wrap-anywhere text-muted-foreground">{patch.note}</p>{/if}
                   <p class="font-mono text-xs/5 text-muted-foreground">{patch.id}</p>
@@ -101,11 +103,11 @@
                   <div class="flex flex-wrap gap-2">
                     {#if applied}
                       <Button variant="ghost" disabled={busy} onclick={() => set(patch.id, null)}>
-                        Remove
+                        {t('Remove')}
                       </Button>
                       {#if patch.changed}
                         <Button variant="outline" disabled={busy} onclick={() => set(patch.id, applied)}>
-                          Update
+                          {t('Update')}
                         </Button>
                       {/if}
                       <Button
@@ -113,10 +115,10 @@
                         disabled={busy}
                         onclick={() => set(patch.id, applied === 'block' ? 'detect' : 'block')}
                       >
-                        {applied === 'block' ? 'Only record' : 'Start to block'}
+                        {applied === 'block' ? t('Only record') : t('Start to block')}
                       </Button>
                     {:else}
-                      <Button disabled={busy} onclick={() => set(patch.id, 'detect')}>Install</Button>
+                      <Button disabled={busy} onclick={() => set(patch.id, 'detect')}>{t('Install')}</Button>
                     {/if}
                   </div>
                 {/if}
@@ -124,18 +126,17 @@
             {/each}
           </ul>
           <p class="text-muted-foreground">
-            A new fix only records at first. Package version {data.patch_version}, with a checked
-            signature.
+            {t('A new fix only records at first. Package version {patch_version}, with a checked signature.', { patch_version: data.patch_version })}
           </p>
         {:else}
           <div>
             {@render setup(
-              'Not used yet. Add the address and the public key of a source you trust to the configuration, and then check for fixes.',
+              t('Not used yet. Add the address and the public key of a source you trust to the configuration, and then check for fixes.'),
               examples.patches,
             )}
             {#if mayWrite}
               <Button variant="outline" class="mt-3" disabled={busy} onclick={check}>
-                Check for new fixes
+                {t('Check for new fixes')}
               </Button>
             {/if}
           </div>
@@ -143,8 +144,8 @@
       </Section>
       <Section
         icon={Rss}
-        title="Lists of dangerous IPs"
-        about="IPs that attacked others. They are downloaded again by themselves."
+        title={t('Lists of dangerous IPs')}
+        about={t('IPs that attacked others. They are downloaded again by themselves.')}
       >
         {#if data.threat.length}
           <ul class="divide-y">
@@ -154,19 +155,19 @@
                   <strong class="wrap-anywhere">{feed.name}</strong>
                   {@render pill(feed.mode)}
                 </p>
-                <p>{formatNumber(feed.addresses)} {feed.addresses === 1 ? 'address' : 'addresses'}</p>
+                <p>{n(feed.addresses, '1 address', '{count} addresses')}</p>
                 <p
                   class="text-muted-foreground"
                   title={feed.updated ? formatExact(feed.updated * 1000) : undefined}
                 >
-                  {feed.updated ? `Updated ${formatAway(feed.updated * 1000)}` : 'Not downloaded yet'}
+                  {feed.updated ? t('Updated {value}', { value: formatAway(feed.updated * 1000) }) : t('Not downloaded yet')}
                 </p>
               </li>
             {/each}
           </ul>
         {:else}
           <div>
-            {@render setup('Not used yet. Add a list to the configuration.', examples.threat)}
+            {@render setup(t('Not used yet. Add a list to the configuration.'), examples.threat)}
           </div>
         {/if}
       </Section>
@@ -176,8 +177,8 @@
     {#snippet children(list)}
       <Section
         icon={Package}
-        title="OWASP CRS and ModSecurity rules"
-        about="A large set of public rules. It finds more, but also makes more mistakes, so let it record first."
+        title={t('OWASP CRS and ModSecurity rules')}
+        about={t('A large set of public rules. It finds more, but also makes more mistakes, so let it record first.')}
       >
         {#if list.length}
           <ul class="divide-y">
@@ -188,19 +189,19 @@
                   {@render pill(item.mode)}
                 </p>
                 <p class="text-muted-foreground">
-                  {formatNumber(item.rules)} rules, strictness (paranoia level) {item.paranoia} of 4
+                  {t('{rules} rules, strictness (paranoia level) {paranoia} of 4', { rules: formatNumber(item.rules), paranoia: item.paranoia })}
                 </p>
-                {#if item.error}<Notice kind="danger" class="mt-2">{item.error}</Notice>{/if}
+                {#if item.error}<Notice kind="danger" class="mt-2">{said(item.error)}</Notice>{/if}
                 {#if item.skipped.length}
                   <details class="mt-2">
                     <summary class="cursor-pointer">
-                      {formatNumber(item.skipped.length)} lines are not supported and not used
+                      {t('{count} lines are not supported and not used', { count: formatNumber(item.skipped.length) })}
                     </summary>
                     <ul class="mt-2 max-h-60 space-y-1 overflow-y-auto">
                       {#each item.skipped as line, index (index)}
                         <li class="wrap-anywhere">
                           <span class="font-mono text-xs/4">{line.file}:{line.line}</span>
-                          {line.reason}
+                          {said(line.reason)}
                         </li>
                       {/each}
                     </ul>
@@ -212,7 +213,7 @@
         {:else}
           <div>
             {@render setup(
-              'Not used yet. Download the rules, for example OWASP CRS, and add their folder to the configuration.',
+              t('Not used yet. Download the rules, for example OWASP CRS, and add their folder to the configuration.'),
               examples.sets,
             )}
           </div>

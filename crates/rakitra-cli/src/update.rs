@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 use clap::Subcommand;
+use rakitra_client::text::localize;
 use rakitra_client::text::one_line;
 use rakitra_client::{UpdateInfo, Updates};
 
@@ -81,7 +82,9 @@ pub fn execute(command: &UpdateCommand) -> Result<bool> {
         }
         UpdateCommand::Cancel { server } => {
             let done = ask(server, async |client| client.cancel_update().await)?;
-            print(server, &done, |out| writeln!(out, "✓ {}", done.message))?;
+            print(server, &done, |out| {
+                writeln!(out, "✓ {}", localize(&done.message))
+            })?;
         }
         UpdateCommand::Install { .. }
         | UpdateCommand::Rollback

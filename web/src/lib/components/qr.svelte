@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { cn } from '$lib/utils';
+  import { t } from '$lib/i18n';
 
   let { rows, class: className }: { rows: string[]; class?: string } = $props();
   // Scanners need an empty border of four modules, and dark on light in every theme.
@@ -14,7 +15,7 @@
 
 <svg
   role="img"
-  aria-label="QR code for your authenticator app"
+  aria-label={t('QR code for your authenticator app')}
   viewBox="0 0 {size} {size}"
   class={cn('size-56 rounded-control', className)}
   shape-rendering="crispEdges"

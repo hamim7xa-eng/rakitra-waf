@@ -169,6 +169,30 @@ fn advice(state: &str, event: &str) -> Value {
     advice
 }
 
+/// A conversation with one message.
+fn chat(state: &str, text: &str) -> Value {
+    let part = |kind: &str, text: &str, facts: &[u32]| json!({ "kind": kind, "text": text, "facts": facts, "unknown": [] });
+    let answer = match state {
+        "done" => vec![
+            part("found", "Nothing got through", &[1]),
+            part("advice", "Look again tomorrow", &[]),
+        ],
+        _ => Vec::new(),
+    };
+    json!({
+        "id": "c1", "title": text, "state": "open", "started": 1_798_500_000_000_i64,
+        "ends": 1_798_586_400_000_i64, "room": 29,
+        "names": [{ "alias": "visitor 1", "name": "203.0.113.9" }],
+        "messages": [{
+            "number": 1, "time": 1_798_500_000_000_i64, "text": text,
+            "sent": "What did [visitor 1] do?", "state": state, "looked": ["Incidents"],
+            "facts": [{ "number": 1, "about": "Incidents", "lines": ["visitor 1: 31 events"] }],
+            "answer": answer, "error": null, "provider": "DeepSeek", "model": "pretend-1",
+            "tested": false,
+        }],
+    })
+}
+
 impl Answering {
     fn start(waf: &Waf, patience: Patience) -> Self {
         let socket = waf.path("answering.sock");
@@ -184,9 +208,11 @@ impl Answering {
                     continue;
                 };
                 let path = head.split(' ').nth(1).unwrap_or_default();
-                let question = path
-                    .strip_prefix("/api/v1/advisor/")
-                    .filter(|rest| !rest.starts_with("facts") && !rest.starts_with("test"));
+                let question = path.strip_prefix("/api/v1/advisor/").filter(|rest| {
+                    !["facts", "test", "chat-"]
+                        .iter()
+                        .any(|own| rest.starts_with(own))
+                });
                 let Some(question) = question else {
                     let head = head.replacen("\r\n", "\r\nConnection: close\r\n", 1);
                     let answer = exchange(
@@ -220,6 +246,22 @@ impl Answering {
                         }
                         None => advice("thinking", &event),
                     },
+                    "chats" if head.starts_with("GET") => json!([]),
+                    "chats/c1/delete" => json!({ "message": "the conversation was deleted" }),
+                    "chats" | "chats/c1" if !body.is_null() => {
+                        event = body["text"].as_str().unwrap().into();
+                        left = patience;
+                        chat("thinking", &event)
+                    }
+                    "chats/c1" => match &mut left {
+                        Some(0) => chat("done", &event),
+                        Some(left) => {
+                            *left -= 1;
+                            chat("thinking", &event)
+                        }
+                        None => chat("thinking", &event),
+                    },
+                    "chats/c1/stop" => chat("stopped", &event),
                     "answers/a1/stop" => advice("stopped", &event),
                     "answers/a1/feedback" => json!({ "message": "thank you, noted" }),
                     _ if event.is_empty() => Value::Null,
@@ -575,4 +617,110 @@ fn says_whether_a_rule_can_start_to_block() {
     tty.press("ready\r", "[Ready to block?]").sees("Trial");
     tty.press("i", "Better wait").sees("[m] open them");
     tty.press("m", "[Blocked by mistake?]");
+}
+
+#[test]
+fn chats_on_the_command_line() {
+    let waf = Waf::start("block");
+    turn_on(&waf);
+    // It is a choice of its own.
+    let refused = waf.cli(&["chat", "ask", "Hello"]);
+    let text = String::from_utf8(refused.stderr).unwrap();
+    assert!(
+        !refused.status.success() && text.contains("AI chat is off"),
+        "{text}"
+    );
+    let on = ["advisor", "set", "--chat", "look", "--yes"];
+    assert!(!waf.cli(&on).status.success());
+    let done = waf.cli(&[&on[..], &["--accept-loosening"]].concat());
+    assert!(done.status.success(), "{done:?}");
+    assert_eq!(waf.ask(&["advisor", "status"])["chat"]["mode"], "look");
+
+    // The real server says what it would send, and sends nothing.
+    let question = "What did 203.0.113.9 do? password=Kelinci123";
+    let shown = waf.cli(&["chat", "ask", question, "--preview"]);
+    let text = String::from_utf8(shown.stdout).unwrap();
+    assert!(
+        text.contains("Nothing was sent") && text.contains("[visitor 1]"),
+        "{text}"
+    );
+    assert!(!text.contains("Kelinci123"), "{text}");
+    assert_eq!(waf.ask(&["chat", "list"]), json!([]));
+
+    let answering = Answering::start(&waf, Some(1));
+    let answer = answering.cli(&["chat", "ask", question, "--sent"]);
+    assert!(answer.status.success(), "{answer:?}");
+    let progress = String::from_utf8(answer.stderr).unwrap();
+    assert_eq!(
+        progress.matches("Looks at: Incidents").count(),
+        1,
+        "{progress}"
+    );
+    let text = String::from_utf8(answer.stdout).unwrap();
+    for part in [
+        "Nothing got through (fact 1)\n",
+        "What you could do: Look again tomorrow\n",
+        "it changed nothing. DeepSeek, pretend-1 (not tested)",
+        "What did [visitor 1] do?",
+        "visitor 1: 31 events",
+        "chat ask --in c1",
+    ] {
+        assert!(text.contains(part), "{part} not in\n{text}");
+    }
+    let deleted = answering.cli(&["chat", "delete", "c1"]);
+    assert!(deleted.status.success(), "{deleted:?}");
+}
+
+#[test]
+fn ctrl_c_stops_the_chat_on_the_server() {
+    let waf = Waf::start("block");
+    let answering = Answering::start(&waf, None);
+    let process = answering
+        .command(&["chat", "ask", "Hello"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    assert!(eventually(|| answering.received("chats/c1").len() > 1));
+    let pid = process.id().to_string();
+    let sent = Command::new("kill").args(["-INT", &pid]).status().unwrap();
+    assert!(sent.success());
+    let output = process.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains("Stopped. Nothing more is sent."), "{text}");
+    assert_eq!(answering.received("chats/c1/stop").len(), 1);
+}
+
+#[test]
+fn chats_in_the_tui() {
+    let waf = Waf::start("block");
+    turn_on(&waf);
+    let on = [
+        "advisor",
+        "set",
+        "--chat",
+        "look",
+        "--yes",
+        "--accept-loosening",
+    ];
+    assert!(waf.cli(&on).status.success());
+    let answering = Answering::start(&waf, Some(1));
+    let socket = answering.socket.display().to_string();
+    let mut tty = Tty::run(80, &format!("{BINARY} tui --socket '{socket}'"));
+    tty.sees("● Online");
+    tty.press(":ai chat\r", "Press n to ask something");
+    tty.press("n", "[Enter] send");
+    // The real server says what it would send, and sends nothing.
+    tty.press("What did 203.0.113.9 do?", "203.0.113.9 do?");
+    tty.press("\t", "[visitor 1]");
+    assert!(answering.received("chats").iter().all(Value::is_null));
+    tty.press(ESC, "[Enter] send");
+    tty.press("\r", "Nothing got through")
+        .sees("What you could do: Look again tomorrow");
+    tty.press(ESC, "[i] write");
+    tty.press("s", "What was sent").sees("31 events");
+    let sent = answering.received("chats");
+    let sent: Vec<_> = sent.iter().filter(|body| !body.is_null()).collect();
+    assert_eq!(sent, [&json!({ "text": "What did 203.0.113.9 do?" })]);
 }

@@ -7,6 +7,7 @@
   import { cn } from '$lib/utils';
   import Eye from '@lucide/svelte/icons/eye';
   import EyeOff from '@lucide/svelte/icons/eye-off';
+  import { t } from '$lib/i18n';
 
   type Props = Omit<HTMLInputAttributes, 'value'> & {
     label: string;
@@ -54,7 +55,7 @@
         <button
           type="button"
           class="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-control text-muted-foreground"
-          aria-label="Show password"
+          aria-label={t('Show password')}
           aria-pressed={shown}
           onclick={() => (shown = !shown)}
         >

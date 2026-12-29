@@ -2,6 +2,7 @@
 <!-- A list of texts, one per line. -->
 <script lang="ts">
   import Field from '$lib/components/ui/field.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = {
     label: string;
@@ -21,7 +22,7 @@
       .filter(Boolean);
 </script>
 
-<Field {label} hint={hint ?? 'One per line.'}>
+<Field {label} hint={hint ?? t('One per line.')}>
   {#snippet control(id)}
     <textarea
       {id}

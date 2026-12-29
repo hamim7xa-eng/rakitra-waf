@@ -3,6 +3,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Brand from '$lib/components/brand.svelte';
+  import LanguageChoice from '$lib/components/language-choice.svelte';
 
   type Props = {
     title: string;
@@ -43,6 +44,7 @@
         class="flex flex-1 flex-col rounded-t-panel bg-card p-6 lg:mt-8 lg:flex-none lg:rounded-none lg:bg-transparent lg:p-0"
       >
         {@render children()}
+        <div class="mt-8 text-muted-foreground"><LanguageChoice /></div>
       </form>
     </div>
   </div>

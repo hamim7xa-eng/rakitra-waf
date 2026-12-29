@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! The screens T01 to T12 of the wireframe.
+//! The screens T01 to T14 of the wireframe.
 
 pub mod access;
 pub mod accounts;
@@ -10,6 +10,7 @@ pub mod app;
 pub mod apps;
 pub mod audit;
 pub mod backup;
+pub mod chat;
 pub mod data;
 pub mod event;
 pub mod events;
@@ -31,7 +32,8 @@ use std::io::Write;
 use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyEvent};
-use rakitra_client::{AuditQuery, ClientError, Done, EventQuery, civil_date};
+use rakitra_client::text::{clock, moment};
+use rakitra_client::{AuditQuery, ClientError, Done, EventQuery};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
@@ -61,6 +63,7 @@ pub const INCIDENTS: Place = (2, 1);
 pub const FALSE_POSITIVES: Place = (2, 2);
 pub const EXCEPTIONS: Place = (2, 3);
 pub const STATISTICS: Place = (2, 4);
+pub const CHAT: Place = (2, 5);
 pub const RULES: Place = (3, 0);
 pub const ACCESS: Place = (3, 1);
 pub const API: Place = (3, 2);
@@ -109,6 +112,7 @@ pub fn section((index, tab): Place) -> Box<dyn Screen> {
                 ),
                 ("Exceptions", Box::new(exceptions::Exceptions::default())),
                 ("Statistics", Box::new(statistics::Numbers::default())),
+                ("AI chat", Box::new(chat::Chats::default())),
             ],
         ),
         3 => Tabs::boxed(
@@ -273,23 +277,6 @@ fn tab_line(theme: Theme, names: &[&str], current: usize, width: u16) -> Line<'s
     spans.into()
 }
 
-/// `02:14:09`, in UTC.
-fn clock(time: i64) -> String {
-    let seconds = time.div_euclid(1000).rem_euclid(24 * 60 * 60);
-    format!(
-        "{:02}:{:02}:{:02}",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
-    )
-}
-
-/// `27/12 02:14`, in UTC.
-fn moment(time: i64) -> String {
-    let (_, month, day) = civil_date(time);
-    format!("{day:02}/{month:02} {}", &clock(time)[..5])
-}
-
 /// `4 h`
 fn duration(seconds: u64) -> String {
     let minutes = seconds / 60;
@@ -409,8 +396,6 @@ mod tests {
 
     #[test]
     fn writes_times() {
-        assert_eq!(clock(1_798_337_649_000), "02:14:09");
-        assert_eq!(moment(1_798_337_649_000), "27/12 02:14");
         assert_eq!(duration(59), "less than 1 minute");
         assert_eq!(duration(7300), "2 h");
         assert_eq!(duration(200_000), "2 d");

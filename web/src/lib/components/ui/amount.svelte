@@ -2,20 +2,21 @@
 <!-- A duration or a size. The server counts in seconds and bytes, people do not. -->
 <script lang="ts">
   import Field from '$lib/components/ui/field.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = { label: string; hint?: string; kind: 'time' | 'size'; value: number };
   let { label, hint, kind, value = $bindable() }: Props = $props();
   const all: Record<'time' | 'size', [string, number][]> = {
     time: [
-      ['seconds', 1],
-      ['minutes', 60],
-      ['hours', 3600],
-      ['days', 86400],
+      [t('seconds'), 1],
+      [t('minutes'), 60],
+      [t('hours'), 3600],
+      [t('days'), 86400],
     ],
     size: [
-      ['bytes', 1],
-      ['KB', 1024],
-      ['MB', 1024 * 1024],
+      [t('bytes'), 1],
+      [t('KB'), 1024],
+      [t('MB'), 1024 * 1024],
     ],
   };
   const units = $derived(all[kind]);
@@ -46,7 +47,7 @@
       />
       <select
         class="field w-auto shrink-0 rounded-l-none border-l-0"
-        aria-label="{label}, unit"
+        aria-label={t('{label}, unit', { label })}
         bind:value={unit}
         onchange={update}
       >

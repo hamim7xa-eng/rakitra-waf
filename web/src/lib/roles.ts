@@ -2,23 +2,24 @@
 import Crown from '@lucide/svelte/icons/crown';
 import Eye from '@lucide/svelte/icons/eye';
 import Wrench from '@lucide/svelte/icons/wrench';
+import { t } from './i18n';
 
 /** What each role is for. The server decides what it may do, see `access.rs`. */
 export const roles = {
   viewer: {
     icon: Eye,
-    title: 'Viewer',
-    text: 'Looks at applications, events, and statistics. Cannot change anything.',
+    title: t('Viewer'),
+    text: t('Looks at applications, events, and statistics. Cannot change anything.'),
   },
   operator: {
     icon: Wrench,
-    title: 'Operator',
-    text: 'Handles daily work: decides about blocked visitors, makes exceptions, blocks IPs, and turns protection on or off.',
+    title: t('Operator'),
+    text: t('Handles daily work: decides about blocked visitors, makes exceptions, blocks IPs, and turns protection on or off.'),
   },
   admin: {
     icon: Crown,
-    title: 'Admin',
-    text: 'Can do everything, also change rules and settings, and manage people.',
+    title: t('Admin'),
+    text: t('Can do everything, also change rules and settings, and manage people.'),
   },
 } as const;
 

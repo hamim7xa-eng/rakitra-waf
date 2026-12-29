@@ -7,12 +7,12 @@ use std::time::Duration;
 
 use anyhow::{Result, anyhow, bail};
 use clap::{ArgAction, Args, Subcommand, ValueEnum};
-use rakitra_client::text::{date, one_line, printable};
+use rakitra_client::text::{date, localize, next_day, one_line, printable};
 use rakitra_client::{
     Advice, AdviceAnswer, AdviceStep, AdvisorChange, AdvisorState, AskRequest, Client, ClientError,
     Facts, FactsRequest, KnownAs, ProviderInfo,
 };
-use rakitra_rules::AdvisorProvider;
+use rakitra_rules::{AdvisorProvider, ChatMode};
 
 use crate::integrations::secret;
 use crate::manage::{Consent, Loosening, change};
@@ -123,6 +123,21 @@ pub enum Company {
     Deepseek,
 }
 
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum ChatChoice {
+    Off,
+    Look,
+}
+
+impl From<ChatChoice> for ChatMode {
+    fn from(choice: ChatChoice) -> Self {
+        match choice {
+            ChatChoice::Off => Self::Off,
+            ChatChoice::Look => Self::Look,
+        }
+    }
+}
+
 impl From<Company> for AdvisorProvider {
     fn from(company: Company) -> Self {
         match company {
@@ -160,6 +175,18 @@ pub struct SetArgs {
     /// Send the value that a rule matched, masked. Without it, answers are less certain
     #[arg(long, action = ArgAction::Set, value_name = "true|false")]
     send_marked_values: Option<bool>,
+    /// The AI chat, where people ask in their own words. `look` lets it read, and never change
+    /// anything
+    #[arg(long)]
+    chat: Option<ChatChoice>,
+    /// For everyone together
+    #[arg(long, value_name = "NUMBER")]
+    chat_messages_per_day: Option<u32>,
+    #[arg(long, value_name = "NUMBER")]
+    chat_messages_per_person: Option<u32>,
+    /// How long people can read their conversations
+    #[arg(long, value_name = "DAYS")]
+    chat_keep_days: Option<u32>,
     #[command(flatten)]
     consent: Consent,
     #[command(flatten)]
@@ -315,7 +342,9 @@ pub fn execute(command: &AdvisorCommand) -> Result<bool> {
             };
             let request = found.unchanged(provider);
             let done = ask(server, async |client| client.test_advisor(&request).await)?;
-            print(server, &done, |out| writeln!(out, "{}", done.message))?;
+            print(server, &done, |out| {
+                writeln!(out, "{}", localize(&done.message))
+            })?;
             Ok(true)
         }
     }
@@ -370,6 +399,19 @@ fn set(arguments: &SetArgs) -> Result<bool> {
     request.send_marked_values = arguments
         .send_marked_values
         .unwrap_or(request.send_marked_values);
+    let mut chat = found.chat.unchanged();
+    chat.mode = arguments.chat.map_or(chat.mode, Into::into);
+    for (wanted, value) in [
+        (arguments.chat_messages_per_day, &mut chat.messages_per_day),
+        (
+            arguments.chat_messages_per_person,
+            &mut chat.messages_per_person,
+        ),
+        (arguments.chat_keep_days, &mut chat.keep_days),
+    ] {
+        *value = wanted.unwrap_or(*value);
+    }
+    request.chat = Some(chat);
     send(server, &arguments.consent, &arguments.loosening, &request)
 }
 
@@ -410,11 +452,23 @@ fn describe_state(out: &mut dyn Write, found: &AdvisorState) -> io::Result<()> {
     }
     writeln!(
         out,
-        "Questions       {} of {} left today, until 00:00 UTC",
-        found.questions_left, found.questions_per_day
+        "Questions       {} of {} left, until {}",
+        found.questions_left,
+        found.questions_per_day,
+        next_day()
     )?;
     writeln!(out, "Viewers ask     {}", yes_no(found.viewers_may_ask))?;
     writeln!(out, "Matched values  {}", yes_no(found.send_marked_values))?;
+    let chat = &found.chat;
+    if chat.mode == ChatMode::Off {
+        writeln!(out, "Chat            off")?;
+    } else {
+        writeln!(
+            out,
+            "Chat            only reads, {} messages each day, {} for one person, kept {} days",
+            chat.messages_per_day, chat.messages_per_person, chat.keep_days
+        )?;
+    }
     writeln!(out)?;
     describe_company(out, company)
 }
@@ -448,7 +502,7 @@ fn show_facts(server: &Server, about: &About) -> Result<bool> {
     Ok(true)
 }
 
-fn describe_facts(out: &mut dyn Write, found: &Facts) -> io::Result<()> {
+pub(crate) fn describe_facts(out: &mut dyn Write, found: &Facts) -> io::Result<()> {
     for fact in &found.facts {
         writeln!(out, "\nFact {}  {}", fact.number, one_line(&fact.about))?;
         for line in &fact.lines {
@@ -618,7 +672,7 @@ fn describe_answer(
         writeln!(
             out,
             "- {}{}",
-            one_line(&reason.text),
+            localize(&one_line(&reason.text)),
             in_facts(&reason.facts)
         )?;
     }
@@ -699,7 +753,9 @@ fn helped(server: &Server, id: &str, answer: YesNo) -> Result<bool> {
         }
         Ok(client.rate_advice(&advice.id, answer == YesNo::Yes).await?)
     })?;
-    print(server, &done, |out| writeln!(out, "{}", done.message))?;
+    print(server, &done, |out| {
+        writeln!(out, "{}", localize(&done.message))
+    })?;
     Ok(true)
 }
 

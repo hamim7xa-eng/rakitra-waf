@@ -10,6 +10,7 @@
   import Tags from '$lib/components/ui/tags.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import { router } from '$lib/router.svelte';
+  import { t } from '$lib/i18n';
 
   /** `base` is the application whose settings are copied. */
   let { base, onclose }: { base: Settings; onclose: () => void } = $props();
@@ -56,7 +57,7 @@
 
 {#if plan}
   <Review
-    title="Add application {name.trim()}"
+    title={t('Add application {value}', { value: name.trim() })}
     {plan}
     {send}
     onclose={() => (plan = undefined)}
@@ -66,30 +67,29 @@
     }}
   />
 {:else}
-  <Dialog title="Duplicate {base.name}" {onclose}>
+  <Dialog title={t('Duplicate {name}', { name: base.name })} {onclose}>
     <form onsubmit={preview} class="space-y-4">
       <p class="text-muted-foreground">
-        Makes a new application with the same settings. Only what you fill in here is different. Rules
-        that apply only to {base.name} are not copied.
+        {t('Makes a new application with the same settings. Only what you fill in here is different. Rules that apply only to {name} are not copied.', { name: base.name })}
       </p>
       <Tags
-        label="Domain"
-        hint="What visitors of the new application type in their browser."
+        label={t('Domain')}
+        hint={t('What visitors of the new application type in their browser.')}
         required
         placeholder="blog.example.com"
         clean={cleanDomain}
         bind:value={domains}
       />
       <Tags
-        label="Address of the application"
-        hint="Where it really runs, for example 127.0.0.1:3000."
+        label={t('Address of the application')}
+        hint={t('Where it really runs, for example 127.0.0.1:3000.')}
         required
         placeholder="127.0.0.1:3000"
         bind:value={upstreams}
       />
       <Field
-        label="Name in this panel"
-        hint="Lowercase letters, numbers, and hyphens. It cannot be changed later."
+        label={t('Name in this panel')}
+        hint={t('Lowercase letters, numbers, and hyphens. It cannot be changed later.')}
         required
         maxlength={63}
         autocomplete="off"
@@ -99,8 +99,8 @@
         <Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>
       {/if}
       <div class="flex justify-end gap-2">
-        <Button variant="outline" onclick={onclose}>Cancel</Button>
-        <Button type="submit" disabled={busy}>Review changes</Button>
+        <Button variant="outline" onclick={onclose}>{t('Cancel')}</Button>
+        <Button type="submit" disabled={busy}>{t('Review changes')}</Button>
       </div>
     </form>
   </Dialog>

@@ -17,6 +17,7 @@
   import Option from '$lib/components/ui/option.svelte';
   import { formatNumber } from '$lib/format';
   import { session } from '$lib/session.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = {
     kind: Kind;
@@ -47,24 +48,24 @@
   );
   const about = {
     ip: {
-      deny: ['Block', 'They cannot open anything.'],
-      allow: ['Always let in', 'Even when another list blocks them. Rules still check what they send.'],
+      deny: [t('Block'), t('They cannot open anything.')],
+      allow: [t('Always let in'), t('Even when another list blocks them. Rules still check what they send.')],
       only: ['', ''],
     },
     country: {
-      deny: ['Block these countries', 'Everyone else gets in, also when their country is unknown.'],
+      deny: [t('Block these countries'), t('Everyone else gets in, also when their country is unknown.')],
       allow: ['', ''],
-      only: ['Let in only these countries', 'Everyone else is blocked, also when their country is unknown.'],
+      only: [t('Let in only these countries'), t('Everyone else is blocked, also when their country is unknown.')],
     },
   } as const;
   type List = 'deny' | 'allow' | 'only';
   const icons = { deny: Ban, allow: CircleCheck, only: MapPin };
   const periods = [
-    { value: '1', label: '1 hour' },
-    { value: '24', label: '1 day' },
-    { value: '168', label: '7 days' },
-    { value: '720', label: '30 days' },
-    { value: '', label: 'Never' },
+    { value: '1', label: t('1 hour') },
+    { value: '24', label: t('1 day') },
+    { value: '168', label: t('7 days') },
+    { value: '720', label: t('30 days') },
+    { value: '', label: t('Never') },
   ];
   const toggle = (code: string) =>
     (values = values.includes(code) ? values.filter((value) => value !== code) : [...values, code]);
@@ -102,7 +103,7 @@
         plan = answer;
         return;
       }
-      ondone(`Added to the list: ${formatNumber(answer.entries.length)}. It works right away.`);
+      ondone(t('Added to the list: {count}. It works right away.', { count: formatNumber(answer.entries.length) }));
       onclose();
     } catch (problem) {
       error = message(problem);
@@ -112,14 +113,14 @@
   }
 </script>
 
-<Dialog title={plan ? 'This is the effect' : csv ? 'Import IPs from a file' : kinds[kind].add} {onclose}>
+<Dialog title={plan ? t('This is the effect') : csv ? t('Import IPs from a file') : kinds[kind].add} {onclose}>
   <form onsubmit={submit} class="space-y-5">
     {#if plan}
       <AccessImpact {plan} />
     {:else}
       {#if options.length > 1 && kind !== 'asn'}
         <fieldset class="space-y-2">
-          <legend class="mb-1 font-semibold">What should happen?</legend>
+          <legend class="mb-1 font-semibold">{t('What should happen?')}</legend>
           {#each options as option (option)}
             <Option
               icon={icons[option]}
@@ -134,9 +135,9 @@
       {/if}
       {#if csv}
         <Field
-          label="CSV file"
+          label={t('CSV file')}
           type="file"
-          hint="First column: IP or range. Second column: a reason, which is optional."
+          hint={t('First column: IP or range. Second column: a reason, which is optional.')}
           accept=".csv,.txt,text/csv,text/plain"
           required
           onchange={(event: Event & { currentTarget: HTMLInputElement }) =>
@@ -144,15 +145,15 @@
         />
       {:else if kind === 'country'}
         <fieldset>
-          <legend class="font-semibold">Countries</legend>
+          <legend class="font-semibold">{t('Countries')}</legend>
           {#if values.length}
-            <ul class="mt-2 flex flex-wrap gap-2" aria-label="Selected countries">
+            <ul class="mt-2 flex flex-wrap gap-2" aria-label={t('Selected countries')}>
               {#each values as code (code)}
                 <li>
                   <button
                     type="button"
                     class="inline-flex items-center gap-1 rounded-full border bg-background px-3 py-1 hover:border-muted-foreground"
-                    aria-label="Remove {countryName(code)}"
+                    aria-label={t('Remove {code}', { code: countryName(code) })}
                     onclick={() => toggle(code)}
                     >{countryName(code)} <X class="size-3.5" aria-hidden="true" /></button
                   >
@@ -163,8 +164,8 @@
           <input
             type="search"
             class="field my-2"
-            aria-label="Search countries"
-            placeholder="Search a country"
+            aria-label={t('Search countries')}
+            placeholder={t('Search a country')}
             bind:value={search}
           />
           <div class="h-44 overflow-y-auto rounded-control border p-1">
@@ -174,50 +175,50 @@
                 {name} <span class="ml-auto font-mono text-xs/4 text-muted-foreground">{code}</span>
               </label>
             {:else}
-              <p class="p-2 text-muted-foreground">No country has this name.</p>
+              <p class="p-2 text-muted-foreground">{t('No country has this name.')}</p>
             {/each}
           </div>
         </fieldset>
       {:else}
         <Lines
-          label={kind === 'ip' ? 'IP addresses or ranges' : 'ASN numbers'}
+          label={kind === 'ip' ? t('IP addresses or ranges') : t('ASN numbers')}
           hint={kind === 'ip'
-            ? 'One per line. 203.0.113.0/24 is a range of 256 addresses.'
-            : 'One per line. The detail of an event shows the number of a visitor.'}
+            ? t('One per line. 203.0.113.0/24 is a range of 256 addresses.')
+            : t('One per line. The detail of an event shows the number of a visitor.')}
           placeholder={kind === 'ip' ? '203.0.113.7' : 'AS64496'}
           required
           bind:value={values}
         />
       {/if}
-      <Field label="For">
+      <Field label={t('For')}>
         {#snippet control(id)}
           <select {id} class="field" bind:value={app}>
             <!-- Someone with only some applications cannot decide for the others. -->
-            {#if !session.me?.apps.length}<option value="">All applications</option>{/if}
+            {#if !session.me?.apps.length}<option value="">{t('All applications')}</option>{/if}
             {#each apps as name (name)}<option>{name}</option>{/each}
           </select>
         {/snippet}
       </Field>
       <Field
-        label="Reason"
+        label={t('Reason')}
         hint={csv
-          ? 'Used for rows that have no reason of their own.'
-          : 'So that others know later why this is here.'}
+          ? t('Used for rows that have no reason of their own.')
+          : t('So that others know later why this is here.')}
         required={!csv}
         bind:value={reason}
       />
       <div>
-        <p class="mb-1 font-semibold" aria-hidden="true">Ends after</p>
-        <div class="flex"><Choice label="Ends after" options={periods} bind:value={hours} /></div>
+        <p class="mb-1 font-semibold" aria-hidden="true">{t('Ends after')}</p>
+        <div class="flex"><Choice label={t('Ends after')} options={periods} bind:value={hours} /></div>
       </div>
     {/if}
     {#if error}<Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>{/if}
     <div class="flex justify-end gap-2">
       <Button variant="outline" onclick={() => (plan ? (plan = undefined) : onclose())}>
-        {plan ? 'Back' : 'Cancel'}
+        {plan ? t('Back') : t('Cancel')}
       </Button>
       <Button type="submit" disabled={busy || (!csv && values.length === 0)}>
-        {plan ? 'Use it now' : 'See the effect'}
+        {plan ? t('Use it now') : t('See the effect')}
       </Button>
     </div>
   </form>

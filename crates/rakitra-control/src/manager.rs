@@ -1549,6 +1549,12 @@ pub(crate) fn date(time: i64) -> String {
     )
 }
 
+/// When the limits for each day start again.
+pub(crate) fn next_day() -> String {
+    let now = now();
+    date(now - now.rem_euclid(DAY) + DAY)
+}
+
 /// Replaces a file completely or not at all.
 fn write(path: &Path, text: &str) -> std::io::Result<()> {
     // A symbolic link stays one.

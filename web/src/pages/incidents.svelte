@@ -13,6 +13,7 @@
   import { Resource } from '$lib/resource.svelte';
   import { router } from '$lib/router.svelte';
   import { countryName } from '$lib/statistics';
+  import { t } from '$lib/i18n';
 
   let level = $state('');
   let hours = $state('168');
@@ -35,37 +36,37 @@
 </script>
 
 <Title
-  text="Incidents"
-  about="Suspicious requests of one visitor, put together so that you see how far an attack went."
+  text={t('Incidents')}
+  about={t('Suspicious requests of one visitor, put together so that you see how far an attack went.')}
 />
 <div class="mb-4 flex flex-wrap items-center gap-3">
   <Choice
-    label="Severity"
+    label={t('Severity')}
     options={[
-      { value: '', label: 'All' },
-      { value: 'medium', label: 'Medium and up' },
-      { value: 'high', label: 'High and up' },
+      { value: '', label: t('All') },
+      { value: 'medium', label: t('Medium and up') },
+      { value: 'high', label: t('High and up') },
     ]}
     bind:value={level}
     onchange={incidents.refresh}
   />
   <Choice
-    label="Time"
+    label={t('Time')}
     options={[
-      { value: '24', label: '24 hours' },
-      { value: '168', label: '7 days' },
-      { value: '720', label: '30 days' },
+      { value: '24', label: t('24 hours') },
+      { value: '168', label: t('7 days') },
+      { value: '720', label: t('30 days') },
     ]}
     bind:value={hours}
     onchange={incidents.refresh}
   />
   <select
     class="field w-auto max-w-full"
-    aria-label="Application"
+    aria-label={t('Application')}
     bind:value={app}
     onchange={incidents.refresh}
   >
-    <option value="">All applications</option>
+    <option value="">{t('All applications')}</option>
     {#each apps.data ?? [] as item (item.name)}<option>{item.name}</option>{/each}
   </select>
 </div>
@@ -73,13 +74,13 @@
   {#snippet children(list)}
     {#if list.length === 0}
       <Card class="py-12 text-center">
-        <h2 class="text-section-title font-semibold">No incidents</h2>
+        <h2 class="text-section-title font-semibold">{t('No incidents')}</h2>
         <p class="mt-1 text-muted-foreground">
-          {level || app ? 'Nothing fits these filters.' : 'No visitor did something suspicious in this time.'}
+          {level || app ? t('Nothing fits these filters.') : t('No visitor did something suspicious in this time.')}
         </p>
       </Card>
     {:else}
-      <ul class="divide-y overflow-hidden rounded-card border bg-card" aria-label="Incidents">
+      <ul class="divide-y overflow-hidden rounded-card border bg-card" aria-label={t('Incidents')}>
         {#each list as incident (incident.id)}
           <li
             class="relative grid items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-background md:grid-cols-[6.5rem_minmax(0,1fr)_11rem_8rem]"
@@ -102,7 +103,7 @@
             </div>
             <p class="min-w-0">
               <span class="block truncate">
-                {incident.country ? countryName(incident.country) : 'Unknown country'}
+                {incident.country ? countryName(incident.country) : t('Unknown country')}
               </span>
               <span class="block truncate font-mono text-xs/4 text-muted-foreground" title={incident.client}>
                 {incident.client}
@@ -117,7 +118,7 @@
         {/each}
       </ul>
       {#if list.length === 200}
-        <p class="mt-3 text-muted-foreground">Only the 200 most serious are shown.</p>
+        <p class="mt-3 text-muted-foreground">{t('Only the 200 most serious are shown.')}</p>
       {/if}
     {/if}
   {/snippet}

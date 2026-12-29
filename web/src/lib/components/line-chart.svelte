@@ -4,6 +4,7 @@
 <script lang="ts">
   import { formatNumber, formatSpan } from '$lib/format';
   import { roundUp, short } from '$lib/statistics';
+  import { locale, t, timeZone } from '$lib/i18n';
 
   type Props = {
     title: string;
@@ -35,12 +36,12 @@
   const days = $derived(step * points.length > 2 * 24 * 3600 * 1000);
   const seconds = $derived(step < 60_000);
   const tick = (time: number) =>
-    new Date(time).toLocaleString(
-      'en-GB',
-      days
+    new Date(time).toLocaleString(locale, {
+      timeZone,
+      ...(days
         ? { day: 'numeric', month: 'short' }
-        : { hour: '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined },
-    );
+        : { hour: '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined }),
+    });
 
   function look(event: PointerEvent & { currentTarget: HTMLElement }) {
     const { left, width } = event.currentTarget.getBoundingClientRect();
@@ -81,7 +82,7 @@
       aria-valuenow={chosen ?? Math.max(points.length - 1, 0)}
       aria-valuetext={point
         ? `${formatSpan(point.time, step)}: ${formatNumber(point.value)}`
-        : 'Use the arrow keys to read each point'}
+        : t('Use the arrow keys to read each point')}
       class="relative h-40 cursor-crosshair touch-pan-y"
       onpointermove={look}
       onpointerdown={look}

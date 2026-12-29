@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::task::AbortHandle;
 
+use super::chat::Chats;
 use super::check::{self, Ground, check, check_next, check_ready, is_setting, named};
 use super::look::{Desk, Look};
 use super::mask::{Masked, Safe};
@@ -23,7 +24,7 @@ use super::tasks::Tasks;
 use super::{FIRST, collect, may_ask, prompt};
 use crate::Status;
 use crate::access::{Caller, Who};
-use crate::manager::{RECENT, Refusal};
+use crate::manager::{RECENT, Refusal, next_day};
 use crate::store::{DAY, Event, GroupKey, StoredAdvice, now};
 
 type Outcome<T> = Result<T, Refusal>;
@@ -79,6 +80,7 @@ impl About {
 /// Questions that are being answered, one for each person, and the last one that went wrong.
 #[derive(Default)]
 pub(crate) struct Advisor {
+    pub(super) chats: Chats,
     running: Mutex<HashMap<String, Running>>,
     /// A server that pretends to be every provider.
     #[cfg(test)]
@@ -112,7 +114,7 @@ struct Done {
     model: Option<String>,
 }
 
-fn key_of(caller: &Caller) -> String {
+pub(super) fn key_of(caller: &Caller) -> String {
     match &caller.who {
         Who::User { id, .. } => format!("user {id}"),
         Who::Token { hash } => format!("token {hash:?}"),
@@ -203,7 +205,7 @@ pub(super) async fn active(status: &Status) -> Outcome<AdvisorConfig> {
     Ok(config)
 }
 
-async fn account(status: &Status, config: &AdvisorConfig) -> Outcome<Account> {
+pub(super) async fn account(status: &Status, config: &AdvisorConfig) -> Outcome<Account> {
     let missing = || Refusal::Unavailable("the AI Advisor is not set up completely".into());
     let provider = config.provider.ok_or_else(missing)?;
     let file = config.api_key_file.as_ref().ok_or_else(missing)?;
@@ -320,9 +322,10 @@ pub(super) async fn start(
             status.advisor.release(&person);
             other?;
             return Err(Refusal::Throttled(format!(
-                "all {} questions of today were asked. More can be asked from 00:00 UTC, or an \
-                 admin can raise the limit",
-                config.questions_per_day
+                "all {} questions of today were asked. More can be asked from {}, or an admin \
+                 can raise the limit",
+                config.questions_per_day,
+                next_day()
             )));
         }
     }

@@ -345,6 +345,277 @@
         }
       }
     },
+    "/api/v1/advisor/chat-preview": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "What would be sent of a message to the AI chat, masked. Sends nothing.",
+        "operationId": "preview_chat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatPreview"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/chats": {
+      "get": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Conversations of the caller with the AI chat, the newest first. Nobody can see those of others.",
+        "operationId": "chats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChatSummary"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Starts a conversation. The answer comes later, see `/api/v1/advisor/chats/{id}`.",
+        "operationId": "start_chat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chat"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/chats/{id}": {
+      "get": {
+        "tags": [
+          "advisor"
+        ],
+        "operationId": "read_chat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chat"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Sends the next message of a conversation. All of it is sent again, masked.",
+        "operationId": "continue_chat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chat"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/chats/{id}/delete": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Deletes a conversation of the caller from this server. The company may keep what it received.",
+        "operationId": "delete_chat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/chats/{id}/stop": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Ends the answer to the last message. Nothing more is sent.",
+        "operationId": "stop_chat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chat"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/advisor/events/{id}": {
       "get": {
         "tags": [
@@ -2821,13 +3092,21 @@
             }
           },
           {
-            "name": "utc_offset",
+            "name": "time_zone",
             "in": "query",
-            "description": "Times are written for this distance from UTC, in minutes.",
+            "description": "Times are written for this time zone, such as `Asia/Jakarta` or `+07:00`. UTC when absent.",
             "required": false,
             "schema": {
-              "type": "integer",
-              "format": "int32"
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "`en`, `id`, `zh`, `ru`, or `hi`. English when absent.",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -4777,6 +5056,17 @@
             "type": "boolean",
             "description": "Agrees that data goes to this company."
           },
+          "chat": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChatChange",
+                "description": "The AI chat. It stays as it is when this is absent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "dry_run": {
             "type": "boolean",
             "description": "Only show what would change."
@@ -4844,9 +5134,13 @@
           "questions_left",
           "viewers_may_ask",
           "send_marked_values",
+          "chat",
           "providers"
         ],
         "properties": {
+          "chat": {
+            "$ref": "#/components/schemas/ChatState"
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -6265,6 +6559,348 @@
               "null"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "Chat": {
+        "type": "object",
+        "description": "A conversation. It belongs to one person.",
+        "required": [
+          "id",
+          "title",
+          "state",
+          "started",
+          "ends",
+          "room",
+          "messages",
+          "names"
+        ],
+        "properties": {
+          "ends": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it can no longer be continued."
+          },
+          "id": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "description": "The oldest first."
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnownAs"
+            },
+            "description": "Who is who in the facts. Never sent."
+          },
+          "room": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Messages that still fit.",
+            "minimum": 0
+          },
+          "started": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "type": "string",
+            "description": "`open`, `full` or `ended`."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ChatChange": {
+        "type": "object",
+        "required": [
+          "mode",
+          "messages_per_day",
+          "messages_per_person",
+          "keep_days"
+        ],
+        "properties": {
+          "keep_days": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "messages_per_day": {
+            "type": "integer",
+            "format": "int32",
+            "description": "For everyone together.",
+            "minimum": 0
+          },
+          "messages_per_person": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ChatMode"
+          }
+        }
+      },
+      "ChatMessage": {
+        "type": "object",
+        "description": "What a person wrote, and the answer.",
+        "required": [
+          "number",
+          "time",
+          "text",
+          "sent",
+          "state",
+          "looked",
+          "facts",
+          "answer",
+          "provider",
+          "model",
+          "tested"
+        ],
+        "properties": {
+          "answer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatPart"
+            }
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What went wrong and what to do, when it failed."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "description": "What was sent for this message, masked. The numbers go on during a conversation."
+          },
+          "looked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the model looked at for this message."
+          },
+          "model": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Counted from 1.",
+            "minimum": 0
+          },
+          "provider": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "string",
+            "description": "The same as it was sent. For people who may only see some applications, it does not show which\nwords are names of something else, but those were replaced too."
+          },
+          "state": {
+            "type": "string",
+            "description": "`thinking`, `done`, `failed` or `stopped`."
+          },
+          "tested": {
+            "type": "boolean",
+            "description": "Whether this model passed the tests of the plan."
+          },
+          "text": {
+            "type": "string",
+            "description": "What the person wrote. Passwords and the like were not stored."
+          },
+          "time": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ChatMode": {
+        "type": "string",
+        "description": "What the AI chat may do. It is a choice of its own, also when the Advisor is on.",
+        "enum": [
+          "off",
+          "look"
+        ]
+      },
+      "ChatPart": {
+        "type": "object",
+        "description": "A part of an answer. Always plain text, without links.",
+        "required": [
+          "kind",
+          "text",
+          "facts"
+        ],
+        "properties": {
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "The numbers of the facts it is based on."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`found`: facts show it. `guess`: the model suspects it. `general`: what is true everywhere,\nnot only on this server. `advice`: what a person could do."
+          },
+          "text": {
+            "type": "string"
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Numbers in the text that are not in those facts. The model may have counted them itself."
+          }
+        }
+      },
+      "ChatPreview": {
+        "type": "object",
+        "description": "What would be sent of a message. Nothing was sent.",
+        "required": [
+          "sent",
+          "names"
+        ],
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnownAs"
+            },
+            "description": "Who is who. Never sent."
+          },
+          "sent": {
+            "type": "string"
+          }
+        }
+      },
+      "ChatPreviewRequest": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "chat": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The conversation that the message would be a part of."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChatRequest": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "At most 2,000 characters."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChatState": {
+        "type": "object",
+        "description": "Whether someone can chat, and what the limits are.",
+        "required": [
+          "on",
+          "mode",
+          "may_chat",
+          "messages_per_day",
+          "messages_per_person",
+          "messages_left",
+          "keep_days"
+        ],
+        "properties": {
+          "keep_days": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "may_chat": {
+            "type": "boolean",
+            "description": "Whether the person who asks this may chat."
+          },
+          "messages_left": {
+            "type": "integer",
+            "format": "int32",
+            "description": "For the person who asks this, until midnight, UTC.",
+            "minimum": 0
+          },
+          "messages_per_day": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "messages_per_person": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ChatMode"
+          },
+          "on": {
+            "type": "boolean",
+            "description": "Whether it works: it is turned on, and so is the Advisor."
+          }
+        }
+      },
+      "ChatSummary": {
+        "type": "object",
+        "description": "A conversation in a list.",
+        "required": [
+          "id",
+          "title",
+          "state",
+          "started",
+          "last",
+          "messages"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "last": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "started": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "type": "string",
+            "description": "`open`; `full` after the last message that fits; `ended` after 24 hours; or `locked` when it\nused something that this person may no longer see."
+          },
+          "title": {
+            "type": "string",
+            "description": "The beginning of the first message. Empty when it is locked."
           }
         }
       },

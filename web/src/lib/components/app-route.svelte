@@ -4,6 +4,7 @@
   import AppWindow from '@lucide/svelte/icons/app-window';
   import Shield from '@lucide/svelte/icons/shield';
   import Users from '@lucide/svelte/icons/users';
+  import { t } from '$lib/i18n';
 
   type Props = {
     domains: string[];
@@ -15,21 +16,21 @@
   };
   let { domains, upstreams, https, mode, behind = false }: Props = $props();
   const does: Record<string, string> = {
-    block: 'Blocks attacks',
-    detect: 'Records attacks, blocks nothing',
-    off: 'Passes everything on',
+    block: t('Blocks attacks'),
+    detect: t('Records attacks, blocks nothing'),
+    off: t('Passes everything on'),
   };
   const stops = $derived([
     {
       icon: Users,
-      title: 'Visitor',
-      text: domains.map((name) => `${https ? 'https' : 'http'}://${name}`).join(', ') || 'Your domain',
+      title: t('Visitor'),
+      text: domains.map((name) => `${https ? 'https' : 'http'}://${name}`).join(', ') || t('Your domain'),
     },
     { icon: Shield, title: 'Rakitra WAF', text: does[mode] ?? mode },
     {
       icon: AppWindow,
-      title: 'Your application',
-      text: upstreams.filter(Boolean).join(', ') || 'Its address',
+      title: t('Your application'),
+      text: upstreams.filter(Boolean).join(', ') || t('Its address'),
     },
   ]);
 </script>
@@ -51,7 +52,7 @@
       <div class="min-w-0">
         <p class="font-semibold">{title}</p>
         <p class="wrap-anywhere text-muted-foreground">{text}</p>
-        {#if index === 0 && behind}<p class="text-muted-foreground">Through your CDN or proxy</p>{/if}
+        {#if index === 0 && behind}<p class="text-muted-foreground">{t('Through your CDN or proxy')}</p>{/if}
       </div>
     </li>
   {/each}

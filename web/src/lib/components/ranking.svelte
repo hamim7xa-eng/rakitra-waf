@@ -4,6 +4,7 @@
   import Card from '$lib/components/ui/card.svelte';
   import { formatNumber } from '$lib/format';
   import { router } from '$lib/router.svelte';
+  import { t } from '$lib/i18n';
 
   type Item = { key: string; name: string; note?: string; count: number; path?: string };
   type Props = {
@@ -19,7 +20,7 @@
     items,
     code = false,
     series = 2,
-    empty = 'Nothing in this period.',
+    empty = t('Nothing in this period.'),
   }: Props = $props();
   const most = $derived(Math.max(1, ...items.map((item) => item.count)));
 </script>

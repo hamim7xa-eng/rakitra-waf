@@ -4,6 +4,7 @@
   import Check from '@lucide/svelte/icons/check';
   import CheckBox from '$lib/components/ui/check.svelte';
   import Field from '$lib/components/ui/field.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = {
     /** For example "password". */
@@ -25,8 +26,8 @@
   let shown = $state(false);
   const type = $derived(shown ? 'text' : 'password');
   const rules = $derived([
-    { text: '12 characters or more', met: [...value].length >= 12 },
-    { text: `Both ${kind}s match`, met: value !== '' && value === repeated },
+    { text: t('12 characters or more'), met: [...value].length >= 12 },
+    { text: kind === 'password' ? t('Both passwords match') : t('Both passphrases match'), met: value !== '' && value === repeated },
   ]);
 
   $effect(() => {
@@ -39,7 +40,7 @@
 </script>
 
 <div class="max-w-md space-y-4">
-  <Field label="New {kind}" {hint}>
+  <Field label={kind === 'password' ? t('New password') : t('New passphrase')} {hint}>
     {#snippet control(id)}
       <input
         {id}
@@ -55,7 +56,7 @@
       />
     {/snippet}
   </Field>
-  <Field label="Repeat new {kind}">
+  <Field label={kind === 'password' ? t('Repeat new password') : t('Repeat new passphrase')}>
     {#snippet control(id)}
       <input
         {id}
@@ -70,7 +71,7 @@
       />
     {/snippet}
   </Field>
-  <CheckBox label="Show the {kind}" bind:checked={shown} />
+  <CheckBox label={kind === 'password' ? t('Show the password') : t('Show the passphrase')} bind:checked={shown} />
   <ul class="space-y-1.5">
     {#each rules as { text, met } (text)}
       <li class={['flex items-center gap-2', met ? 'text-success' : 'text-muted-foreground']}>
@@ -78,7 +79,7 @@
           {#if met}<Check class="size-3" aria-hidden="true" />{/if}
         </span>
         {text}
-        {#if met}<span class="sr-only">(done)</span>{/if}
+        {#if met}<span class="sr-only">{t('(done)')}</span>{/if}
       </li>
     {/each}
   </ul>

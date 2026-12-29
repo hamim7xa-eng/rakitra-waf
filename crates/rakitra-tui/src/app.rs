@@ -2,6 +2,7 @@
 //! The stack of screens, and what is the same everywhere.
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use rakitra_client::text::zone_offset;
 use rakitra_client::{ClientError, Health, Identity, RuleSummary, Servers, Target, Url};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -467,7 +468,9 @@ impl App {
             }
             (Some(remote), _) => format!("  {} ", remote.url),
         };
-        let right = Line::from(vec![state, theme.span(user, Tone::Muted)]);
+        // All times on the screen are for this time zone.
+        let zone = theme.span(format!("  {}", zone_offset()), Tone::Muted);
+        let right = Line::from(vec![state, zone, theme.span(user, Tone::Muted)]);
         let width = u16::try_from(right.width()).unwrap_or(area.width);
         // A long name must not cover the name of the program.
         let width = width.min(area.width.saturating_sub(14));
