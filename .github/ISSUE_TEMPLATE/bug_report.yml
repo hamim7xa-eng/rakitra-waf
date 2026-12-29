@@ -1,0 +1,54 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping. **This page is public**: remove domains, IP addresses, tokens, and personal data first.
+
+        Is it a security problem, or an attack that gets through? [Report it in private](https://github.com/rakitra-apps/rakitra-waf/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we repeat it?
+      placeholder: |
+        1. Add an application with ...
+        2. Send ...
+        3. See ...
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `rakitra-waf --version`, or the commit when you built it yourself.
+    validations: { required: true }
+  - type: dropdown
+    id: installed
+    attributes:
+      label: How did you install it?
+      options: [Linux package (.deb or .rpm), Offline package, Docker, Kubernetes, From source]
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options: [Web panel, Command line, Terminal interface (TUI), HTTP API, Proxy or detection, Installation or update, Documentation]
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Ubuntu 24.04, x86-64
+  - type: textarea
+    id: logs
+    attributes:
+      label: Configuration and logs
+      description: Only the parts that matter, without secrets. This is shown as code.
+      render: text

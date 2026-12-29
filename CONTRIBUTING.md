@@ -2,6 +2,8 @@
 
 These rules apply to every change, including changes by maintainers. They are checked by Git hooks and a script on your machine, and by CI for every release.
 
+Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Set up
 
 ```sh

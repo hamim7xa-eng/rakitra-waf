@@ -18,6 +18,8 @@ How decisions are made in Rakitra WAF, and who makes them.
 
 [CODEOWNERS](.github/CODEOWNERS) says who is asked to review a change.
 
+The maintainers also handle reports about the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Decisions
 
 - **Small changes**, such as fixes and documentation, are decided in the pull request.
