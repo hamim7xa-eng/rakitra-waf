@@ -9,6 +9,7 @@ mod backup;
 mod cluster;
 mod connect;
 mod data;
+mod incidents;
 mod integrations;
 mod manage;
 mod protocols;
@@ -117,6 +118,11 @@ pub enum Command {
     Events {
         #[command(subcommand)]
         command: EventsCommand,
+    },
+    /// See attack chains, and make reports of them
+    Incident {
+        #[command(subcommand)]
+        command: incidents::IncidentCommand,
     },
     /// See request counts, attacks, and latency over time
     Stats(StatisticsArgs),
@@ -262,6 +268,7 @@ pub fn execute(command: &Command) -> Result<bool> {
         Command::Rule { command } => rules::execute(command),
         Command::Access { command } => access::execute(command),
         Command::Events { command } => manage::events(command),
+        Command::Incident { command } => incidents::execute(command),
         Command::Stats(arguments) => statistics::statistics(arguments),
         Command::FalsePositive { command } => manage::false_positives(command),
         Command::Exception { command } => manage::exceptions(command),

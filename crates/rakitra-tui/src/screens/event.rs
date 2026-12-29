@@ -15,6 +15,7 @@ use super::advice::AdviceView;
 use super::app::AppView;
 use super::events::EventTable;
 use super::exceptions::exception_form;
+use super::incidents::IncidentView;
 use super::rules::RuleView;
 use super::{ACCESS, tab_line};
 use crate::review::Review;
@@ -305,6 +306,7 @@ impl Screen for EventView {
             ("a", "an attack"),
             ("b", "block IP"),
             ("i", "AI Advisor"),
+            ("n", "incident"),
             ("Tab", "tab"),
             ("F", "report as mistake"),
             ("c", "curl command"),
@@ -362,6 +364,10 @@ impl Screen for EventView {
             KeyCode::Char('e') if !event.rules.is_empty() => let_through(cx, event),
             KeyCode::Char('i') if !event.rules.is_empty() => cx.push(AdviceView::new(&event.id)),
             KeyCode::Char('b') => block(cx, event),
+            KeyCode::Char('n') => match &event.incident {
+                Some(id) => cx.push(IncidentView::new(id)),
+                None => cx.say(Tone::Attention, "This event belongs to no incident."),
+            },
             KeyCode::Char('c') => match &detail.request {
                 Some(request) => {
                     let command = curl(request);

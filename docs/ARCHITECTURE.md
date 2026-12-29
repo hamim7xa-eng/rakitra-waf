@@ -141,6 +141,16 @@ The audit log is in SQLite. Triggers refuse changes, and refuse deleting entries
 - `mask.rs` is the only file that can make a `Safe` or a `Masked`. New code can only send data through it, so forgetting to mask does not compile.
 - What is not known to be harmless is replaced by its kind. A new kind of value has to be allowed there, not forbidden.
 
+## Incidents and reports
+
+An incident is a group of events of one visitor ([plan](AI-ASSISTANT.md)). An IPv6 visitor is a `/64` network.
+
+- `manager/incidents.rs` runs beside the proxy. Every second it looks for stored events that belong to no incident yet (`events.stage IS NULL`), so requests and the storage of events never wait for it. After a restart it goes on where it stopped.
+- `Meanings` decides the stage of an event from its rules. A new detector needs a stage there. CRS rules go by their number.
+- `store/incidents.rs` keeps the counts per application and stage. The level is calculated from the counts that a person may see, so nobody can tell from it that there is more.
+- With several servers and PostgreSQL, a lock lets one of them group at a time.
+- `report/story.rs` has all the words of a report and makes one document of it. `pdf.rs`, `html.rs`, and `markdown.rs` only write that document down. Reports are made when someone asks, and are not stored. What a visitor sent is escaped, and the HTML file has no scripts and loads nothing.
+
 ## Terminal interface
 
 `rakitra-tui` uses the same API as the CLI, over the Unix socket or remote access. The audit log records it as `tui`, from the `x-rakitra-waf-interface` header.

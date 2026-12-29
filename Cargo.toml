@@ -55,6 +55,8 @@ openssl = { version = "0.10", features = ["vendored"] }
 # 0.9.1 fixes a panic with Tokio 1.54+; do not go below it (BRD 11.1).
 prost = "0.14"
 pingora = { version = "0.9.1", default-features = false, features = ["proxy", "lb", "openssl"] }
+# Writes the PDF of an incident report.
+pdf-writer = "0.16"
 qrcode = { version = "0.15", default-features = false }
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 regex = "1.13"

@@ -6,6 +6,7 @@ mod advisor;
 mod backup;
 mod connect;
 mod data;
+mod incidents;
 mod integrations;
 mod servers;
 mod statistics;
@@ -26,6 +27,7 @@ pub use advisor::*;
 pub use backup::*;
 pub use connect::{Credential, Remote, Target, Url};
 pub use data::*;
+pub use incidents::*;
 pub use integrations::*;
 pub use servers::{Known, Servers};
 pub use statistics::*;
@@ -386,6 +388,7 @@ impl<'a> Client<'a> {
             ("client", &query.client),
             ("country", &query.country),
             ("action", &query.action),
+            ("incident", &query.incident),
         ];
         let text = text.map(|(name, value)| (name, value.clone()));
         let hours = (
@@ -531,6 +534,33 @@ impl<'a> Client<'a> {
 
     pub async fn events(&self, query: &EventQuery) -> Result<Vec<Event>, ClientError> {
         self.post("/api/v1/events/search", query).await
+    }
+
+    /// Attack chains, the most serious first.
+    pub async fn incidents(&self, query: &IncidentQuery) -> Result<Vec<Incident>, ClientError> {
+        self.post("/api/v1/incidents/search", query).await
+    }
+
+    pub async fn incident(&self, id: &str) -> Result<IncidentDetail, ClientError> {
+        self.get(&format!("/api/v1/incidents/{}", segment(id)))
+            .await
+    }
+
+    /// Passes a report to `take`. `format` is `pdf`, `html`, or `md`.
+    pub async fn incident_report(
+        &self,
+        id: &str,
+        format: &str,
+        utc_offset: i32,
+        take: impl FnMut(&[u8]) -> std::io::Result<()>,
+    ) -> Result<(), ClientError> {
+        let path = format!("/api/v1/incidents/{}/report", segment(id));
+        let query = [
+            ("format", Some(format.to_owned())),
+            ("utc_offset", Some(utc_offset.to_string())),
+        ];
+        let path = with_query(&path, query.into_iter());
+        self.download(&path, take).await.map(|_| ())
     }
 
     pub async fn statistics(&self, query: &StatisticsQuery) -> Result<Statistics, ClientError> {

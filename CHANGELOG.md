@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
+- Incidents: suspicious requests of one visitor are put together, so that you see how far an attack went, from looking around to leaking data. Under Activity in the panel and TUI, and with `rakitra-waf incident list` and `incident show`. They are made with fixed rules, without AI, and never block anything by themselves. The database is upgraded, and events from before the upgrade are included.
+- Reports of an incident as PDF, HTML, or Markdown, in plain English, with what to do now (`rakitra-waf incident report ID --output report.pdf`).
+- `--incident` for `events list` and `events export`.
 - AI Advisor: "Was this a real visitor?" on an event and in "Blocked by mistake?". A language model of OpenAI, Anthropic, Google Cloud, or DeepSeek explains what it thinks, with your own API key. It is off by default, sensitive data is masked before it leaves the server, and it cannot change anything. `deepseek-flash` was measured with made-up cases ([results](docs/AI-ADVISOR.md#results)). The database is upgraded, and a copy of the old one is kept.
 - "What should I do first?" on Home and the security check, with `rakitra-waf advisor next`, and with `i` in the TUI. The AI Advisor puts open tasks in order and says why. Rakitra WAF makes the list of tasks and decides what is urgent.
 - "Can this rule start to block?" on "Ready to block?", with `rakitra-waf advisor ready RULE` or `--app NAME`, and with `i` in the TUI. The AI Advisor reads what a rule found and says whether real visitors would be stopped. It can only be more careful than the page itself.
@@ -108,6 +111,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Fixed
 
+- Answers of the AI Advisor about rules and applications lost what they were about at every restart, because two upgrades of the SQLite database ran again each time.
 - People who may read answers of the AI Advisor but not ask saw every task of "What should I do first?" as "Done".
 - On macOS, connections to other services, such as notifications and the AI Advisor, failed because the certificates of the system were not found.
 - The page of an event did not open when a rule matched the very beginning of a long value.

@@ -13,6 +13,7 @@ mod certificates;
 mod cluster;
 mod data;
 mod harness;
+mod incidents;
 mod inspection;
 mod integrations;
 mod protocols;

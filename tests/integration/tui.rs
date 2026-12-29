@@ -21,7 +21,7 @@ pub struct Tty {
 }
 
 impl Tty {
-    fn open(waf: &Waf, columns: u16, environment: &str) -> Self {
+    pub fn open(waf: &Waf, columns: u16, environment: &str) -> Self {
         let socket = waf.socket().display().to_string();
         Self::run(
             columns,
@@ -320,7 +320,7 @@ fn chooses_own_dates_for_the_statistics_and_exports_them() {
     }));
     let mut tty = Tty::open(&waf, 80, "");
     tty.sees("● Online");
-    tty.press("3\t\t\t", "< 24 hours >");
+    tty.press("3\t\t\t\t", "< 24 hours >");
     tty.press("d", "Choose dates");
     tty.press(&format!("2000-02-30{DOWN}2000-03-01\r"), "not a date");
     tty.press(ESC, "[p] period");

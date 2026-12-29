@@ -102,6 +102,7 @@ impl Events {
             client,
             country,
             action,
+            incident,
             since_hours,
             ..
         } = &self.used;
@@ -114,6 +115,7 @@ impl Events {
             rule.clone(),
             client.clone(),
             country.clone(),
+            incident.clone(),
             since_hours.map(|hours| {
                 let known = super::PERIODS.iter();
                 let mut known = known.filter(|(value, _)| *value == hours.to_string());

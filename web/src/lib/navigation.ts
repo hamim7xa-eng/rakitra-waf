@@ -70,6 +70,12 @@ export const navigation: Section[] = [
         load: () => import("../pages/event.svelte"),
       },
       {
+        path: "/activity/incidents",
+        label: "Incidents",
+        scope: "events:read",
+        load: () => import("../pages/incidents.svelte"),
+      },
+      {
         path: "/activity/false-positive",
         label: "Blocked by mistake?",
         scope: "events:read",
@@ -88,6 +94,12 @@ export const navigation: Section[] = [
         load: () => import("../pages/statistics.svelte"),
       },
     ],
+    detail: {
+      path: "/activity/incidents/",
+      label: "Incidents",
+      scope: "events:read",
+      load: () => import("../pages/incident-detail.svelte"),
+    },
   },
   {
     path: "/protection",

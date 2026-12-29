@@ -78,6 +78,9 @@ pub struct Filter {
     country: Option<String>,
     #[arg(long)]
     action: Option<ActionName>,
+    /// Only events of this incident, e.g. INC-7F3A-91C2-04BD
+    #[arg(long)]
+    incident: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -94,6 +97,7 @@ impl Filter {
             category: self.category.clone(),
             client: self.client.clone(),
             country: self.country.clone(),
+            incident: self.incident.clone(),
             action: self.action.map(|action| {
                 match action {
                     ActionName::Blocked => "blocked",

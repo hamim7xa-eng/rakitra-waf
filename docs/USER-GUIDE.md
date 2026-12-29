@@ -301,6 +301,33 @@ If the flagged request really was an attack, mark it so it leaves the false posi
 rakitra-waf false-positive dismiss RKT-7F3A-91C2
 ```
 
+### See a whole attack
+
+**Activity, Incidents** puts the suspicious requests of one visitor together. You see how far that visitor went:
+
+1. Looking around
+2. Trying to sign in
+3. Attacking
+4. Planting a program
+5. Leaking data
+
+An incident ends after 30 quiet minutes, or after 24 hours. It is critical or high when something serious was not blocked. Nothing is blocked because of an incident: you decide that.
+
+```sh
+rakitra-waf incident list --level high --since 7d
+rakitra-waf incident show INC-7F3A-91C2-04BD
+rakitra-waf incident report INC-7F3A-91C2-04BD --output report.pdf --utc-offset +07:00
+```
+
+A report explains the incident in plain English for people who do not use Rakitra WAF: what happened, what it means, and what to do now. End the file name with `.pdf`, `.html`, or `.md`. It contains visitor IP addresses, so share it only with people who may see them.
+
+Keep in mind:
+
+- "Not blocked" means that the request reached your application. Rakitra WAF cannot see whether the attack worked.
+- People who share an IP can become one incident, and an attacker who changes IP becomes several.
+- Your own rules count as "Other", because their stage is not known.
+- PDF files only have Western European letters. Others become `?`. HTML and Markdown have all letters.
+
 ### Ask the AI Advisor
 
 A language model can look at an event and say whether it was probably an attack or a real visitor, why, and what to do next. It only gives advice: it cannot change anything, and you decide. It is off until an administrator turns it on.

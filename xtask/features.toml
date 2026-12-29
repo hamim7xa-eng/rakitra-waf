@@ -361,6 +361,18 @@ evidence = [
     "crates/rakitra-control/src/advisor/ask_tests.rs#answers_with_what_was_looked_up",
 ]
 
+[items.EZ-14]
+title = "Incidents: attack chains, and reports of them"
+milestone = "M7"
+status = "in_progress"
+evidence = [
+    "tests/integration/incidents.rs#an_attack_becomes_a_chain_with_reports",
+    "tests/integration/incidents.rs#people_only_see_incidents_of_their_applications",
+    "tests/integration/incidents.rs#opens_an_incident_and_makes_a_report_in_the_tui",
+    "crates/rakitra-control/src/store/tests.rs#events_of_a_visitor_become_one_incident",
+    "crates/rakitra-control/src/store/tests.rs#an_incident_ends_after_silence_or_a_day",
+]
+
 [items.OP-01]
 title = "One command install (binary or Docker Compose)"
 milestone = "M4"

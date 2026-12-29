@@ -343,6 +343,9 @@ async fn upgrades_an_older_database() {
          DROP TABLE sessions; DROP TABLE tokens; DROP TABLE audit; DROP TABLE pauses;
          DROP TABLE access_entries; DROP TABLE statistics;
          DROP TABLE breakdowns; DROP TABLE sketches; DROP TABLE advice; DROP TABLE advice_days;
+         DROP TABLE incident_stages; DROP TABLE incidents; DROP INDEX events_incident;
+         DROP INDEX events_new; ALTER TABLE events DROP COLUMN incident;
+         ALTER TABLE events DROP COLUMN stage;
          PRAGMA user_version = 1",
     )
     .execute(&store.pool)
@@ -366,6 +369,9 @@ async fn people_of_an_older_database_keep_all_applications() {
     sqlx::raw_sql(
         "ALTER TABLE users DROP COLUMN apps; ALTER TABLE invitations DROP COLUMN apps;
          DROP TABLE advice; DROP TABLE advice_days;
+         DROP TABLE incident_stages; DROP TABLE incidents; DROP INDEX events_incident;
+         DROP INDEX events_new; ALTER TABLE events DROP COLUMN incident;
+         ALTER TABLE events DROP COLUMN stage;
          INSERT INTO invitations (hash, email, role, expires)
          VALUES (x'01', 'old@shop.test', 'viewer', 9000000000000);
          PRAGMA user_version = 6",
@@ -642,4 +648,226 @@ async fn compares_an_event_with_similar_ones() {
     assert_eq!(ordinary(&[]).await, (2, 2));
     assert_eq!(ordinary(&["shop".into()]).await, (2, 1));
     assert_eq!(ordinary(&["blog".into()]).await, (0, 1));
+}
+
+/// Databases of version 10 were marked as version 8, so two upgrades ran again on every start and
+/// removed what they had just added.
+#[tokio::test]
+async fn opening_again_changes_nothing() {
+    // About the SQLite file.
+    if std::env::var_os("RAKITRA_WAF_TEST_POSTGRES").is_some() {
+        return;
+    }
+    let directory = Directory::new();
+    let store = directory.open().await;
+    add(&store, vec![entry(now(), "1.1.1.1", "xss-001")]).await;
+    group(&store).await;
+    let version = "PRAGMA user_version";
+    let marked: i64 = sqlx::query_scalar(version)
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    assert_eq!(marked, SCHEMA_VERSION);
+    // As the older program left it: version 10, but marked as 8.
+    let shape = "SELECT group_concat(name) FROM pragma_table_info('advice')";
+    let columns: String = sqlx::query_scalar(shape)
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    assert!(columns.contains("about"), "{columns}");
+    sqlx::raw_sql(
+        "DROP TABLE incident_stages; DROP TABLE incidents; DROP INDEX events_incident;
+         DROP INDEX events_new; ALTER TABLE events DROP COLUMN incident;
+         ALTER TABLE events DROP COLUMN stage;
+         INSERT INTO advice (id, time, person, provider, model, question, scopes, apps, content,
+                             about)
+         VALUES ('a', 1, 'x', 'x', 'x', 'x', '[]', '[]', '{}', 'rule');
+         PRAGMA user_version = 8",
+    )
+    .execute(&store.pool)
+    .await
+    .unwrap();
+    store.close().await;
+    for _ in 0..2 {
+        let store = directory.open().await;
+        let about: String = sqlx::query_scalar("SELECT about FROM advice")
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+        assert_eq!(about, "rule");
+        // Events from before the upgrade are put into incidents as well.
+        group(&store).await;
+        assert_eq!(all_incidents(&store, &[]).await.len(), 1);
+        store.close().await;
+    }
+}
+
+/// The rules in these tests are named after their stage.
+async fn group(store: &Store) {
+    let stage_of = |rules: &[String]| {
+        let stages = rules.iter().map(|rule| match &**rule {
+            "scan" => 1,
+            "login" => 2,
+            "shell" => 4,
+            "own" => 0,
+            _ => 3,
+        });
+        stages.max().unwrap_or(0)
+    };
+    while store.group_events(stage_of).await.unwrap() {}
+    assert!(!store.has_fresh_events().await.unwrap());
+}
+
+async fn all_incidents(store: &Store, apps: &[&str]) -> Vec<StoredIncident> {
+    let filter = IncidentFilter {
+        apps: apps.iter().map(|app| (*app).into()).collect(),
+        limit: 100,
+        ..IncidentFilter::default()
+    };
+    store.incidents(&filter).await.unwrap()
+}
+
+fn seen(time: i64, client: &str, app: &str, rule: &str, blocked: bool) -> NewEntry {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let mut entry = entry(time, client, rule);
+    entry.app = app.into();
+    let event = entry.event.as_mut().unwrap();
+    event.blocked = blocked;
+    event.code = format!("RKT-{:04}", NEXT.fetch_add(1, Ordering::Relaxed));
+    entry
+}
+
+#[tokio::test]
+async fn events_of_a_visitor_become_one_incident() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let start = now() - 5 * HOUR;
+    let at = |minutes: i64| start + minutes * MINUTE;
+    let chain = vec![
+        seen(at(0), "1.1.1.1", "shop", "scan", true),
+        seen(at(1), "2.2.2.2", "shop", "scan", true),
+        seen(at(30), "1.1.1.1", "shop", "scan", true),
+        seen(at(31), "1.1.1.1", "blog", "sqli-001", false),
+    ];
+    add(&store, chain).await;
+    group(&store).await;
+    // It goes on in a later round.
+    add(&store, vec![seen(at(61), "1.1.1.1", "shop", "shell", true)]).await;
+    group(&store).await;
+
+    let found = all_incidents(&store, &[]).await;
+    let short = |found: &[StoredIncident]| -> Vec<(String, i64, usize)> {
+        let short = found.iter();
+        short
+            .map(|incident| {
+                (
+                    incident.client.clone(),
+                    incident.level,
+                    incident.stages.len(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        short(&found),
+        [("1.1.1.1".into(), 2, 3), ("2.2.2.2".into(), 0, 1)]
+    );
+    let scans = &found[0].stages[0];
+    assert_eq!((scans.events, scans.passed), (2, 0));
+    assert_eq!((scans.first, scans.last), (at(0), at(30)));
+
+    // Someone who may only see the shop does not learn that there is more.
+    let shop = all_incidents(&store, &["shop"]).await;
+    assert_eq!(
+        short(&shop),
+        [("1.1.1.1".into(), 1, 2), ("2.2.2.2".into(), 0, 1)]
+    );
+    assert_eq!(short(&all_incidents(&store, &["blog"]).await).len(), 1);
+    assert!(all_incidents(&store, &["other"]).await.is_empty());
+    let id = &found[0].id;
+    let moments = store.moments(id, &["blog".into()], 10).await.unwrap();
+    assert_eq!(moments.len(), 1);
+    assert_eq!(moments[0].rules, ["sqli-001"]);
+    assert_eq!(store.moments(id, &[], 10).await.unwrap().len(), 4);
+
+    let serious = IncidentFilter {
+        level: 2,
+        limit: 10,
+        ..IncidentFilter::default()
+    };
+    assert_eq!(store.incidents(&serious).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn an_incident_ends_after_silence_or_a_day() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let start = now() - 3 * DAY;
+    let mut entries = vec![
+        seen(start, "1.1.1.1", "shop", "scan", true),
+        seen(start + 31 * MINUTE, "1.1.1.1", "shop", "scan", true),
+    ];
+    // Every 20 minutes for 25 hours.
+    entries.extend((0..75).map(|number| {
+        seen(
+            start + number * 20 * MINUTE,
+            "3.3.3.3",
+            "shop",
+            "scan",
+            true,
+        )
+    }));
+    add(&store, entries).await;
+    group(&store).await;
+    let found = all_incidents(&store, &[]).await;
+    let of = |client: &str| -> Vec<u64> {
+        let found = found.iter().filter(|incident| incident.client == client);
+        found.map(|incident| incident.stages[0].events).collect()
+    };
+    assert_eq!(of("1.1.1.1"), [1, 1]);
+    let long = of("3.3.3.3");
+    assert_eq!((long.len(), long.iter().sum::<u64>()), (2, 75));
+}
+
+#[tokio::test]
+async fn an_ipv6_network_is_one_visitor() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let time = now() - HOUR;
+    let entries = ["2001:db8:1:2::1", "2001:db8:1:2:ffff::9", "2001:db8:1:3::1"];
+    let entries = entries.map(|client| seen(time, client, "shop", "scan", true));
+    add(&store, entries.into()).await;
+    group(&store).await;
+    assert_eq!(all_incidents(&store, &[]).await.len(), 2);
+    let filter = IncidentFilter {
+        client: Some("2001:db8:1:2::77".into()),
+        limit: 10,
+        ..IncidentFilter::default()
+    };
+    let found = store.incidents(&filter).await.unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].stages[0].events, 2);
+}
+
+#[tokio::test]
+async fn incidents_go_with_their_events() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let old = now() - 31 * DAY;
+    let entries = vec![
+        seen(old, "1.1.1.1", "shop", "scan", true),
+        seen(now(), "2.2.2.2", "shop", "scan", true),
+    ];
+    add(&store, entries).await;
+    group(&store).await;
+    assert_eq!(all_incidents(&store, &[]).await.len(), 2);
+    store.clean(&storage(1024)).await.unwrap();
+    let left = all_incidents(&store, &[]).await;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].client, "2.2.2.2");
+    let stages: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM incident_stages")
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    assert_eq!(stages, 1);
 }

@@ -1072,6 +1072,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attack chains, the most serious first. */
+        post: operations["incidents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What happened in an attack chain, step by step. */
+        get: operations["incident"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A report for people who do not use Rakitra WAF. */
+        get: operations["report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations": {
         parameters: {
             query?: never;
@@ -2600,6 +2651,8 @@ export interface components {
              * @example RKT-7F3A-91C2
              */
             id: string;
+            /** @description The attack chain it belongs to. Absent for a moment after it happened. */
+            incident?: string | null;
             method: string;
             /**
              * Format: int64
@@ -2652,6 +2705,11 @@ export interface components {
              * @default null
              */
             country: string | null;
+            /**
+             * @description Only events of this incident.
+             * @default null
+             */
+            incident: string | null;
             /**
              * Format: int32
              * @default null
@@ -2929,6 +2987,109 @@ export interface components {
             role?: string | null;
             /** @description For example `events:read`. */
             scopes: string[];
+        };
+        /**
+         * @description Suspicious requests of one visitor with short pauses between them. Only what the caller may see
+         *     is counted.
+         */
+        Incident: {
+            apps: string[];
+            /** Format: int32 */
+            asn?: number | null;
+            /** @description IP address, or the `/64` network of an IPv6 address. */
+            client: string;
+            country?: string | null;
+            /** Format: int64 */
+            events: number;
+            /** Format: int64 */
+            first: number;
+            /** @example INC-7F3A-91C2-04BD */
+            id: string;
+            /** Format: int64 */
+            last: number;
+            /** @description `critical`, `high`, `medium`, or `low`. */
+            level: string;
+            /**
+             * Format: int64
+             * @description Events that were only recorded. That does not mean that the attack worked.
+             */
+            not_blocked: number;
+            /** @description In the order of [`STAGES`]. Only those that were seen. */
+            stages: components["schemas"]["IncidentStage"][];
+        };
+        IncidentDetail: {
+            incident: components["schemas"]["Incident"];
+            /**
+             * Format: int64
+             * @description Events that are not in `steps`, because there are too many or they were deleted already.
+             */
+            left_out: number;
+            /** @description The oldest first. */
+            steps: components["schemas"]["IncidentStep"][];
+        };
+        IncidentQuery: {
+            /** @default null */
+            app: string | null;
+            /**
+             * @description IP address of the visitor.
+             * @default null
+             */
+            client: string | null;
+            /**
+             * @description Only this level and what is more serious: `critical`, `high`, `medium`, or `low`.
+             * @default null
+             */
+            level: string | null;
+            /**
+             * Format: int32
+             * @default null
+             */
+            limit: number | null;
+            /**
+             * Format: int32
+             * @description 7 days when absent.
+             * @default null
+             */
+            since_hours: number | null;
+        };
+        IncidentStage: {
+            /** Format: int64 */
+            events: number;
+            /** Format: int64 */
+            first: number;
+            /** Format: int64 */
+            last: number;
+            /** Format: int64 */
+            not_blocked: number;
+            /** @description `probe`, `sign_in`, `exploit`, `plant`, `leak`, or `other`. */
+            stage: string;
+        };
+        /** @description Events after each other that found the same thing. */
+        IncidentStep: {
+            /** @description `blocked` or `flagged`. */
+            action: string;
+            app: string;
+            /** @description Id of the first event. */
+            event: string;
+            /** Format: int64 */
+            events: number;
+            /** Format: int64 */
+            first: number;
+            /** Format: int64 */
+            last: number;
+            /** @description Method and path of the first one. */
+            method: string;
+            /**
+             * Format: int64
+             * @description How many different pages were asked for.
+             */
+            pages: number;
+            path: string;
+            /** @description Absent when the inspection failed. */
+            rule?: string | null;
+            stage: string;
+            /** @description What was found, in words. */
+            title: string;
         };
         IntegrationTest: {
             /** @description `telegram`, `discord`, `webhook` or `syslog`. */
@@ -5668,6 +5829,7 @@ export interface operations {
                 /** @description Two letters. */
                 country?: string;
                 action?: string;
+                incident?: string;
                 since_hours?: number;
             };
             header?: never;
@@ -6069,6 +6231,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    incidents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentQuery"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"][];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    incident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentDetail"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query?: {
+                /** @description `pdf`, `html`, or `md`. */
+                format?: string;
+                /** @description Times are written for this distance from UTC, in minutes. */
+                utc_offset?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
                 };
             };
         };

@@ -61,6 +61,8 @@ pub(crate) struct EventExport {
     #[param(required = false)]
     action: Option<String>,
     #[param(required = false)]
+    incident: Option<String>,
+    #[param(required = false)]
     since_hours: Option<u32>,
 }
 
@@ -141,6 +143,7 @@ pub(crate) async fn export_events(
         client: given(query.client),
         country: given(query.country),
         action: given(query.action),
+        incident: given(query.incident),
         since_hours: query.since_hours,
         after: None,
         limit: None,
@@ -161,6 +164,7 @@ pub(crate) async fn export_events(
         ("client", query.client.as_deref()),
         ("country", query.country.as_deref()),
         ("action", query.action.as_deref()),
+        ("incident", query.incident.as_deref()),
         ("since_hours", hours.as_deref()),
     ]);
     status

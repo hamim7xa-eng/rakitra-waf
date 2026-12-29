@@ -48,7 +48,7 @@
     ask(api.GET('/api/v1/statistics/audience', { params: { query: { hours: Number(period) } } })),
   );
   const events = new Resource(async () => {
-    const all = { action: null, app: null, category: null, client: null, country: null, rule: null, after: null };
+    const all = { action: null, app: null, category: null, client: null, incident: null, country: null, rule: null, after: null };
     const body = { ...all, since_hours: 24, limit: 6 };
     const list = await ask(api.POST('/api/v1/events/search', { body }));
     announce(list);

@@ -101,6 +101,8 @@ type EventFilter = {
   /** `blocked` or `flagged`. */
   action?: string;
   app?: string;
+  /** Id of an incident. */
+  incident?: string;
   hours?: number;
 };
 

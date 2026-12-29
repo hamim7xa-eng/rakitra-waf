@@ -260,7 +260,7 @@
               {#snippet action()}
                 <a href={eventsPath({ app: name })} class="link" onclick={router.follow}>View all</a>
               {/snippet}
-              {#await ask(api.POST( '/api/v1/events/search', { body: { app: name, rule: null, category: null, client: null, country: null, action: null, since_hours: null, after: null, limit: 10 } }, ))}
+              {#await ask(api.POST( '/api/v1/events/search', { body: { app: name, rule: null, category: null, client: null, incident: null, country: null, action: null, since_hours: null, after: null, limit: 10 } }, ))}
                 <p role="status" class="text-muted-foreground">Loading…</p>
               {:then events}
                 {#if events.length === 0}

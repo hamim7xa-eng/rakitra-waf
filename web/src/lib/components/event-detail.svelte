@@ -14,6 +14,7 @@
   import Load from '$lib/components/ui/load.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import { settingOf } from '$lib/events';
+  import { incidentPath } from '$lib/incidents';
   import { formatAway, formatExact } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
   import { router } from '$lib/router.svelte';
@@ -112,6 +113,13 @@
             </p>
             <CopyButton text={event.id} label="Copy" />
           </div>
+          {#if event.incident && !router.path.endsWith(event.incident)}
+            <p>
+              <a href={incidentPath(event.incident)} class="link" onclick={router.follow}>
+                See what else this visitor did
+              </a>
+            </p>
+          {/if}
         </div>
         {#if event.error}<Notice kind="warning">Inspection failed: {event.error}</Notice>{/if}
 

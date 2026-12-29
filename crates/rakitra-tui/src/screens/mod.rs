@@ -16,6 +16,7 @@ pub mod events;
 pub mod exceptions;
 pub mod history;
 pub mod home;
+pub mod incidents;
 pub mod integrations;
 pub mod packages;
 pub mod replay;
@@ -56,9 +57,10 @@ pub type Place = (usize, usize);
 pub const HOME: Place = (0, 0);
 pub const APPS: Place = (1, 0);
 pub const EVENTS: Place = (2, 0);
-pub const FALSE_POSITIVES: Place = (2, 1);
-pub const EXCEPTIONS: Place = (2, 2);
-pub const STATISTICS: Place = (2, 3);
+pub const INCIDENTS: Place = (2, 1);
+pub const FALSE_POSITIVES: Place = (2, 2);
+pub const EXCEPTIONS: Place = (2, 3);
+pub const STATISTICS: Place = (2, 4);
 pub const RULES: Place = (3, 0);
 pub const ACCESS: Place = (3, 1);
 pub const API: Place = (3, 2);
@@ -100,6 +102,7 @@ pub fn section((index, tab): Place) -> Box<dyn Screen> {
             tab,
             vec![
                 ("Events", Box::new(events::Events::default())),
+                ("Incidents", Box::new(incidents::Incidents::default())),
                 (
                     "Blocked by mistake?",
                     Box::new(exceptions::FalsePositives::default()),

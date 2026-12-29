@@ -12,6 +12,7 @@ mod cluster;
 mod data;
 mod feeds;
 mod geoip;
+mod incidents;
 mod integrations;
 mod kubernetes;
 mod metrics;
@@ -219,7 +220,11 @@ impl Manager {
         // Before the recorder starts, so that the first events are not lost.
         let first = self.connect().await;
         let record = self.recorder.run(&self.store, shutdown.clone());
-        tokio::join!(record, self.upkeep(first, shutdown.clone()));
+        tokio::join!(
+            record,
+            self.upkeep(first, shutdown.clone()),
+            self.group_events(shutdown),
+        );
     }
 
     async fn connect(&self) -> bool {
@@ -629,6 +634,10 @@ impl Manager {
             client: query.client.clone(),
             country,
             blocked,
+            incident: query
+                .incident
+                .as_ref()
+                .map(|id| id.trim().to_ascii_uppercase()),
             since: query.since_hours.map_or(0, hours_ago),
             after: query.after,
             limit: query.limit.unwrap_or(50).clamp(1, 1000),
@@ -1448,6 +1457,7 @@ fn describe_event(event: store::Event) -> Event {
             .map(|(rule, location)| Hit { rule, location })
             .collect(),
         error: event.error,
+        incident: event.incident,
     }
 }
 

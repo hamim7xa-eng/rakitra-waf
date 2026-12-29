@@ -197,3 +197,81 @@ test('speaks in words instead of ids', () => {
   expect(formatAway(1000, 1000)).toBe('just now');
   expect(formatAway(0, 7_200_000)).toBe('2 hours ago');
 });
+
+const incident = {
+  id: 'INC-7F3A-91C2-04BD',
+  client: '203.0.113.7',
+  country: 'ID',
+  asn: null,
+  first: Date.now() - 9 * 60_000,
+  last: Date.now() - 5 * 60_000,
+  level: 'high',
+  events: 13,
+  not_blocked: 1,
+  stages: [
+    { stage: 'probe', first: 1, last: 2, events: 12, not_blocked: 0 },
+    { stage: 'exploit', first: 3, last: 3, events: 1, not_blocked: 1 },
+  ],
+  apps: ['blog'],
+};
+const step = {
+  stage: 'exploit',
+  first: Date.now() - 5 * 60_000,
+  last: Date.now() - 5 * 60_000,
+  app: 'blog',
+  title: 'XSS',
+  rule: 'xss-001',
+  action: 'flagged',
+  events: 1,
+  method: 'POST',
+  path: '/comments',
+  pages: 1,
+  event: event.id,
+};
+const incidentRoutes = {
+  ...routes,
+  'POST /incidents/search': { body: [incident] },
+  [`GET /incidents/${incident.id}`]: { body: { incident, steps: [step], left_out: 2 } },
+};
+
+test('an incident shows how far a visitor went, its events, and reports of it', async () => {
+  const sent = serve(incidentRoutes);
+  router.go('/activity/incidents');
+  render(App);
+  const row = await screen.findByRole('link', { name: /Looking around → Attacking/ });
+  expect(screen.getByText('13 requests, 1 not blocked')).toBeTruthy();
+  await fireEvent.click(screen.getByRole('radio', { name: 'High and up' }));
+  await vi.waitFor(() => expect(sent.at(-1)?.body).toMatchObject({ level: 'high' }));
+  await fireEvent.click(row);
+
+  expect(await screen.findByText('12 requests, all blocked')).toBeTruthy();
+  expect(screen.getByText('1 request, not blocked')).toBeTruthy();
+  expect(screen.getAllByText('Not seen')).toHaveLength(3);
+  expect(screen.getByText(/2\s+events are not in this list/)).toBeTruthy();
+  for (const [name, format] of [['PDF', 'pdf'], ['HTML', 'html'], ['Markdown', 'md']]) {
+    const link = screen.getByRole('link', { name: `Download ${name}` });
+    expect(link.getAttribute('href')).toContain(`/${incident.id}/report?format=${format}&utc_offset=`);
+  }
+  await press('XSS , RKT-0000-0001');
+  expect(await screen.findByText('Block ID')).toBeTruthy();
+});
+
+test('an event leads to its incident, and the list can show only that incident', async () => {
+  const sent = serve({
+    ...incidentRoutes,
+    'GET /events/RKT-0000-0001': {
+      body: { event: { ...event, incident: incident.id }, reasons: [reason], request: null },
+    },
+  });
+  router.go('/activity');
+  render(App);
+  await press('XSS , RKT-0000-0001');
+  await fireEvent.click(await screen.findByRole('link', { name: 'See what else this visitor did' }));
+  await press('All events');
+  expect(await screen.findByText(/Only events of/)).toBeTruthy();
+  await vi.waitFor(() =>
+    expect(sent.at(-1)).toMatchObject({ path: '/events/search', body: { incident: incident.id } }),
+  );
+  await press('Clear filters');
+  await vi.waitFor(() => expect(sent.at(-1)?.body).toMatchObject({ incident: null }));
+});

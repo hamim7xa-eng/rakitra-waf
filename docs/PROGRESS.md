@@ -2,7 +2,7 @@
 
 As of December 29, 2026. Start here when picking the work back up.
 
-Other documents: [business requirements](BUSINESS-REQUIREMENTS.md) (what is being built), [wireframes](WIREFRAMES.md) (how it looks), [AI Advisor plan](AI-ADVISOR.md) (all 5 stages are done), [architecture](ARCHITECTURE.md) (how the code works), [user guide](USER-GUIDE.md) (how to use it), [feature status](../xtask/features.toml), and the [changelog](../CHANGELOG.md).
+Other documents: [business requirements](BUSINESS-REQUIREMENTS.md) (what is being built), [wireframes](WIREFRAMES.md) (how it looks), [AI Advisor plan](AI-ADVISOR.md) (all 5 stages are done), [incidents and AI chat plan](AI-ASSISTANT.md) (stage 1 of 4 is built, one measurement is open), [architecture](ARCHITECTURE.md) (how the code works), [user guide](USER-GUIDE.md) (how to use it), [feature status](../xtask/features.toml), and the [changelog](../CHANGELOG.md).
 
 ## In short
 
@@ -63,6 +63,12 @@ Stage 5 of the AI Advisor, the last one, is done (December 29, 2026). The [decis
 "Can this rule start to block?" can be asked on "Ready to block?", with `rakitra-waf advisor ready RULE` or `--app NAME`, and with `i` in the TUI. The Advisor can only be more careful than the page: it cannot say yes when the page says that it is too early. `deepseek-flash` was right about all 28 made-up rules, asked once: it let no rule block that also found real visitors. A person still has to read its [reasons](AI-ADVISOR.md#results); at least one of the 92 was wrong. An old mistake was repaired too: people who may read answers but not ask saw every open task as "Done".
 
 All 490 Rust tests (5 were skipped: the usual 2, and the 3 measurements with a real model) and 74 web tests passed. The new cards were looked at in a browser, wide, narrow, and dark, with made-up answers. Not tried: PostgreSQL with the new database version (10), and other models.
+
+Stage 1 of the [incidents and AI chat plan](AI-ASSISTANT.md) is built (December 29, 2026), on the branch `feature/incidents`. Suspicious requests of one visitor are put together as an incident, which shows how far an attack went: looking around, trying to sign in, attacking, planting a program, leaking data. This uses fixed rules and no AI, and never blocks anything by itself. It is in the panel, on the command line, and in the TUI. A report can be made as PDF, HTML, or Markdown. It says in plain English what happened and what to do now, and names Rakitra WAF as its maker.
+
+An old mistake was repaired too: at every restart, two upgrades of the SQLite database ran again, and answers of the AI Advisor lost what they were about.
+
+All 512 Rust tests (5 were skipped, as before) and 76 web tests passed. On a running server, made-up attacks were grouped correctly, and the pages and reports were looked at in a browser, wide, narrow, and dark. Not tried: PostgreSQL with the new database version (11). Not measured: the delay for each request. Grouping runs beside the requests, so none is expected, but stage 1 is only complete when this is measured.
 
 ## Next
 

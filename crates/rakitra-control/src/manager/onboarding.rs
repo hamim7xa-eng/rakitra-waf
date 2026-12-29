@@ -193,6 +193,7 @@ impl Manager {
             apps: vec![app.into()],
             rule: None,
             category: None,
+            incident: None,
             client: None,
             country: None,
             blocked: None,

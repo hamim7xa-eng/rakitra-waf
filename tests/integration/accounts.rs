@@ -33,8 +33,13 @@ pub const PASSWORD: &str = "correct horse battery";
 /// head and the recovery codes in the body.
 pub fn enroll(waf: &Waf) -> (String, Value) {
     let setup = waf.ask(&["init", "--web"]);
+    enroll_as(waf, &setup, "Ana", "ana@shop.test")
+}
+
+/// Creates the account of an invitation.
+pub fn enroll_as(waf: &Waf, setup: &Value, name: &str, email: &str) -> (String, Value) {
     let choice = json!({
-        "token": setup["token"], "name": "Ana", "email": "ana@shop.test", "password": PASSWORD,
+        "token": setup["token"], "name": name, "email": email, "password": PASSWORD,
     });
     let (head, shown) = post(waf, "/auth/enroll", "", &choice);
     assert!(head.starts_with("HTTP/1.1 200"), "{head} {shown}");
@@ -45,6 +50,13 @@ pub fn enroll(waf: &Waf) -> (String, Value) {
     let (head, done) = post(waf, "/auth/confirm", "", &confirmation);
     assert!(head.starts_with("HTTP/1.1 200"), "{head} {done}");
     (head, done)
+}
+
+/// The session in the head of an answer.
+pub fn cookie_of(head: &str) -> String {
+    let lower = head.to_lowercase();
+    let cookie = lower.split("set-cookie: ").nth(1).unwrap();
+    cookie.split(';').next().unwrap().to_owned()
 }
 
 #[test]
@@ -68,9 +80,7 @@ fn the_panel_needs_an_account_that_the_server_allowed() {
     assert!(!waf.cli(&["init"]).status.success());
 
     let (head, _) = enroll(&waf);
-    let lower = head.to_lowercase();
-    let cookie = lower.split("set-cookie: ").nth(1).unwrap();
-    let cookie = cookie.split(';').next().unwrap();
+    let cookie = &cookie_of(&head);
 
     assert!(me(&waf, cookie).contains(r#""role":"admin""#));
     assert!(!waf.cli(&["init", "--web"]).status.success());

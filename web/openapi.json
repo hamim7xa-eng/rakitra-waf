@@ -2173,6 +2173,14 @@
             }
           },
           {
+            "name": "incident",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "since_hours",
             "in": "query",
             "required": false,
@@ -2699,6 +2707,145 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/search": {
+      "post": {
+        "tags": [
+          "incidents_api"
+        ],
+        "summary": "Attack chains, the most serious first.",
+        "operationId": "incidents",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Incident"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{id}": {
+      "get": {
+        "tags": [
+          "incidents_api"
+        ],
+        "summary": "What happened in an attack chain, step by step.",
+        "operationId": "incident",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentDetail"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{id}/report": {
+      "get": {
+        "tags": [
+          "incidents_api"
+        ],
+        "summary": "A report for people who do not use Rakitra WAF.",
+        "operationId": "report",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "`pdf`, `html`, or `md`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "utc_offset",
+            "in": "query",
+            "description": "Times are written for this distance from UTC, in minutes.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
                 }
               }
             }
@@ -6699,6 +6846,13 @@
             "description": "The id visitors see.",
             "example": "RKT-7F3A-91C2"
           },
+          "incident": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The attack chain it belongs to. Absent for a moment after it happened."
+          },
           "method": {
             "type": "string"
           },
@@ -6819,6 +6973,14 @@
               "null"
             ],
             "description": "Two letters, for example `ID`.",
+            "default": null
+          },
+          "incident": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only events of this incident.",
             "default": null
           },
           "limit": {
@@ -7494,6 +7656,259 @@
               "type": "string"
             },
             "description": "For example `events:read`."
+          }
+        }
+      },
+      "Incident": {
+        "type": "object",
+        "description": "Suspicious requests of one visitor with short pauses between them. Only what the caller may see\nis counted.",
+        "required": [
+          "id",
+          "client",
+          "first",
+          "last",
+          "level",
+          "events",
+          "not_blocked",
+          "stages",
+          "apps"
+        ],
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "asn": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "client": {
+            "type": "string",
+            "description": "IP address, or the `/64` network of an IPv6 address."
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "events": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "first": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "example": "INC-7F3A-91C2-04BD"
+          },
+          "last": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "level": {
+            "type": "string",
+            "description": "`critical`, `high`, `medium`, or `low`."
+          },
+          "not_blocked": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Events that were only recorded. That does not mean that the attack worked.",
+            "minimum": 0
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidentStage"
+            },
+            "description": "In the order of [`STAGES`]. Only those that were seen."
+          }
+        }
+      },
+      "IncidentDetail": {
+        "type": "object",
+        "required": [
+          "incident",
+          "steps",
+          "left_out"
+        ],
+        "properties": {
+          "incident": {
+            "$ref": "#/components/schemas/Incident"
+          },
+          "left_out": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Events that are not in `steps`, because there are too many or they were deleted already.",
+            "minimum": 0
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidentStep"
+            },
+            "description": "The oldest first."
+          }
+        }
+      },
+      "IncidentQuery": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "client": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IP address of the visitor.",
+            "default": null
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only this level and what is more serious: `critical`, `high`, `medium`, or `low`.",
+            "default": null
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null,
+            "minimum": 0
+          },
+          "since_hours": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "7 days when absent.",
+            "default": null,
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "IncidentStage": {
+        "type": "object",
+        "required": [
+          "stage",
+          "first",
+          "last",
+          "events",
+          "not_blocked"
+        ],
+        "properties": {
+          "events": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "first": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "not_blocked": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "stage": {
+            "type": "string",
+            "description": "`probe`, `sign_in`, `exploit`, `plant`, `leak`, or `other`."
+          }
+        }
+      },
+      "IncidentStep": {
+        "type": "object",
+        "description": "Events after each other that found the same thing.",
+        "required": [
+          "stage",
+          "first",
+          "last",
+          "app",
+          "title",
+          "action",
+          "events",
+          "method",
+          "path",
+          "pages",
+          "event"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`blocked` or `flagged`."
+          },
+          "app": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string",
+            "description": "Id of the first event."
+          },
+          "events": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "first": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "method": {
+            "type": "string",
+            "description": "Method and path of the first one."
+          },
+          "pages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many different pages were asked for.",
+            "minimum": 0
+          },
+          "path": {
+            "type": "string"
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Absent when the inspection failed."
+          },
+          "stage": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "What was found, in words."
           }
         }
       },

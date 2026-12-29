@@ -114,7 +114,7 @@
         after: null,
         app: null,
         category: null,
-        client: null,
+        client: null, incident: null,
         country: null,
         limit: 1,
         rule: null,

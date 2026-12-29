@@ -22,6 +22,7 @@ mod doctor;
 mod export;
 mod feeds;
 mod identify;
+mod incidents_api;
 mod integrations_api;
 mod live;
 mod manager;
@@ -29,6 +30,7 @@ mod outgoing;
 mod panel;
 mod remote;
 mod replay;
+mod report;
 mod secrets;
 mod socket;
 mod store;
@@ -156,6 +158,9 @@ pub use store::{Recorder, Store, StoreError};
         export::set_data,
         export::export_events,
         export::export_audit,
+        incidents_api::incidents,
+        incidents_api::incident,
+        incidents_api::report,
         backup_api::backups,
         backup_api::create_backup,
         backup_api::set_backup,
@@ -399,6 +404,18 @@ impl Api {
             .route(
                 "/events/{id}/judge",
                 only(Scope::EventsWrite, post(api::judge)),
+            )
+            .route(
+                "/incidents/search",
+                only(Scope::EventsRead, post(incidents_api::incidents)),
+            )
+            .route(
+                "/incidents/{id}",
+                only(Scope::EventsRead, get(incidents_api::incident)),
+            )
+            .route(
+                "/incidents/{id}/report",
+                only(Scope::EventsRead, get(incidents_api::report)),
             )
             .route(
                 "/statistics",

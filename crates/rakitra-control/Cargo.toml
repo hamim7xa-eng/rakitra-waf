@@ -27,8 +27,10 @@ hyper = { workspace = true, features = ["server"] }
 hyper-util = { workspace = true, features = ["server", "service"] }
 ipnet.workspace = true
 openssl.workspace = true
+pdf-writer.workspace = true
 qrcode.workspace = true
 regex.workspace = true
+rakitra-bot.workspace = true
 rakitra-client.workspace = true
 rakitra-engine.workspace = true
 rakitra-proxy.workspace = true

@@ -17,6 +17,7 @@
   import Notice from '$lib/components/ui/notice.svelte';
   import Title from '$lib/components/ui/title.svelte';
   import { placeText, settingOf } from '$lib/events';
+  import { incidentPath } from '$lib/incidents';
   import { formatAway, formatExact } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
   import { router } from '$lib/router.svelte';
@@ -39,6 +40,7 @@
   let country = $state(asked.get('country') ?? '');
   let app = $state(asked.get('app') ?? '');
   let text = $state(asked.get('client') ?? asked.get('rule') ?? '');
+  let incident = $state(asked.get('incident') ?? '');
   let hours = $state(periods.find(({ value }) => Number(value) >= wanted)?.value ?? '720');
   let limit = $state(50);
   let live = $state(false);
@@ -47,7 +49,7 @@
   let done = $state('');
 
   const titles = new RuleTitles();
-  const filtered = $derived(Boolean(action || category || country || app || text.trim()));
+  const filtered = $derived(Boolean(action || category || country || app || incident || text.trim()));
   const apps = new Resource(() => ask(api.GET('/api/v1/apps')));
   const events = new Resource(() =>
     ask(
@@ -59,6 +61,7 @@
           // An IP address, or otherwise the id of a rule.
           client: /[.:]/.test(text) ? text.trim() : null,
           country: country || null,
+          incident: incident || null,
           rule: text.trim() && !/[.:]/.test(text) ? text.trim() : null,
           since_hours: Number(hours),
           after: null,
@@ -78,6 +81,10 @@
   function search(event?: SubmitEvent) {
     event?.preventDefault();
     done = '';
+    if (/^inc-/i.test(text.trim())) {
+      router.go(incidentPath(text.trim()));
+      return;
+    }
     if (/^rkt-/i.test(text.trim())) {
       open = text.trim();
       text = '';
@@ -88,7 +95,7 @@
   }
 
   function clear() {
-    action = category = country = app = text = '';
+    action = category = country = app = text = incident = '';
     search();
   }
 </script>
@@ -102,6 +109,7 @@
       category,
       client: /[.:]/.test(text) ? text.trim() : null,
       country,
+      incident,
       rule: /[.:]/.test(text) ? null : text.trim(),
       since_hours: hours,
     }}
@@ -173,6 +181,12 @@
     <div class="ml-auto"><Switch label="Update live" bind:checked={live} /></div>
   </div>
 </form>
+{#if incident}
+  <p class="mb-4 rounded-card border bg-card p-4">
+    Only events of
+    <a href={incidentPath(incident)} class="link font-mono" onclick={router.follow}>{incident}</a>
+  </p>
+{/if}
 {#if done}
   <Notice kind="success" class="mb-4">
     {done}

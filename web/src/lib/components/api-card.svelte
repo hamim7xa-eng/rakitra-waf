@@ -45,7 +45,7 @@
   let strange = $state<number>();
 
   async function count() {
-    const any = { category: null, client: null, country: null, action: null, after: null };
+    const any = { category: null, client: null, incident: null, country: null, action: null, after: null };
     const body = { ...any, app: app.name, rule: 'openapi', since_hours: 24, limit: MANY };
     strange = (await ask(api.POST('/api/v1/events/search', { body }))).length;
   }

@@ -439,6 +439,20 @@ Features: OP-06, OP-04, EZ-05 · Access: Viewer
 
 Titles are words, and not rule IDs. The whole row opens W15. Live mode waits while the user reads further down.
 
+### W14b. Incidents
+Features: EZ-14 · Access: Viewer
+
+```
+ Incidents
+ [All|Medium and up|High and up] [24 hours|7 days|30 days] [Application ▾]
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ ✕ Critical  Attacking → Planting a program     Indonesia    just now     │
+ │             6 requests, 2 not blocked · blog, shop   203.0.113.9         │
+ └──────────────────────────────────────────────────────────────────────────┘
+```
+
+The most serious come first. Someone with only some applications sees the numbers of those, and not that there is more.
+
 ### W15. Event detail (drawer)
 Features: EZ-04, EZ-05, SC-04 · Access: Viewer, actions: Operator
 
@@ -459,6 +473,27 @@ Features: EZ-04, EZ-05, SC-04 · Access: Viewer, actions: Operator
 ```
 
 Limits, bots, and lists are settings and not rules, so the question is replaced by a link to that setting.
+
+### W15b. Incident
+Features: EZ-14 · Access: Viewer, blocking: Admin
+
+```
+ ← All incidents
+ Incident INC-7F3A-91C2-04BD
+ ✕ Critical  6 requests, 2 not blocked   203.0.113.9 · Indonesia · blog, shop
+ [All events] [Block this visitor]
+ How far it went
+ ┌ 1. Looking ┐ ┌ 2. Trying to ┐ ┌ 3. Attacking ┐ ┌ 4. Planting ┐ ┌ 5. Leaking ┐
+ │ around     │ │ sign in      │ │ 5 requests,  │ │ a program   │ │ data       │
+ │ Not seen   │ │ Not seen     │ │ 1 not blocked│ │ not blocked │ │ Not seen   │
+ └────────────┘ └──────────────┘ └──────────────┘ └─────────────┘ └────────────┘
+ Report    [Download PDF] [Download HTML] [Download Markdown]
+ Timeline
+   15:58:05  Path traversal · 3 times, 3 pages    Attacking   ⊘ Blocked
+             GET /a · shop
+```
+
+It says "not blocked" and never "succeeded", because a WAF cannot know that. A row opens W15, and W15 links back.
 
 ### W16. Blocked by mistake? (false positives)
 Features: EZ-06 · Access: Operator
@@ -1043,6 +1078,16 @@ Opened with `i` on an event, a group in "Blocked by mistake?", Home, or the secu
 
 While it waits, `x` stops the question. Keys for steps only work when the answer names that step.
 
+### T13. Incidents
+
+```
+   SEVERITY    LAST UTC     IP           FROM  STAGES                  EVENTS  NOT BLOCKED
+ > ✕ Critical  27 Dec 02:14 203.0.113.9  ID    Attacking › Planting a…      6            2
+ [Enter] open  [f] filter  [/] search  [?] help
+```
+
+An incident shows its stages and timeline. `Enter` opens an event, `e` lists all of them, and `r` writes a report to a new file. On an event, `n` opens its incident.
+
 ### 5.2 Command palette
 
 ```
@@ -1083,6 +1128,7 @@ Every page can be opened by its name in the menu. The old names, such as `doctor
 | EZ-10, EZ-11 | W26 | T08 |
 | EZ-12 | W27 | T08 |
 | EZ-13 | W25 | T05, T06, T10, T12 |
+| EZ-14 | W14b, W15b | T13 |
 | OP-02, OP-07 | W35, W36 | T10 |
 | OP-03, OP-21 | - | CLI and the whole TUI |
 | OP-04, OP-06 | W03, W14 | T01, T04 |

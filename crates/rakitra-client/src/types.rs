@@ -25,6 +25,8 @@ pub struct EventQuery {
     pub country: Option<String>,
     /// `blocked` or `flagged`.
     pub action: Option<String>,
+    /// Only events of this incident.
+    pub incident: Option<String>,
     pub since_hours: Option<u32>,
     /// Only events after the one with this number, oldest first.
     pub after: Option<i64>,
@@ -55,6 +57,8 @@ pub struct Event {
     pub rules: Vec<Hit>,
     /// Why the inspection failed.
     pub error: Option<String>,
+    /// The attack chain it belongs to. Absent for a moment after it happened.
+    pub incident: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

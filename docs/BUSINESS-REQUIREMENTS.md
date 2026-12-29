@@ -133,6 +133,7 @@ Every feature below **must be in the 1.0 release**.
 | EZ-11 | Request validation against OpenAPI | Starts in detect mode |
 | EZ-12 | GraphQL protection (depth, complexity) | Limits can be set per application |
 | EZ-13 | AI Advisor: explains what was found and what to do next | Changes nothing by itself. Sees only what the person who asks may see, always masked. Only official providers. Off by default ([plan](AI-ADVISOR.md)) |
+| EZ-14 | Incidents: events of one visitor as an attack chain, with reports in PDF, HTML, and Markdown | Made with fixed rules, without AI. Never blocks by itself. People only see the part about their own applications ([plan](AI-ASSISTANT.md)) |
 
 ### 6.5 Operations and observability
 

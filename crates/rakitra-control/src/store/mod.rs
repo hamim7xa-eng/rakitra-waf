@@ -6,6 +6,7 @@ mod access;
 mod accounts;
 mod advice;
 mod audience;
+mod incidents;
 mod pauses;
 mod recorder;
 mod similar;
@@ -30,6 +31,7 @@ pub(crate) use access::StoredAccess;
 pub(crate) use accounts::{Account, Audit, AuditFilter, Hash, Invitation, SESSION, Token, User};
 pub(crate) use advice::StoredAdvice;
 pub(crate) use audience::Breakdown;
+pub(crate) use incidents::{IncidentFilter, Moment, StoredIncident, StoredStage};
 pub(crate) use pauses::Pause;
 pub use recorder::Recorder;
 pub(crate) use similar::Found;
@@ -38,7 +40,7 @@ pub(crate) use similar::Similar;
 pub(crate) use statistics::{HOUR, Histogram, MINUTE, MINUTES_KEPT, PULSES, Slice, Tally, Tops};
 
 /// Each script brings the database to the next version.
-const SCHEMA: [&str; 10] = [
+const SCHEMA: [&str; 11] = [
     include_str!("schema.sql"),
     include_str!("accounts.sql"),
     include_str!("pauses.sql"),
@@ -49,6 +51,7 @@ const SCHEMA: [&str; 10] = [
     include_str!("advice.sql"),
     include_str!("advice_next.sql"),
     include_str!("advice_about.sql"),
+    include_str!("incidents.sql"),
 ];
 /// Version of the database that this program writes.
 pub(crate) const SCHEMA_VERSION: i64 = SCHEMA.len() as i64;
@@ -73,13 +76,14 @@ pub struct Store {
 }
 
 /// PostgreSQL began with version 5. Later scripts bring it to the next version.
-const POSTGRES: [&str; 6] = [
+const POSTGRES: [&str; 7] = [
     include_str!("postgres.sql"),
     include_str!("audience_postgres.sql"),
     include_str!("user_apps.sql"),
     include_str!("advice.sql"),
     include_str!("advice_next.sql"),
     include_str!("advice_about.sql"),
+    include_str!("incidents.sql"),
 ];
 const POSTGRES_START: i64 = 5;
 /// Keeps two control planes from creating the tables at the same time.
@@ -127,6 +131,7 @@ pub(crate) struct Event {
     pub error: Option<String>,
     /// Rule and location.
     pub hits: Vec<(String, String)>,
+    pub incident: Option<String>,
 }
 
 /// A recorded request.
@@ -152,6 +157,7 @@ pub(crate) struct EventFilter {
     pub client: Option<String>,
     pub country: Option<String>,
     pub blocked: Option<bool>,
+    pub incident: Option<String>,
     pub since: i64,
     /// Only events after this one, oldest first.
     pub after: Option<i64>,
@@ -449,7 +455,11 @@ impl Store {
         let version: i64 = sqlx::query_scalar("PRAGMA user_version")
             .fetch_one(&self.pool)
             .await?;
-        let done = usize::try_from(version).unwrap_or(0);
+        let mut done = usize::try_from(version).unwrap_or(0);
+        // For a while, databases of version 10 were marked as version 8.
+        if version == 8 && self.has_column("advice", "about").await? {
+            done = 10;
+        }
         if done > SCHEMA.len() {
             return Err(StoreError::Newer(version));
         }
@@ -458,13 +468,24 @@ impl Store {
             for script in &SCHEMA[done..] {
                 sqlx::raw_sql(*script).execute(&mut *change).await?;
             }
-            // Has to be the length of SCHEMA. A PRAGMA has no parameters.
-            sqlx::raw_sql("PRAGMA user_version = 8")
+            // A PRAGMA has no parameters.
+            let mark = format!("PRAGMA user_version = {SCHEMA_VERSION}");
+            sqlx::raw_sql(sqlx::AssertSqlSafe(mark))
                 .execute(&mut *change)
                 .await?;
             change.commit().await?;
         }
         Ok(())
+    }
+
+    async fn has_column(&self, table: &str, column: &str) -> Result<bool> {
+        let found: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM pragma_table_info($1) WHERE name = $2")
+                .bind(table)
+                .bind(column)
+                .fetch_one(&self.pool)
+                .await?;
+        Ok(found > 0)
     }
 
     pub async fn close(self) {
@@ -556,6 +577,7 @@ impl Store {
             .execute(&self.pool)
             .await?;
         self.clean_advice(before(config.event_days)).await?;
+        self.clean_incidents(before(config.event_days)).await?;
         self.clean_statistics(time).await?;
         self.clean_audience(time).await?;
         self.clean_accounts(config.audit_days).await?;
@@ -697,6 +719,7 @@ impl Store {
                             AND (CASE WHEN rule IN (SELECT value FROM json_each($8)) THEN 1 ELSE 0 END)
                                 <> $9))
                        AND ($10 IS NULL OR country = $10)
+                       AND ($11 IS NULL OR incident = $11)
                      ORDER BY id ",
                     $order,
                     " LIMIT $7"
@@ -723,6 +746,7 @@ impl Store {
                 .is_some_and(|category| category.others),
         ))
         .bind(&filter.country)
+        .bind(&filter.incident)
         .fetch_all(&self.pool)
         .await?;
         let mut events = Vec::with_capacity(rows.len());
@@ -778,6 +802,7 @@ impl Store {
             threshold: small(Some(row.try_get("threshold")?)).unwrap_or(0),
             error: row.try_get("error")?,
             hits,
+            incident: row.try_get("incident")?,
         })
     }
 
