@@ -306,7 +306,7 @@ pub(crate) fn saved(server: &Server, path: &Path, written: Result<u64>, what: &s
     let to_file = path != Path::new("-");
     match written {
         Ok(count) if to_file => print(server, &serde_json::json!({ "written": count }), |out| {
-            writeln!(out, "✓ {count} {what} written to {}", path.display())
+            writeln!(out, "✓ {what} written: {count}, to {}", path.display())
         }),
         Ok(_) => Ok(()),
         Err(error) => {
@@ -360,7 +360,7 @@ pub fn events(command: &EventsCommand) -> Result<bool> {
                 let take = |bytes: &[u8]| file.write_all(bytes);
                 client.export_events(&query, take).await
             });
-            saved(server, output, written, "event")?;
+            saved(server, output, written, "Events")?;
         }
         EventsCommand::Tail { filter, server } => run(server, async |client| {
             tail(server, &client, filter.query()).await
@@ -425,12 +425,17 @@ fn explain(out: &mut dyn Write, detail: &EventDetail) -> io::Result<()> {
     let network = event.asn.map(|asn| format!("  AS{asn}"));
     writeln!(
         out,
-        "Client    {}{}{}",
+        "Client       {}{}{}",
         event.client.as_deref().unwrap_or("-"),
         country.unwrap_or_default(),
         network.unwrap_or_default()
     )?;
-    writeln!(out, "Request   {} {}", event.method, one_line(&event.path))?;
+    writeln!(
+        out,
+        "Request      {} {}",
+        event.method,
+        one_line(&event.path)
+    )?;
     writeln!(
         out,
         "Score        {} of a limit of {}",

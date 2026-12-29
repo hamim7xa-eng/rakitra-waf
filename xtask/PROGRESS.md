@@ -94,6 +94,8 @@ CI on GitHub now only runs for releases and hotfixes (December 29, 2026): on pul
 
 The documentation is new (December 30, 2026), on the branch `feature/docs`. [`docs/`](../docs/README.md) now has a page for every subject: background, installation, configuration, the API, development, troubleshooting, and tutorials for the command line, the TUI, and the web panel. Every command, option, API operation, and setting is in it, which a script compared with the code. The links work, the YAML examples were loaded by the program, and the commands ran on a local server with made-up data. Only compared with the code: Let's Encrypt, Telegram, Discord, answers of AI providers, Kubernetes, several servers, remote access from another computer, feeds, and signed updates. The old documents are gone. This file and the business requirements moved to `xtask/`.
 
+The bugs that were found while writing the documentation are repaired (December 30, 2026). The most important: the TUI crashed when its window was closed, and signing in did not work with `pnpm dev`. The others are columns that were not in line, unclear or partly Indonesian messages, and three commands that crashed when only a part of their output was read. There are new tests for the crash, for the output that is cut off, and for the message of a failed connection.
+
 ## Next
 
 1. Protect the `main` and `develop` branches on GitHub ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Only `main` can require the CI checks.

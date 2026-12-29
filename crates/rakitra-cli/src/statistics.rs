@@ -109,8 +109,8 @@ fn describe(out: &mut dyn Write, found: &Statistics) -> io::Result<()> {
     let line = |count: fn(&rakitra_client::Point) -> u64| {
         spark(&found.series.iter().map(count).collect::<Vec<_>>(), COLUMNS)
     };
-    writeln!(out, "\nRequest   {}", line(|point| point.requests))?;
-    writeln!(out, "Blocked   {}", line(|point| point.blocked))?;
+    writeln!(out, "\nRequest       {}", line(|point| point.requests))?;
+    writeln!(out, "Blocked       {}", line(|point| point.blocked))?;
 
     let list = |out: &mut dyn Write, title: &str, rows: Vec<(u64, String)>| {
         if rows.is_empty() {

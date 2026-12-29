@@ -58,10 +58,10 @@ pub(crate) fn cluster(command: &ClusterCommand) -> Result<()> {
                 let Some(role) = &status.role else {
                     return writeln!(out, "This server stands alone.");
                 };
-                writeln!(out, "Role    {role}")?;
-                writeln!(out, "Revision {}", short(&status.revision))?;
+                writeln!(out, "Role      {role}")?;
+                writeln!(out, "Revision  {}", short(&status.revision))?;
                 if !status.problem.is_empty() {
-                    writeln!(out, "Problem  {}", status.problem)?;
+                    writeln!(out, "Problem   {}", status.problem)?;
                 }
                 for node in &status.nodes {
                     let state = match (node.seen, node.current) {

@@ -116,6 +116,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Fixed
 
+- The TUI ends normally when its window is closed. It crashed before.
+- The columns of `status`, `app list`, `events show`, `incident show`, `stats`, `metrics status`, `syslog status`, and `cluster status` are in line.
+- `completions`, `schema show`, and `rule-set check` no longer crash when only a part of their output is read, as with `| head`.
+- The backup list in the TUI shows the whole time zone, and the list of keys on Statistics, Rules has `r`.
+- Clearer messages: some were partly in Indonesian, a failed connection gave its reason twice, and `rule-set list` said nothing when there are none. The panel now translates a wrong IP, country, or network.
 - Answers of the AI Advisor about rules and applications lost what they were about at every restart, because two upgrades of the SQLite database ran again each time.
 - People who may read answers of the AI Advisor but not ask saw every task of "What should I do first?" as "Done".
 - On macOS, connections to other services, such as notifications and the AI Advisor, failed because the certificates of the system were not found.

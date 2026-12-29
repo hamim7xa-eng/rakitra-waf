@@ -136,10 +136,11 @@ pub enum ClientError {
     },
     #[error("cannot connect to {server} over TLS: {reason}")]
     Tls { server: String, reason: String },
-    #[error("cannot connect to {server}: {source}. Check that the rakitra-waf service is running")]
+    #[error("cannot connect to {server}: {reason}. Check that the rakitra-waf service is running")]
     Connect {
         server: String,
-        source: std::io::Error,
+        // Named `source`, it would be repeated by those who print the causes of an error.
+        reason: std::io::Error,
     },
     #[error("the server did not answer within {} seconds", TIMEOUT.as_secs())]
     Timeout,

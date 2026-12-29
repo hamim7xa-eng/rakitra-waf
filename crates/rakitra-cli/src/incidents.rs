@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, bail};
 use clap::{Subcommand, ValueEnum};
 use rakitra_client::text::{date, hours, one_line};
-use rakitra_client::{Incident, IncidentDetail, IncidentQuery, level_name, stage_name};
+use rakitra_client::{
+    Incident, IncidentDetail, IncidentQuery, IncidentStep, level_name, stage_name,
+};
 
 use crate::manage::output_file;
 use crate::{Server, ask, print};
@@ -206,21 +208,23 @@ fn explain(out: &mut dyn Write, detail: &IncidentDetail) -> io::Result<()> {
         )?;
     }
     writeln!(out, "\nTimeline")?;
+    let what = |step: &IncidentStep| match step.events {
+        1 => one_line(&step.title),
+        events => format!("{}  {events} times", one_line(&step.title)),
+    };
+    let widths = detail.steps.iter().map(|step| what(step).chars().count());
+    let width = widths.max().unwrap_or(0);
     for step in &detail.steps {
         let action = if step.action == "blocked" {
             "✕ blocked    "
         } else {
             "◐ not blocked"
         };
-        let times = match step.events {
-            1 => String::new(),
-            events => format!("  {events} times"),
-        };
         writeln!(
             out,
-            "  {}  {action}  {}{times}  {}  {} {}  {}",
+            "  {}  {action}  {:<width$}  {}  {} {}  {}",
             date(step.first),
-            one_line(&step.title),
+            what(step),
             step.app,
             step.method,
             one_line(&step.path),

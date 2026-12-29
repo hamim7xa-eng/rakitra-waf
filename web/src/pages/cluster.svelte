@@ -96,7 +96,7 @@
           </div>
           <Snippet text={`${HOST}\n${ADD}`} />
           <p class="text-muted-foreground">
-            {t('Several servers also need a PostgreSQL database for events. The user guide explains it in “Several servers”.')}
+            {t('Several servers also need a PostgreSQL database for events. The documentation explains it under “Cluster”.')}
           </p>
         </Section>
       {:else}

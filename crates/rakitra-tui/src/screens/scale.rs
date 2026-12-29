@@ -74,7 +74,7 @@ fn state(theme: Theme, status: &ClusterStatus) -> Vec<Line<'static>> {
             Tone::Good,
             "This server works on its own",
             "Fine for most websites. More servers help when there is too much traffic for one, or \
-             when it must go on when one stops. See `cluster` in the user guide.",
+             when it must go on when one stops. See Cluster in the documentation.",
         ),
     }
 }

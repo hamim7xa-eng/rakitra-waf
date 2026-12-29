@@ -316,9 +316,9 @@ fn drafts(new: &AccessChange, owner: &str, config: &Config) -> Outcome<Vec<Store
             // What a spreadsheet puts on top.
             if line.is_none() || index > 0 || text.contains(|c: char| c.is_ascii_digit()) {
                 let example = match new.kind.as_str() {
-                    "ip" => "not an IP or CIDR",
-                    "country" => "not a country code, write two letters, e.g. ID",
-                    _ => "not an ASN number, e.g. AS64496",
+                    "ip" => "is not an IP or CIDR",
+                    "country" => "is not a country code, write two letters, e.g. ID",
+                    _ => "is not an ASN number, e.g. AS64496",
                 };
                 problems.push(format!("{place}\"{text}\" {example}"));
             }

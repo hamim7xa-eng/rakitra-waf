@@ -5,6 +5,7 @@ mod restore;
 mod run;
 mod update;
 
+use std::io::{self, Write};
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -17,8 +18,7 @@ fn main() -> ExitCode {
     if let Some(name) = time_zone.filter(|_| !matches!(command, Command::Run { .. }))
         && let Err(error) = text::use_zone(&name)
     {
-        eprintln!("Failed: {error}");
-        return ExitCode::FAILURE;
+        return failed(&error);
     }
     let result = match command {
         Command::Run { config } => run::run(&config).map(|()| true),
@@ -50,9 +50,12 @@ fn main() -> ExitCode {
     match result {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
-        Err(error) => {
-            eprintln!("Failed: {}", text::localize(&format!("{error:#}")));
-            ExitCode::FAILURE
-        }
+        Err(error) => failed(&text::localize(&format!("{error:#}"))),
     }
+}
+
+/// `eprintln!` would panic when the terminal is gone, for example because its window was closed.
+fn failed(reason: &str) -> ExitCode {
+    let _ = writeln!(io::stderr(), "Failed: {reason}");
+    ExitCode::FAILURE
 }

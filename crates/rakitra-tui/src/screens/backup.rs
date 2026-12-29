@@ -285,7 +285,7 @@ impl Screen for Backup {
         lines.push(pair(theme, "Passphrase", passphrase));
         let table = above(frame, area, theme, lines);
         let columns = [
-            ("MADE", Constraint::Length(22)),
+            ("MADE", Constraint::Length(23)),
             ("SIZE", Constraint::Length(9)),
             ("NAME", Constraint::Fill(1)),
         ];

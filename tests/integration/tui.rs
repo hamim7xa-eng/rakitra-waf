@@ -464,6 +464,25 @@ fn works_without_colors_and_gives_the_terminal_back() {
 }
 
 #[test]
+fn ends_without_a_crash_when_its_window_is_closed() {
+    let waf = Waf::start("detect");
+    let status = waf.path("status.txt");
+    // The shell outlives the window, to write down how it ended.
+    let command = format!(
+        "/bin/sh -c 'trap : HUP; {BINARY} tui --socket \"{}\"; echo $? > \"{}\"'",
+        waf.socket().display(),
+        status.display()
+    );
+    let mut tty = Tty::run(80, &command);
+    tty.sees("● Online");
+    tty.process.kill().unwrap();
+    let ended = || std::fs::read_to_string(&status).unwrap_or_default();
+    assert!(eventually(|| ended().ends_with('\n')), "it still runs");
+    // 0 when the signal came first, 1 when drawing failed first. A crash has 101 or 134.
+    assert!(["0\n", "1\n"].contains(&ended().as_str()), "{}", ended());
+}
+
+#[test]
 fn a_wide_terminal_shows_the_list_and_the_detail() {
     let waf = Waf::start("detect");
     let mut tty = Tty::open(&waf, 140, "");

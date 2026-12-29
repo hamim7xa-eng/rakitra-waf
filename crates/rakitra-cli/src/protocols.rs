@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //! Rule sets, feeds and API schemas.
 
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
@@ -123,6 +124,12 @@ pub(crate) fn rule_set(command: &RuleSetCommand) -> Result<()> {
         RuleSetCommand::List { server } => {
             let sets = ask(server, async |client| client.rule_sets().await)?;
             print(server, &sets, |out| {
+                if sets.is_empty() {
+                    writeln!(
+                        out,
+                        "No rule packages. Add one under rule_sets in the configuration."
+                    )?;
+                }
                 for set in &sets {
                     writeln!(
                         out,
@@ -152,9 +159,10 @@ pub(crate) fn rule_set(command: &RuleSetCommand) -> Result<()> {
                 apps: Vec::new(),
             };
             let (rules, notes) = rakitra_rules::rule_set_notes(&set).map_err(anyhow::Error::msg)?;
-            println!("Usable rules: {rules}. Unused lines: {}.", notes.len());
+            let mut out = io::stdout().lock();
+            writeln!(out, "Usable rules: {rules}. Unused lines: {}.", notes.len())?;
             for note in notes {
-                println!("  {}:{}: {}", note.file, note.line, note.reason);
+                writeln!(out, "  {}:{}: {}", note.file, note.line, note.reason)?;
             }
             Ok(())
         }
@@ -165,7 +173,8 @@ pub(crate) fn schema(command: &SchemaCommand) -> Result<()> {
     match command {
         SchemaCommand::Show { name, server } => {
             let document = ask(server, async |client| client.learned_schema(name).await)?;
-            println!("{}", serde_json::to_string_pretty(&document)?);
+            let text = serde_json::to_string_pretty(&document)?;
+            writeln!(io::stdout(), "{text}")?;
         }
         SchemaCommand::Approve { name, file, server } => {
             let document = match file {

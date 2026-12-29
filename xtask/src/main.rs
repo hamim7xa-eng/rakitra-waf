@@ -80,7 +80,7 @@ enum Task {
     /// Run the regression tests of an unpacked OWASP CRS release, and write a report
     CrsRegression {
         crs: PathBuf,
-        #[arg(long, default_value = "target/HASIL-REGRESI-CRS.md")]
+        #[arg(long, default_value = "target/crs-regression.md")]
         report: PathBuf,
     },
     /// Sign a virtual patch package for a patch feed
