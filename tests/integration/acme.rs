@@ -103,11 +103,13 @@ fn obtains_and_keeps_a_certificate() {
             format!(
                 "acme: {{accept_terms: true, directory: 'https://localhost:{}/dir', ca: '{}', \
              storage: '{}'}}\n\
+             storage: {{path: '{}'}}\n\
              apps: [{{name: shop, domains: [shop.test, www.shop.test], upstreams: ['{}'], \
              tls: {{acme: true}}}}]",
                 directory.port(),
                 ca.display(),
                 setup.directory.join("acme").display(),
+                setup.directory.join("data/waf.db").display(),
                 setup.upstream
             )
         },

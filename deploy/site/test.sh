@@ -59,7 +59,10 @@ try alpine:3.23 "apk add --quiet curl openrc" "
         [ \$i -lt 50 ] || { cat /var/log/rakitra-waf/rakitra-waf.log; exit 1; }
         sleep 0.2
     done
-    [ \"\$(stat -c %U /proc/\$(pgrep -f 'rakitra-waf run' | tail -n 1))\" = rakitra-waf ]
+    pidof rakitra-waf
+    for pid in \$(pidof rakitra-waf); do
+        [ \"\$(stat -c %U /proc/\$pid)\" = rakitra-waf ]
+    done
     apk del rakitra-waf
     [ ! -e /usr/bin/rakitra-waf ] && [ -e /etc/rakitra-waf/rakitra-waf.yaml ]"
 echo "PASSED"
