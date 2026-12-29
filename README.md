@@ -210,6 +210,10 @@ Thank you to everyone who has contributed:
   <img src="https://contrib.rocks/image?repo=rakitra-apps/rakitra-waf&max=500" alt="Avatars of everyone who has contributed to Rakitra WAF">
 </a>
 
+## Support the project
+
+Rakitra WAF is free, and has no paid version. If it helps you, you can [sponsor its development](https://github.com/sponsors/ibnusurkati). The money goes to test servers, an outside security audit, and time to work on it.
+
 ## Security
 
 Did you find a security problem, or a way to get past the detection? Please do not open a public issue. [SECURITY.md](SECURITY.md) says how to report it in private, and what happens next.
