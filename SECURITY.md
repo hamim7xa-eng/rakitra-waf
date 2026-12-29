@@ -56,6 +56,10 @@ These do not count:
 - Problems in a library that cannot be reached through Rakitra WAF. Report those to the library
 - Results of a scanner without an explanation of how they can be used
 
+## How we work
+
+The project has the [OpenSSF Best Practices](https://www.bestpractices.dev/projects/19031) badge, and the [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/rakitra-apps/rakitra-waf) measures it every week.
+
 ## Check what you download
 
 Releases have a signed list of checksums and a list of components (SBOM). [How to check a download](docs/development/releasing.md#check-a-download).

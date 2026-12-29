@@ -98,11 +98,11 @@ The bugs that were found while writing the documentation are repaired (December 
 
 The repository got what people expect of an open source project (December 30, 2026): a fuller security policy, `SUPPORT.md`, `GOVERNANCE.md`, `CODEOWNERS`, settings for Dependabot, screenshots in the README, and a picture for links on social media. The screenshots show a real server with made-up data, and addresses that belong to nobody. Packages and the image now contain the licenses of all libraries and fonts, and a release only shows the notes of its own version. The licenses were collected on a Mac and the scripts were tried, but **the packages and the image were not built again**, because Docker did not start. The release workflow has still never run.
 
-Work on the OpenSSF badges started (December 30, 2026). New: a weekly Scorecard and CodeQL, a [roadmap](../ROADMAP.md), `CITATION.cff`, and `.bestpractices.json` with prepared answers for the Best Practices badge. The images in the Dockerfile are pinned by digest. A test with the Scorecard program gave the public repository 4.6 out of 10 before this work. Neither workflow has run yet, and the project is not registered for the Best Practices badge yet.
+Work on the OpenSSF badges started (December 30, 2026). New: a weekly Scorecard and CodeQL, a [roadmap](../ROADMAP.md), `CITATION.cff`, and `.bestpractices.json` with prepared answers for the Best Practices badge. The images in the Dockerfile are pinned by digest. A test with the Scorecard program gave the public repository 4.6 out of 10 before this work. After it, the first real run gave 6.6. What is still low needs time or more people: the repository is new, and nobody else reviews changes yet. The first run of CodeQL had 30 alerts, and none of them was a real problem. The project has the [Best Practices badge](https://www.bestpractices.dev/projects/19031) at the level "passing". Three suggestions are not met: measuring how much the tests cover, CodeQL on every commit, and CI for `develop`.
 
 ## Next
 
-1. Protect the `main` and `develop` branches on GitHub ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Only `main` can require the CI checks.
+1. Require the CI checks for `main` on GitHub ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Both branches are already protected against direct pushes, force pushes, and deletion.
 2. Ask someone new to install it and protect a first website, and time it (target under 15 minutes).
 3. Try HTTPS certificates from Let's Encrypt, and notifications to a real Telegram, Discord, Prometheus, and SIEM.
 4. Review the status of every feature in `xtask/features.toml`. Only `G4`, `NF-08`, `OP-18`, and `OP-19` are `done`.

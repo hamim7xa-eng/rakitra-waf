@@ -96,6 +96,7 @@ Releases are described in [docs/development/releasing.md](docs/development/relea
 - Every source file starts with `SPDX-License-Identifier: AGPL-3.0-only`.
 - A change in behavior comes with a test. Update `xtask/features.toml` when a feature's status changes, and add a line to `CHANGELOG.md` when users will notice the change.
 - Code from other projects may only be used if its license is compatible with AGPL-3.0.
+- When an answer in `.bestpractices.json` is no longer true, change it there and on [bestpractices.dev](https://www.bestpractices.dev/projects/19031).
 - A new license of a library has to fit the AGPL-3.0. Add it to both `deny.toml` and `about.toml`.
 - After changing the API, run `UPDATE_OPENAPI=1 cargo test -p rakitra-control`, then `pnpm api` in `web/`.
 
