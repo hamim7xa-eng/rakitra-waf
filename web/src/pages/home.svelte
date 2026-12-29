@@ -1,12 +1,20 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- W03 -->
 <script lang="ts">
+  import CircleX from '@lucide/svelte/icons/circle-x';
+  import Eye from '@lucide/svelte/icons/eye';
+  import ShieldCheck from '@lucide/svelte/icons/shield-check';
+  import ShieldOff from '@lucide/svelte/icons/shield-off';
   import { api, ask, type Schemas } from '$lib/api/client';
   import { healthy, newApp, rate } from '$lib/apps';
   import { badge } from '$lib/badges';
+  import Advice from '$lib/components/advice.svelte';
+  import KeyFigures from '$lib/components/key-figures.svelte';
+  import LatestAttacks from '$lib/components/latest-attacks.svelte';
+  import LiveTraffic from '$lib/components/live-traffic.svelte';
   import Ranking from '$lib/components/ranking.svelte';
   import TrafficCharts from '$lib/components/traffic-charts.svelte';
-  import TrafficTotals from '$lib/components/traffic-totals.svelte';
+  import TrafficOrigins from '$lib/components/traffic-origins.svelte';
   import Badge from '$lib/components/ui/badge.svelte';
   import Button from '$lib/components/ui/button.svelte';
   import Card from '$lib/components/ui/card.svelte';
@@ -14,6 +22,7 @@
   import Load from '$lib/components/ui/load.svelte';
   import Title from '$lib/components/ui/title.svelte';
   import { formatNumber } from '$lib/format';
+  import { Live } from '$lib/live.svelte';
   import { Resource } from '$lib/resource.svelte';
   import { router } from '$lib/router.svelte';
   import { session } from '$lib/session.svelte';
@@ -35,11 +44,58 @@
     ask(api.GET('/api/v1/statistics', { params: { query: { hours: Number(period) } } })),
   );
 
+  const audience = new Resource(() =>
+    ask(api.GET('/api/v1/statistics/audience', { params: { query: { hours: Number(period) } } })),
+  );
+  const events = new Resource(async () => {
+    const all = { action: null, app: null, category: null, client: null, country: null, rule: null, after: null };
+    const body = { ...all, since_hours: 24, limit: 6 };
+    const list = await ask(api.POST('/api/v1/events/search', { body }));
+    announce(list);
+    return list;
+  });
+  const live = new Live();
+
+  // Events that arrive while the page is open flash on the map.
+  type Ping = { key: number; country: string; blocked: boolean };
+  let pings = $state.raw<Ping[]>([]);
+  let newest: number | undefined;
+  function announce(list: Schemas['Event'][]) {
+    const known = newest;
+    newest = Math.max(known ?? 0, ...list.map((event) => event.number));
+    if (known === undefined) return;
+    const added = list.filter((event) => event.number > known);
+    pings = [
+      ...pings,
+      ...added.flatMap(({ number, country, action }) =>
+        country ? [{ key: number, country, blocked: action === 'blocked' }] : [],
+      ),
+    ];
+  }
+
+  let visibility = $state<DocumentVisibilityState>('visible');
+  const visible = $derived(visibility !== 'hidden');
+  /** Repeats while someone can see the page, and catches up when they come back. */
+  function every(seconds: number, resources: { refresh: () => Promise<void> }[]) {
+    let last = Date.now();
+    $effect(() => {
+      if (!visible) return;
+      const refresh = () => {
+        last = Date.now();
+        for (const resource of resources) void resource.refresh();
+      };
+      if (Date.now() - last > seconds * 1000) refresh();
+      const timer = setInterval(refresh, seconds * 1000);
+      return () => clearInterval(timer);
+    });
+  }
+  every(3, [events]);
+  every(10, [health, apps, reviews, statistics]);
+  every(30, [audience]);
   $effect(() => {
-    const timer = setInterval(() => {
-      for (const resource of [health, apps, reviews, statistics]) void resource.refresh();
-    }, 10_000);
-    return () => clearInterval(timer);
+    if (!visible) return;
+    live.open('');
+    return () => live.close();
   });
 
   const isDown = (app: App) => healthy(app) === 0;
@@ -64,7 +120,7 @@
       ...(groups
         ? [
             {
-              text: `⚑ Possible false positive groups: ${formatNumber(groups)}`,
+              text: `⚑ Possibly blocked by mistake: ${formatNumber(groups)}`,
               action: 'Review',
               path: '/activity/false-positive',
             },
@@ -87,14 +143,39 @@
     const list = apps.data ?? [];
     const count = (mode: string) => list.filter((app) => app.mode === mode).length;
     const [down, off, detect] = [list.filter(isDown).length, count('off'), count('detect')];
-    if (health.error) return { symbol: '✕', text: 'Server disconnected', color: 'text-danger' };
-    if (down) return { symbol: '✕', text: `Applications offline: ${down}`, color: 'text-danger' };
+    if (health.error) return { icon: CircleX, text: 'Server disconnected', color: 'text-danger' };
+    if (down) return { icon: CircleX, text: `Applications offline: ${down}`, color: 'text-danger' };
     if (off)
-      return { symbol: '○', text: `Applications without protection: ${off}`, color: 'text-warning' };
+      return { icon: ShieldOff, text: `Applications without protection: ${off}`, color: 'text-warning' };
     if (detect)
-      return { symbol: '◐', text: `Applications in detect only: ${detect}`, color: 'text-warning' };
-    return { symbol: '●', text: 'Everything is protected', color: 'text-success' };
+      return { icon: Eye, text: `Applications in detect only: ${detect}`, color: 'text-warning' };
+    return { icon: ShieldCheck, text: 'Everything is protected', color: 'text-success' };
   });
+
+  const statusNames: Record<string, string> = {
+    '200': 'OK',
+    '301': 'Moved permanently',
+    '302': 'Found',
+    '304': 'Not modified',
+    '401': 'Not signed in',
+    '403': 'Forbidden',
+    '404': 'Not found',
+    '429': 'Too many requests',
+    '500': 'Server error',
+    '502': 'Bad gateway',
+    '503': 'Unavailable',
+    '504': 'Gateway timeout',
+  };
+  const statusName = (code: string) => statusNames[code];
+  const top = (list: Schemas['Counted'][], note?: (name: string) => string | undefined) =>
+    list
+      .slice(0, 5)
+      .map((item) => ({
+        key: item.name,
+        name: item.name,
+        note: note?.(item.name),
+        count: item.requests,
+      }));
 
   function duration(seconds: number): string {
     const minutes = Math.floor(seconds / 60);
@@ -105,13 +186,18 @@
   }
 </script>
 
+<svelte:document bind:visibilityState={visibility} />
+
 <Title text="Home">
-  <!-- 30 days are on the page with the statistics. -->
+  <!-- Countries and visitors are counted by the hour, so an hour is only on the statistics page. -->
   <Choice
     label="Time range"
-    options={periods.slice(0, 3)}
+    options={periods.slice(1)}
     bind:value={period}
-    onchange={statistics.refresh}
+    onchange={() => {
+      void statistics.refresh();
+      void audience.refresh();
+    }}
   />
   {#if session.can('config:write')}
     <Button onclick={() => router.go(newApp)}>+ Application</Button>
@@ -128,28 +214,47 @@
           {/if}
         </Card>
       {:else if apps.data}
-        <Card class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <p class="text-section-title font-semibold">
-            <span class={overall.color} aria-hidden="true">{overall.symbol}</span>
+        <Card class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3">
+          <p class="flex items-center gap-2 font-semibold">
+            <overall.icon class={['size-4 shrink-0', overall.color]} aria-hidden="true" />
             {overall.text}
           </p>
-          <p class="text-muted-foreground">
+          <p class="text-xs/5 text-muted-foreground">
             Applications: {data.apps} · Needs attention: {tasks.length} · Uptime: {duration(
               data.uptime_seconds,
-            )} · version {data.version}
+            )} · Version {data.version}
           </p>
         </Card>
       {/if}
     {/snippet}
   </Load>
   {#if health.data?.apps !== 0}
+    <Advice eager />
     <Load resource={statistics}>
       {#snippet children(data)}
-        <TrafficTotals {data} />
-        <TrafficCharts {data} />
+        <KeyFigures {data} audience={audience.data} />
       {/snippet}
     </Load>
-    <div class="grid gap-4 lg:grid-cols-2">
+    <div class="grid gap-4 xl:grid-cols-[1fr_340px]">
+      <Load resource={audience}>
+        {#snippet children(data)}
+          <TrafficOrigins
+            hours={Number(period)}
+            {data}
+            {pings}
+            onpinged={(key) => (pings = pings.filter((ping) => ping.key !== key))}
+          />
+        {/snippet}
+      </Load>
+      <div class="flex min-w-0 flex-col gap-4">
+        <LiveTraffic {live} />
+        <Load resource={events}>
+          {#snippet children(list)}<LatestAttacks events={list} />{/snippet}
+        </Load>
+      </div>
+    </div>
+    <div class="grid gap-4 xl:grid-cols-[1fr_340px]">
+      {#if statistics.data}<TrafficCharts data={statistics.data} />{/if}
       <Card class="min-w-0">
         <h2 class="mb-4 text-section-title font-semibold">To do</h2>
         <Load resource={reviews}>
@@ -171,6 +276,8 @@
           {/snippet}
         </Load>
       </Card>
+    </div>
+    <div class="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
       {#if statistics.data}
         <Ranking
           title="Top attacks"
@@ -181,6 +288,28 @@
             path: eventsPath({ category: item.name, hours: Number(period) }),
           }))}
         />
+      {/if}
+      {#if audience.data}
+        <Ranking title="Response status" series={1} items={top(audience.data.statuses, statusName)} />
+        <Ranking
+          title="Popular pages"
+          series={1}
+          code
+          items={audience.data.pages.slice(0, 5).map((item) => ({
+            key: `${item.app} ${item.path}`,
+            name: item.path,
+            note: item.app,
+            count: item.requests,
+          }))}
+        />
+        <Ranking
+          title="Referring sites"
+          series={1}
+          items={top(audience.data.referrers)}
+          empty="No visitor came from another site."
+        />
+        <Ranking title="Browsers and clients" series={1} items={top(audience.data.browsers)} />
+        <Ranking title="Operating systems" series={1} items={top(audience.data.systems)} />
       {/if}
     </div>
     <Load resource={apps}>

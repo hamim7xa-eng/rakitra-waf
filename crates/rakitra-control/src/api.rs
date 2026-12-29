@@ -15,11 +15,11 @@ use rakitra_client::{
     Finding, Health, Judgement, Lock, ModeChange, NewException, PatchChoice, Plan, Readiness,
     Reloaded, Replay, ReplayProgress, ReplayRequest, Rollback, RuleChange, RuleDetail, RuleSetInfo,
     RuleSummary, RuleText, RuleTextRequest, RuleTrial, RuleTrialRequest, SchemaFile, Software,
-    SuggestionRequest, Suggestions, UpstreamAnswer, UpstreamTest, Version, VersionDetail,
+    UpstreamAnswer, UpstreamTest, Version, VersionDetail,
 };
 
 use crate::Status;
-use crate::access::Caller;
+use crate::access::{Caller, Scope};
 use crate::manager::{Own, Refusal};
 use crate::upload;
 
@@ -54,6 +54,8 @@ fn visible(caller: &Caller, app: &str, what: &str) -> Result<(), Problem> {
 
 async fn event_visible(status: &Status, caller: &Caller, id: &str) -> Result<(), Problem> {
     let app = status.manager.event_app(id).await.map_err(Problem)?;
+    // Written as for an event that does not exist, so that nobody learns that it does.
+    let id = id.trim().to_ascii_uppercase();
     visible(caller, &app, &format!("event {id}"))
 }
 
@@ -71,12 +73,18 @@ async fn exception_visible(status: &Status, caller: &Caller, id: i64) -> Result<
 }
 
 #[utoipa::path(get, path = "/api/v1/health", responses((status = 200, body = Health)))]
-pub(crate) async fn health(State(status): Shared) -> Json<Health> {
+pub(crate) async fn health(
+    State(status): Shared,
+    Extension(caller): Extension<Caller>,
+) -> Json<Health> {
+    let mut apps = status.manager.apps();
+    let may = caller.permit(Scope::AppsRead).is_ok();
+    apps.retain(|app| may && caller.sees(&app.name));
     Json(Health {
         status: "ok".into(),
         version: status.version.into(),
         uptime_seconds: status.started.elapsed().as_secs(),
-        apps: status.manager.apps().len(),
+        apps: apps.len(),
     })
 }
 
@@ -461,12 +469,13 @@ pub(crate) async fn stored_version(
 pub(crate) async fn events(
     State(status): Shared,
     Extension(caller): Extension<Caller>,
-    Json(mut request): Json<EventQuery>,
+    Json(request): Json<EventQuery>,
 ) -> Answer<Vec<Event>> {
-    request.app = caller.choose_app(request.app).map_err(Problem)?;
+    let apps = caller.chosen_apps(request.app.as_ref());
+    let apps = apps.map_err(Problem)?;
     status
         .manager
-        .events(&request)
+        .events(&request, &apps)
         .await
         .map(Json)
         .map_err(Problem)
@@ -582,12 +591,13 @@ pub(crate) async fn revoke_exception(
 pub(crate) async fn replay_recordings(
     State(status): Shared,
     Extension(caller): Extension<Caller>,
-    Json(mut request): Json<ReplayRequest>,
+    Json(request): Json<ReplayRequest>,
 ) -> Answer<Replay> {
-    request.app = caller.choose_app(request.app).map_err(Problem)?;
+    let apps = caller.chosen_apps(request.app.as_ref());
+    let apps = apps.map_err(Problem)?;
     status
         .manager
-        .replay(&request)
+        .replay(&request, &apps)
         .await
         .map(Json)
         .map_err(Problem)
@@ -736,6 +746,22 @@ pub(crate) async fn schema(
         .map_err(Problem)
 }
 
+/// The OpenAPI document that requests are compared with, in `api.schema.file`.
+#[utoipa::path(get, path = "/api/v1/apps/{name}/schema/approved", params(("name" = String, Path)), responses((status = 200, body = Object), (status = "4XX", body = Failure)))]
+pub(crate) async fn approved_schema(
+    State(status): Shared,
+    Extension(caller): Extension<Caller>,
+    Path(name): Path<String>,
+) -> Answer<serde_json::Value> {
+    visible(&caller, &name, &format!("application \"{name}\""))?;
+    status
+        .manager
+        .approved_schema(&name)
+        .await
+        .map(Json)
+        .map_err(Problem)
+}
+
 /// Saves a checked OpenAPI document, for `api.schema.file`.
 #[utoipa::path(post, path = "/api/v1/apps/{name}/schema/approve", params(("name" = String, Path)), request_body = Object, responses((status = 200, body = SchemaFile), (status = "4XX", body = Failure)))]
 pub(crate) async fn save_schema(
@@ -754,42 +780,4 @@ pub(crate) async fn save_schema(
 #[utoipa::path(get, path = "/api/v1/cluster", responses((status = 200, body = ClusterStatus), (status = "4XX", body = Failure)))]
 pub(crate) async fn cluster(State(status): Shared) -> Json<ClusterStatus> {
     Json(status.manager.cluster_status().await)
-}
-
-#[utoipa::path(get, path = "/api/v1/suggestions", responses((status = 200, body = Suggestions), (status = "4XX", body = Failure)))]
-pub(crate) async fn suggestions(State(status): Shared) -> Json<Suggestions> {
-    Json(status.manager.suggestions().await)
-}
-
-/// Asks the model for rules and tries them on recorded requests. Nothing is applied.
-#[utoipa::path(post, path = "/api/v1/suggestions", request_body = SuggestionRequest, responses((status = 200, body = Suggestions), (status = "4XX", body = Failure)))]
-pub(crate) async fn suggest(
-    State(status): Shared,
-    Extension(caller): Extension<Caller>,
-    Json(request): Json<SuggestionRequest>,
-) -> Answer<Suggestions> {
-    let change = status.manager.suggest(&request);
-    let app = request.app.as_deref().unwrap_or("*");
-    status.audited(&caller, "suggestion.ask", app, change).await
-}
-
-#[utoipa::path(post, path = "/api/v1/suggestions/{id}/approve", params(("id" = u64, Path)), responses((status = 200, body = Plan), (status = "4XX", body = Failure)))]
-pub(crate) async fn approve_suggestion(
-    State(status): Shared,
-    Extension(caller): Extension<Caller>,
-    Path(id): Path<u64>,
-) -> Answer<Plan> {
-    let change = status.manager.approve_suggestion(id, &caller.name);
-    status
-        .audited(&caller, "suggestion.approve", &id.to_string(), change)
-        .await
-}
-
-#[utoipa::path(post, path = "/api/v1/suggestions/{id}/remove", params(("id" = u64, Path)), responses((status = 200, body = Suggestions), (status = "4XX", body = Failure)))]
-pub(crate) async fn remove_suggestion(
-    State(status): Shared,
-    Path(id): Path<u64>,
-) -> Json<Suggestions> {
-    status.manager.remove_suggestion(id);
-    Json(status.manager.suggestions().await)
 }

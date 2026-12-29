@@ -25,6 +25,18 @@ export function formatSpan(time: number, length: number): string {
   return `${spanStart.format(time)}–${end}`;
 }
 
+const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
+/** `5 minutes ago`, or `in 6 days`. */
+export function formatAway(time: number, now = Date.now()): string {
+  const seconds = Math.round((time - now) / 1000);
+  const units = [['day', 86_400], ['hour', 3600], ['minute', 60]] as const;
+  for (const [unit, size] of units) {
+    if (Math.abs(seconds) >= size) return relative.format(Math.trunc(seconds / size), unit);
+  }
+  return seconds > 0 ? 'in less than a minute' : 'just now';
+}
+
 export function download(name: string, text: string, type = 'application/json') {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement('a');

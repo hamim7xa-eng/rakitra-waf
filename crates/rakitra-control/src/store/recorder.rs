@@ -12,8 +12,9 @@ use rakitra_proxy::{Finished, Observation, Observer};
 use rakitra_rules::{Config, StorageConfig};
 use tokio::sync::{OnceCell, mpsc, watch};
 
+use super::audience::Seen;
 use super::statistics::Pulses;
-use super::{NewEntry, NewEvent, Store, StoreError, Tally, Traffic, Used, now};
+use super::{Breakdown, NewEntry, NewEvent, Store, StoreError, Tally, Traffic, Used, now};
 use crate::alerts::Alerts;
 use crate::syslog::Syslog;
 
@@ -22,6 +23,8 @@ const QUEUE: usize = 4096;
 const QUEUE_BYTES: usize = 32 * 1024 * 1024;
 const BATCH: usize = 256;
 const FLUSH: Duration = Duration::from_secs(1);
+/// Who visits is written less often, because it has many names.
+const AUDIENCE: Duration = Duration::from_secs(10);
 const CLEAN: Duration = Duration::from_secs(60);
 /// Entries after which the size is checked, even when a minute has not passed.
 const CLEAN_ENTRIES: usize = 20_000;
@@ -35,6 +38,7 @@ pub struct Recorder {
     waiting_bytes: Arc<AtomicUsize>,
     counts: Mutex<Counts>,
     pulses: Mutex<Pulses>,
+    audience: Mutex<HashMap<String, Breakdown>>,
     /// Everything since the start, for metrics. A second behind, so that requests do not have to
     /// count twice.
     totals: Mutex<BTreeMap<String, Total>>,
@@ -91,6 +95,7 @@ impl Recorder {
             waiting_bytes: Arc::default(),
             counts: Mutex::default(),
             pulses: Mutex::default(),
+            audience: Mutex::default(),
             totals: Mutex::default(),
             requests: AtomicU64::new(0),
             dropped: AtomicU64::new(0),
@@ -154,6 +159,7 @@ impl Recorder {
         let Some(mut waiting) = taken else { return };
         let mut cleaned = tokio::time::Instant::now();
         let mut written = CLEAN_ENTRIES;
+        let mut counted = tokio::time::Instant::now();
         loop {
             let mut batch = Vec::new();
             let stop = tokio::select! {
@@ -171,7 +177,13 @@ impl Recorder {
             }
             written += batch.len();
             let store = later.get();
-            if let Err(error) = self.write(store, batch).await {
+            let mut audience = HashMap::new();
+            if stop || counted.elapsed() >= AUDIENCE {
+                let mut seen = self.audience.lock().unwrap_or_else(PoisonError::into_inner);
+                audience = std::mem::take(&mut *seen);
+                counted = tokio::time::Instant::now();
+            }
+            if let Err(error) = self.write(store, batch, audience).await {
                 tracing::error!(%error, "events were not stored");
             }
             if stop {
@@ -189,12 +201,21 @@ impl Recorder {
         }
     }
 
-    async fn write(&self, store: Option<&Store>, batch: Vec<Waiting>) -> Result<(), StoreError> {
+    async fn write(
+        &self,
+        store: Option<&Store>,
+        batch: Vec<Waiting>,
+        audience: HashMap<String, Breakdown>,
+    ) -> Result<(), StoreError> {
         let counts =
             std::mem::take(&mut *self.counts.lock().unwrap_or_else(PoisonError::into_inner));
         self.add_totals(&counts);
         // There is no use without traffic.
-        if batch.is_empty() && counts.traffic.is_empty() && counts.finished.is_empty() {
+        if batch.is_empty()
+            && counts.traffic.is_empty()
+            && counts.finished.is_empty()
+            && audience.is_empty()
+        {
             return Ok(());
         }
         let count = batch.len();
@@ -219,9 +240,13 @@ impl Recorder {
         }
         let result = match store {
             Some(store) => {
-                store
-                    .add(masked, counts.traffic, counts.finished, counts.used)
-                    .await
+                let Counts {
+                    traffic,
+                    finished,
+                    used,
+                    ..
+                } = counts;
+                store.add(masked, traffic, finished, audience, used).await
             }
             // That it is missing was already reported.
             None => Ok(()),
@@ -310,6 +335,15 @@ impl Observer for Recorder {
         drop(counts);
         let mut pulses = self.pulses.lock().unwrap_or_else(PoisonError::into_inner);
         pulses.add(now(), finished);
+        drop(pulses);
+        let seen = Seen::new(finished);
+        let mut audience = self.audience.lock().unwrap_or_else(PoisonError::into_inner);
+        if !audience.contains_key(finished.app) {
+            audience.insert(finished.app.to_owned(), Breakdown::default());
+        }
+        if let Some(breakdown) = audience.get_mut(finished.app) {
+            breakdown.add(seen);
+        }
     }
 }
 

@@ -24,7 +24,7 @@ use std::net::{SocketAddr, TcpListener};
 pub use block_page::{Logo, preview_block_page};
 pub use gateway::{AppStatus, CertificateStatus, Gateway};
 pub use geo::{GeoDatabase, Origin, check_database};
-pub use observer::{Finished, Observation, Observer};
+pub use observer::{Finished, Observation, Observer, Visitor};
 use pingora::prelude::{Result, Server, background_service, http_proxy_service};
 pub use pool::EndpointStatus;
 pub use probe::{Answer, probe, visit};

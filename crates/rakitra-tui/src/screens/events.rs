@@ -15,6 +15,7 @@ use super::{Everything, app_options, categories, clock, export_all};
 use crate::form::{Form, FormWindow};
 use crate::theme::{Theme, Tone};
 use crate::ui::{Cx, Keys, List, Screen, Slot, clean, span};
+use crate::words::Titles;
 
 /// Asked for at first, and kept at most while it runs.
 const FIRST: u32 = 200;
@@ -31,6 +32,7 @@ pub struct Events {
     used: EventQuery,
     paused: bool,
     list: List,
+    titles: Titles,
 }
 
 impl Default for Events {
@@ -50,6 +52,7 @@ impl Events {
             filter: Rc::new(RefCell::new(filter)),
             paused: false,
             list: List::default(),
+            titles: Titles::default(),
         }
     }
 
@@ -65,19 +68,25 @@ impl Events {
             .chain(super::PERIODS);
         let form = Form::default()
             .choice("Application", "", app_options(apps, "All"), &text(&now.app))
-            .choice("Action", "", actions, &text(&now.action))
-            .choice("Category", "", categories(), &text(&now.category))
-            .text("Rule", "Rule ID", &text(&now.rule))
-            .text("Client IP", "", &text(&now.client))
-            .choice("Period", "", periods, &hours.unwrap_or_default());
-        cx.push(FormWindow::new("Filter event", form, move |form, cx| {
+            .choice("What happened", "", actions, &text(&now.action))
+            .choice("Kind of attack", "", categories(), &text(&now.category))
+            .text("Rule", "The ID of a rule, e.g. sqli-001.", &text(&now.rule))
+            .text("IP", "Of the visitor.", &text(&now.client))
+            .text(
+                "Country",
+                "Two letters, e.g. ID for Indonesia.",
+                &text(&now.country),
+            )
+            .choice("From the last", "", periods, &hours.unwrap_or_default());
+        cx.push(FormWindow::new("Filter events", form, move |form, cx| {
             *filter.borrow_mut() = EventQuery {
                 app: form.some("Application"),
-                action: form.some("Action"),
-                category: form.some("Category"),
+                action: form.some("What happened"),
+                category: form.some("Kind of attack"),
                 rule: form.some("Rule"),
-                client: form.some("Client IP"),
-                since_hours: form.get("Period").parse().ok(),
+                client: form.some("IP"),
+                country: form.some("Country"),
+                since_hours: form.get("From the last").parse().ok(),
                 ..EventQuery::default()
             };
             cx.close();
@@ -91,6 +100,7 @@ impl Events {
             rule,
             category,
             client,
+            country,
             action,
             since_hours,
             ..
@@ -103,26 +113,37 @@ impl Events {
             category.as_deref().map(|name| super::category(name).into()),
             rule.clone(),
             client.clone(),
-            since_hours.map(|hours| format!("last {hours} hours")),
+            country.clone(),
+            since_hours.map(|hours| {
+                let known = super::PERIODS.iter();
+                let mut known = known.filter(|(value, _)| *value == hours.to_string());
+                match known.next() {
+                    Some((_, name)) => format!("last {name}"),
+                    None => format!("last {hours} hours"),
+                }
+            }),
         ];
         let parts: Vec<_> = parts.into_iter().flatten().collect();
         if parts.is_empty() {
             String::new()
         } else {
-            format!("  Filter: {}", parts.join(", "))
+            format!("  Only: {}", parts.join(", "))
         }
     }
 }
 
 /// What was found, in a few words.
-pub fn threat(event: &Event) -> String {
-    match (&event.error, event.rules.first()) {
-        (Some(_), _) => "inspection failed".into(),
-        (None, Some(hit)) if event.rules.len() > 1 => {
-            format!("{} +{}", hit.rule, event.rules.len() - 1)
-        }
-        (None, Some(hit)) => hit.rule.clone(),
-        (None, None) => "-".into(),
+fn threat(titles: &Titles, event: &Event) -> String {
+    if event.error.is_some() {
+        return "Inspection failed".into();
+    }
+    let mut found: Vec<_> = event.rules.iter().map(|hit| titles.of(&hit.rule)).collect();
+    // Several rules can look for the same.
+    found.dedup();
+    match found.as_slice() {
+        [] => "-".into(),
+        [one] => one.clone(),
+        [first, others @ ..] => format!("{first} +{}", others.len()),
     }
 }
 
@@ -141,7 +162,12 @@ impl Screen for Events {
         ]
     }
 
+    fn about(&self) -> &'static str {
+        "Requests that looked like an attack. Select one to see why, and what was sent."
+    }
+
     fn load(&mut self, cx: &mut Cx) {
+        self.titles = cx.titles.clone();
         self.used = self.filter.borrow().clone();
         let query = EventQuery {
             limit: Some(FIRST),
@@ -232,41 +258,80 @@ impl Screen for Events {
         let error = self.more.error.as_ref();
         let live = match (error, self.paused) {
             (Some(error), _) => theme.span(format!("✕ {}", clean(error)), Tone::Bad),
-            (None, true) => theme.span("○ paused", Tone::Attention),
-            (None, false) => theme.span("● live", Tone::Good),
+            (None, true) => theme.span("○ Paused", Tone::Attention),
+            (None, false) => theme.span("● Live", Tone::Good),
         };
         let filter = theme.span(clean(&self.describe()), Tone::Muted);
         frame.render_widget(Line::from(vec![live, filter]), state);
-        event_table(&mut self.list, frame, table, theme, &self.events);
+        let empty = if self.used == EventQuery::default() {
+            "Nothing yet. As soon as a request looks like an attack, it appears here."
+        } else {
+            "Nothing fits the filter. Press f to change it."
+        };
+        EventTable {
+            titles: &self.titles,
+            events: &self.events,
+            empty,
+        }
+        .draw(&mut self.list, frame, table, theme);
     }
 }
 
-pub fn event_table(list: &mut List, frame: &mut Frame, area: Rect, theme: Theme, events: &[Event]) {
-    const DAY: i64 = 24 * 60 * 60 * 1000;
-    let today = events.first().map_or(0, |event| event.time) / DAY;
-    let same_day = events.iter().all(|event| event.time / DAY == today);
-    let columns = [
-        ("UTC", Constraint::Length(if same_day { 8 } else { 11 })),
-        ("ACTION", Constraint::Length(10)),
-        ("APP", Constraint::Fill(1)),
-        ("RULE", Constraint::Fill(2)),
-        ("REQUEST", Constraint::Fill(2)),
-        ("IP", Constraint::Length(15)),
-    ];
-    let rows = events.iter().map(|event| {
-        let time = if event.time / DAY == today {
-            clock(event.time)
-        } else {
-            super::moment(event.time)
-        };
-        vec![
-            span(time),
-            theme.badge(&event.action),
-            span(event.app.clone()),
-            span(threat(event)),
-            span(format!("{} {}", event.method, event.path)),
-            span(event.client.clone().unwrap_or_else(|| "-".into())),
-        ]
-    });
-    list.draw(frame, area, theme, &columns, rows.collect(), "No events.");
+/// Events in a table, also those of one visitor.
+pub struct EventTable<'a> {
+    pub titles: &'a Titles,
+    pub events: &'a [Event],
+    pub empty: &'a str,
+}
+
+impl EventTable<'_> {
+    /// Without a chosen row.
+    pub fn show(self, frame: &mut Frame, area: Rect, theme: Theme) {
+        self.draw(&mut List::quiet(), frame, area, theme);
+    }
+
+    pub fn draw(self, list: &mut List, frame: &mut Frame, area: Rect, theme: Theme) {
+        /// Narrower than this, the application makes way for the rest.
+        const WIDE: u16 = 100;
+        const DAY: i64 = 24 * 60 * 60 * 1000;
+        let events = self.events;
+        let today = events.first().map_or(0, |event| event.time) / DAY;
+        let same_day = events.iter().all(|event| event.time / DAY == today);
+        let wide = area.width >= WIDE;
+        let mut columns = vec![
+            (
+                "TIME UTC",
+                Constraint::Length(if same_day { 8 } else { 11 }),
+            ),
+            ("ACTION", Constraint::Length(9)),
+            ("WHAT WAS FOUND", Constraint::Fill(6)),
+            ("REQUEST", Constraint::Fill(5)),
+            ("IP", Constraint::Length(15)),
+            ("FROM", Constraint::Length(4)),
+        ];
+        if wide {
+            columns.push(("APPLICATION", Constraint::Fill(2)));
+        }
+        let rows = events.iter().map(|event| {
+            let time = if event.time / DAY == today {
+                clock(event.time)
+            } else {
+                super::moment(event.time)
+            };
+            let or_none = |text: &Option<String>| span(text.clone().unwrap_or("-".into()));
+            let mut row = vec![
+                span(time),
+                theme.badge(&event.action),
+                span(threat(self.titles, event)),
+                span(format!("{} {}", event.method, event.path)),
+                or_none(&event.client),
+                or_none(&event.country),
+            ];
+            if wide {
+                row.push(span(event.app.clone()));
+            }
+            row
+        });
+        list.draw(frame, area, theme, &columns, rows.collect(), self.empty);
+    }
 }

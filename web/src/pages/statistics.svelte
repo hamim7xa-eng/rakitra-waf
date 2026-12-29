@@ -17,11 +17,10 @@
   import { Live } from '$lib/live.svelte';
   import { Resource } from '$lib/resource.svelte';
   import { router } from '$lib/router.svelte';
-  import { categoryNames, eventsPath, periods, toCsv } from '$lib/statistics';
+  import { categoryNames, countryName, eventsPath, periods, toCsv } from '$lib/statistics';
 
   const custom = 'custom';
   const choices = [...periods, { value: custom, label: 'Custom' }];
-  const region = new Intl.DisplayNames('en', { type: 'region' });
 
   let period = $state('24');
   let from = $state('');
@@ -65,7 +64,7 @@
   const newest = $derived(live.pulses.at(-1));
 </script>
 
-<Title text="Statistics" about="Traffic, attacks, and latency over time.">
+<Title text="Statistics" about="How much traffic there is, who attacks, and how fast requests are handled.">
   <Button
     variant="outline"
     disabled={!statistics.data}
@@ -130,11 +129,11 @@
   {/if}
   <Load resource={statistics}>
     {#snippet children(data)}
-      <TrafficTotals {data} all />
+      <TrafficTotals {data} />
       <TrafficCharts {data} errors />
       <div class="grid gap-4 lg:grid-cols-2">
         <Ranking
-          title="Attack categories"
+          title="Kinds of attacks"
           items={data.categories.map((item) => ({
             key: item.name,
             name: categoryNames[item.name] ?? item.name,
@@ -143,16 +142,17 @@
           }))}
         />
         <Ranking
-          title="Attack source countries"
+          title="Where attacks come from"
           items={data.countries.map((item) => ({
             key: item.name,
-            name: region.of(item.name) ?? item.name,
+            name: countryName(item.name),
             note: item.name,
             count: item.events,
+            path: events({ country: item.name }),
           }))}
         />
         <Ranking
-          title="Top IPs"
+          title="Most active attackers"
           code
           items={data.clients.map((item) => ({
             key: item.ip,
@@ -163,7 +163,7 @@
           }))}
         />
         <Ranking
-          title="Most attacked paths"
+          title="Most attacked pages"
           code
           items={data.paths.map((item) => ({
             key: `${item.app} ${item.path}`,
@@ -173,10 +173,15 @@
           }))}
         />
       </div>
-      <h2 class="pt-2 text-section-title font-semibold">Rule performance</h2>
+      <div class="pt-2">
+        <h2 class="text-section-title font-semibold">Rules that matched most</h2>
+        <p class="text-muted-foreground">
+          A rule with many reported mistakes may need an exception, or should only record.
+        </p>
+      </div>
       <table class="table">
         <thead>
-          <tr><th>Rule</th><th>Events</th><th>Blocked</th><th>False positive groups</th></tr>
+          <tr><th>Rule</th><th>Events</th><th>Blocked</th><th>Reported mistakes</th></tr>
         </thead>
         <tbody>
           {#each data.rules as rule (rule.id)}
@@ -189,7 +194,7 @@
               </td>
               <td data-label="Events">{formatNumber(rule.events)}</td>
               <td data-label="Blocked">{formatNumber(rule.blocked)}</td>
-              <td data-label="False positive groups">{formatNumber(rule.mistakes)}</td>
+              <td data-label="Reported mistakes">{formatNumber(rule.mistakes)}</td>
             </tr>
           {:else}
             <tr><td colspan="4" class="text-muted-foreground">Nothing in this period.</td></tr>

@@ -1,9 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- W19 -->
 <script lang="ts">
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import Ban from '@lucide/svelte/icons/ban';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import Eye from '@lucide/svelte/icons/eye';
+  import Gauge from '@lucide/svelte/icons/gauge';
+  import ListFilter from '@lucide/svelte/icons/list-filter';
+  import Octagon from '@lucide/svelte/icons/octagon';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Shield from '@lucide/svelte/icons/shield';
+  import Upload from '@lucide/svelte/icons/upload';
   import { untrack } from 'svelte';
   import { api, ask, message, Refused, type Schemas } from '$lib/api/client';
-  import { modeNames, type Mode } from '$lib/apps';
+  import type { Mode } from '$lib/apps';
   import Review, { type Send } from '$lib/components/review.svelte';
   import RuleConditions from '$lib/components/rule-conditions.svelte';
   import RuleTest from '$lib/components/rule-test.svelte';
@@ -11,12 +21,24 @@
   import Button from '$lib/components/ui/button.svelte';
   import Card from '$lib/components/ui/card.svelte';
   import Check from '$lib/components/ui/check.svelte';
+  import Choice from '$lib/components/ui/choice.svelte';
   import Field from '$lib/components/ui/field.svelte';
   import Lines from '$lib/components/ui/lines.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
+  import Option from '$lib/components/ui/option.svelte';
+  import Section from '$lib/components/ui/section.svelte';
+  import Switch from '$lib/components/ui/switch.svelte';
   import Title from '$lib/components/ui/title.svelte';
   import { router } from '$lib/router.svelte';
-  import { actionNames, detectorNames, newRule, toRows, type RuleSettings } from '$lib/rules';
+  import {
+    conditionText,
+    detectorAbout,
+    newRule,
+    ruleExamples,
+    ruleModes,
+    toRows,
+    type RuleSettings,
+  } from '$lib/rules';
   import { session } from '$lib/session.svelte';
   import { cn } from '$lib/utils';
 
@@ -151,6 +173,42 @@
     await load();
   }
 
+  const sentence = $derived(settings?.detector ? undefined : conditionText(settings?.when ?? null));
+  const actions = [
+    {
+      value: 'score',
+      icon: Gauge,
+      title: 'Add to the score',
+      text: 'Blocks once the score of all rules together is high enough. Best for signs that are not certain.',
+    },
+    {
+      value: 'block',
+      icon: Ban,
+      title: 'Block right away',
+      text: 'One match is enough. Best when a real visitor never sends this.',
+    },
+    {
+      value: 'allow',
+      icon: CircleCheck,
+      title: 'Let it through',
+      text: 'Skips every rule that comes after this one. Attacks in such a request get through too.',
+    },
+  ] as const;
+  const modes = [
+    { value: 'block', icon: Shield, text: 'Acts on what it finds, in applications that block.' },
+    { value: 'detect', icon: Eye, text: 'Writes down what it finds. The request gets through.' },
+    { value: 'off', icon: Octagon, text: 'Does nothing, but keeps its settings.' },
+  ] as const;
+
+  function use(example: (typeof ruleExamples)[number]) {
+    if (!settings) return;
+    settings.name = example.name;
+    settings.when = structuredClone(example.when);
+    settings.action = 'block';
+    results = [];
+    round += 1;
+  }
+
   const toggle = (app: string, chosen: boolean) => {
     if (!settings) return;
     const others = settings.apps.filter((name) => name !== app);
@@ -158,10 +216,20 @@
   };
 </script>
 
-<a href={list} class="link" onclick={router.follow}>All rules</a>
+<a
+  href={list}
+  class="mb-3 inline-flex items-center gap-1.5 text-muted-foreground hover:text-brand"
+  onclick={router.follow}><ArrowLeft class="size-4" aria-hidden="true" /> All rules</a
+>
 <Title
-  text={id ?? (patch ? 'New virtual patch' : 'New rule')}
-  about={id ? settings?.name : 'Starts in Detect mode: it records matches but does not block yet.'}
+  text={id ? (settings?.name ?? id) : patch ? 'Close a known hole' : 'Add a rule'}
+  about={id
+    ? settings?.detector
+      ? detectorAbout[settings.detector]
+      : (settings?.note ?? undefined)
+    : patch
+      ? 'Block requests that use a hole in your application, until the application itself is fixed. This is called a virtual patch.'
+      : 'Say which requests you do not want. A new rule only records at first, so nobody is blocked by mistake.'}
 >
   {#if id && mayWrite && settings}
     <Button
@@ -187,44 +255,90 @@
       void preview();
     }}
   >
-    <div role="group" aria-label="How to write" class="flex gap-2">
-      {#each [['visual', 'Visual'], ['yaml', 'YAML']] as const as [value, label] (value)}
-        <Button
-          variant={view === value ? 'primary' : 'outline'}
-          aria-pressed={view === value}
-          disabled={busy}
-          onclick={() => show(value)}>{label}</Button
-        >
-      {/each}
-    </div>
-    <fieldset disabled={!mayWrite} class="min-w-0">
-      <Card class="space-y-4">
-        {#if view === 'yaml'}
+    {#if !id && view === 'visual'}
+      <div>
+        <p id="examples" class="mb-2 font-semibold">Start from an example</p>
+        <div role="group" aria-labelledby="examples" class="flex flex-wrap gap-2">
+          {#each ruleExamples as example (example.title)}
+            <button
+              type="button"
+              class="min-h-10 rounded-full border bg-card px-4 hover:border-brand hover:text-brand"
+              onclick={() => use(example)}>{example.title}</button
+            >
+          {/each}
+        </div>
+      </div>
+    {/if}
+    <fieldset disabled={!mayWrite} class="min-w-0 space-y-4">
+      {#if view === 'yaml'}
+        <Card>
           <RuleYaml bind:text {problem} oncheck={(yaml) => attempt(() => read(yaml))} />
-        {:else}
-          {#key round}
-            <div class="grid gap-4 sm:grid-cols-2">
-              <Field label="Name" required bind:value={settings.name} />
-              <Field
-                label="ID"
-                hint={id ? 'Cannot be changed, because events refer to it.' : 'Lowercase letters, numbers, and -.'}
-                pattern="[a-z0-9\-]+"
-                required
-                disabled={Boolean(id)}
-                bind:value={settings.id}
-              />
-            </div>
-            {#if settings.detector}
-              <p>
-                Built-in rule: <strong>{detectorNames[settings.detector]}</strong>. How it detects is
-                fixed; you can change its score, mode, and applications.
-              </p>
-            {:else}
-              <RuleConditions bind:when={settings.when} bind:results />
+        </Card>
+      {:else}
+        {#key round}
+          {#if settings.detector}
+            {#if id}
+              {@render behaviour(settings)}
             {/if}
-            {#if settings.detector === 'upload'}
-              <Check
-                label="Restrict file types"
+          {:else}
+            <Section
+              icon={ListFilter}
+              title="Which requests?"
+              about="The rule matches when the request fits this."
+            >
+              <RuleConditions bind:when={settings.when} bind:results />
+              {#if sentence}
+                <p class="rounded-control bg-background p-3 wrap-anywhere" role="status">
+                  <strong>In words:</strong> when {sentence}.
+                </p>
+              {/if}
+            </Section>
+            {#if id}{@render behaviour(settings)}{/if}
+          {/if}
+          <Section
+            icon={Ban}
+            title="What should happen on a match?"
+            about="Only while the rule blocks. An application sets from which score it blocks."
+          >
+            <div class="grid gap-3 md:grid-cols-3">
+              {#each actions as option (option.value)}
+                {#if option.value !== 'allow' || custom}
+                  <Option
+                    icon={option.icon}
+                    name="action"
+                    title={option.title}
+                    text={option.text}
+                    checked={settings.action === option.value}
+                    onselect={() => settings && (settings.action = option.value)}
+                  />
+                {/if}
+              {/each}
+            </div>
+            {#if settings.action === 'score'}
+              <Field
+                label="Points"
+                hint="Applications block from 5 points, unless you changed that."
+                type="number"
+                min="1"
+                class="max-w-xs"
+                required
+                bind:value={settings.score}
+              />
+            {:else if settings.action === 'allow'}
+              <Notice kind="warning">
+                This weakens the protection. Match as few requests as possible. For one value that is
+                blocked by mistake, an exception is safer.
+              </Notice>
+            {/if}
+          </Section>
+          {#if settings.detector === 'upload'}
+            <Section
+              icon={Upload}
+              title="Which files may be uploaded?"
+              about="Files that could run on a server are always refused. You can be stricter."
+            >
+              <Switch
+                label="Set limits for all uploads"
                 checked={settings.upload !== null}
                 onchange={(on) => {
                   if (!settings) return;
@@ -237,60 +351,63 @@
                 <div class="grid gap-4 sm:grid-cols-3">
                   <Field
                     label="Largest size (bytes)"
+                    hint="5242880 is 5 MB. Empty for no limit."
                     type="number"
                     min="1"
                     bind:value={settings.upload.max_bytes}
                   />
                   <Lines
-                    label="Only these extensions"
+                    label="Only these file types"
+                    hint="One per line, such as jpg. Empty for all."
                     placeholder="jpg"
                     bind:value={settings.upload.allow_extensions}
                   />
                   <Lines
-                    label="Refuse these extensions"
+                    label="Never these file types"
+                    hint="One per line, such as svg."
                     placeholder="svg"
                     bind:value={settings.upload.deny_extensions}
                   />
                 </div>
               {/if}
-            {/if}
-            <div class="grid gap-4 sm:grid-cols-3">
-              <Field label="On match">
-                {#snippet control(control)}
-                  {#if settings}
-                    <select id={control} class="field" bind:value={settings.action}>
-                      {#each Object.entries(actionNames) as [value, label] (value)}
-                        {#if value !== 'allow' || custom}<option {value}>{label}</option>{/if}
-                      {/each}
-                    </select>
-                  {/if}
-                {/snippet}
-              </Field>
-              {#if settings.action === 'score'}
-                <Field label="Score" type="number" min="1" required bind:value={settings.score} />
-              {/if}
-              {#if id}
-                <Field label="Mode">
-                  {#snippet control(control)}
-                    {#if settings}
-                      <select id={control} class="field" bind:value={settings.mode}>
-                        {#each Object.entries(modeNames) as [value, label] (value)}
-                          <option {value}>{label}</option>
-                        {/each}
-                      </select>
-                    {/if}
-                  {/snippet}
-                </Field>
-              {/if}
+            </Section>
+          {/if}
+          <Section
+            icon={Pencil}
+            title="Name and place"
+            about="So that others understand later what this rule is for."
+          >
+            <div class="grid gap-4 sm:grid-cols-2">
+              <Field label="Name" required bind:value={settings.name} />
+              <Field
+                label="ID"
+                hint={id ? 'Stays the same, because events refer to it.' : 'Shown in events. Lowercase letters, numbers, and -.'}
+                pattern="[a-z0-9\-]+"
+                required
+                disabled={Boolean(id)}
+                bind:value={settings.id}
+              />
+              <Field
+                label={patch ? 'CVE, ticket, or reason' : 'Reason'}
+                hint={patch ? undefined : 'Optional. A CVE or ticket number is useful too.'}
+                required={patch}
+                bind:value={
+                  () => settings?.note ?? '',
+                  (value) => settings && (settings.note = value || null)
+                }
+              />
+              <Field
+                label="Last day"
+                hint="Optional. After this day (UTC) the rule does nothing."
+                type="date"
+                bind:value={
+                  () => settings?.expires ?? '',
+                  (value) => settings && (settings.expires = value || null)
+                }
+              />
             </div>
-            {#if settings.action === 'allow'}
-              <Notice kind="warning">
-                Matching requests are not checked by any rule after this one. Keep the conditions as
-                narrow as possible.
-              </Notice>
-            {/if}
             <fieldset class="space-y-2">
-              <legend class="font-semibold">Applications</legend>
+              <legend class="mb-1 font-semibold">Applications</legend>
               <div class="flex flex-wrap gap-x-6 gap-y-2">
                 {#each apps as app (app)}
                   <Check
@@ -301,41 +418,33 @@
                 {/each}
               </div>
               {#if settings.apps.length === 0}
-                <p class="text-muted-foreground">Nothing selected, so it applies to all.</p>
+                <p class="text-muted-foreground">None selected, so it works for all of them.</p>
               {/if}
             </fieldset>
-            <div class="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Reason, or CVE or ticket number"
-                required={patch}
-                bind:value={
-                  () => settings?.note ?? '',
-                  (value) => settings && (settings.note = value || null)
-                }
-              />
-              <Field
-                label="Last day in effect"
-                hint="Optional. After that day (UTC) the rule has no effect."
-                type="date"
-                bind:value={
-                  () => settings?.expires ?? '',
-                  (value) => settings && (settings.expires = value || null)
-                }
-              />
-            </div>
-          {/key}
-        {/if}
-      </Card>
+          </Section>
+        {/key}
+      {/if}
     </fieldset>
     {#if settings.detector !== 'data_leak' && settings.detector !== 'error_leak'}
       <RuleTest settings={current} ontest={(found) => (results = found)} />
     {/if}
+    <div class="flex flex-wrap items-center gap-3">
+      <span class="text-muted-foreground">Edit as</span>
+      <Choice
+        label="Edit as"
+        options={[
+          { value: 'visual', label: 'Form' },
+          { value: 'yaml', label: 'YAML' },
+        ]}
+        bind:value={() => view, (value) => void show(value as typeof view)}
+      />
+    </div>
     {#if !mayWrite}
-      <p class="text-muted-foreground">Changing rules requires the Admin role.</p>
+      <p class="text-muted-foreground">Only an Admin can change rules.</p>
     {:else if changed || view === 'yaml'}
-      <Card class={cn('space-y-3 p-4', id && 'sticky bottom-0')}>
+      <Card class={cn('space-y-3 p-4', id && 'sticky bottom-0 shadow-lg')}>
         <div class="flex flex-wrap items-end gap-3">
-          <Field label="Change note" class="min-w-40 flex-1" bind:value={note} />
+          <Field label="Note for the history (optional)" class="min-w-40 flex-1" bind:value={note} />
           {#if id}
             <Button variant="outline" disabled={busy} onclick={load}>Discard</Button>
             <Button type="submit" disabled={busy}>Review changes</Button>
@@ -345,13 +454,13 @@
               disabled={busy}
               onclick={(event) => {
                 if (event.currentTarget.form?.reportValidity()) void preview('off');
-              }}>Save as disabled</Button
+              }}>Save, but keep it off</Button
             >
             <Button
               disabled={busy}
               onclick={(event) => {
                 if (event.currentTarget.form?.reportValidity()) void preview('detect');
-              }}>Enable in Detect mode</Button
+              }}>Start recording</Button
             >
           {/if}
         </div>
@@ -364,21 +473,42 @@
 
 {#if plan}
   <Review
-    title={id ? `Edit rule ${id}` : 'Add rule'}
+    title={id ? `Change “${settings?.name}”` : 'Add this rule'}
     {plan}
     {send}
     impact={session.can('replay') && settings?.mode !== 'off' ? impact : undefined}
-    impactNote={settings?.mode === 'detect' ? 'Calculated as if this rule were already blocking.' : ''}
+    impactNote={settings?.mode === 'detect' ? 'This is as if the rule already blocked.' : ''}
     onclose={() => (plan = undefined)}
     ondone={finish}
   />
 {/if}
 {#if removal}
   <Review
-    title="Delete rule {id}"
+    title="Delete “{settings?.name}”"
     plan={removal}
     send={sendRemoval}
     onclose={() => (removal = undefined)}
     ondone={() => router.go(list)}
   />
 {/if}
+
+{#snippet behaviour(rule: RuleSettings)}
+  <Section
+    icon={Shield}
+    title="What does this rule do now?"
+    about="Let a rule record for some days before it blocks, to see whether it finds real visitors."
+  >
+    <div class="grid gap-3 md:grid-cols-3">
+      {#each modes as option (option.value)}
+        <Option
+          icon={option.icon}
+          name="mode"
+          title={ruleModes[option.value]}
+          text={option.text}
+          checked={rule.mode === option.value}
+          onselect={() => (rule.mode = option.value)}
+        />
+      {/each}
+    </div>
+  </Section>
+{/snippet}

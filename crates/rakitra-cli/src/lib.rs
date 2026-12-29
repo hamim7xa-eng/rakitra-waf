@@ -3,6 +3,7 @@
 
 mod access;
 mod accounts;
+mod advisor;
 mod apps;
 mod backup;
 mod cluster;
@@ -28,9 +29,10 @@ use serde::Serialize;
 
 pub use access::AccessCommand;
 pub use accounts::{AuditArgs, InitArgs, TokenCommand, UserCommand};
+pub use advisor::AdvisorCommand;
 pub use apps::AppCommand;
 pub use backup::{BackupCommand, read_passphrase};
-pub use cluster::{ClusterCommand, SuggestCommand};
+pub use cluster::ClusterCommand;
 pub use connect::{LoginArgs, Place, open};
 pub use data::DataCommand;
 pub use integrations::{MetricsCommand, NotificationCommand, SyslogCommand};
@@ -140,6 +142,11 @@ pub enum Command {
         #[command(flatten)]
         server: Server,
     },
+    /// Ask the AI Advisor about an event, and set it up
+    Advisor {
+        #[command(subcommand)]
+        command: AdvisorCommand,
+    },
     /// Set retention, sampling, and masked names
     Data {
         #[command(subcommand)]
@@ -211,11 +218,6 @@ pub enum Command {
         #[command(subcommand)]
         command: ClusterCommand,
     },
-    /// AI rule suggestions (off by default)
-    Suggest {
-        #[command(subcommand)]
-        command: SuggestCommand,
-    },
     /// Generate shell auto-completion scripts
     Completions { shell: Shell },
 }
@@ -266,6 +268,7 @@ pub fn execute(command: &Command) -> Result<bool> {
         Command::Replay(arguments) => manage::replay(arguments),
         Command::Readiness { server } => manage::readiness(server),
         Command::Doctor { server } => manage::doctor(server),
+        Command::Advisor { command } => advisor::execute(command),
         Command::Data { command } => data::execute(command),
         Command::Backup { command } => backup::execute(command),
         Command::Update { command } => update::execute(command),
@@ -282,7 +285,6 @@ pub fn execute(command: &Command) -> Result<bool> {
         Command::Feed { command } => protocols::feed(command).map(|()| true),
         Command::Schema { command } => protocols::schema(command).map(|()| true),
         Command::Cluster { command } => cluster::cluster(command).map(|()| true),
-        Command::Suggest { command } => cluster::suggest(command).map(|()| true),
         Command::Completions { shell } => {
             clap_complete::generate(*shell, &mut Cli::command(), BINARY, &mut io::stdout());
             Ok(true)

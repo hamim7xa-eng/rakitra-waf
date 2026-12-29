@@ -6,12 +6,25 @@
   import { router } from '$lib/router.svelte';
 
   type Item = { key: string; name: string; note?: string; count: number; path?: string };
-  type Props = { title: string; items: Item[]; code?: boolean };
-  let { title, items, code = false }: Props = $props();
+  type Props = {
+    title: string;
+    items: Item[];
+    code?: boolean;
+    /** `1` for all requests, `2` for attacks. */
+    series?: 1 | 2;
+    empty?: string;
+  };
+  let {
+    title,
+    items,
+    code = false,
+    series = 2,
+    empty = 'Nothing in this period.',
+  }: Props = $props();
   const most = $derived(Math.max(1, ...items.map((item) => item.count)));
 </script>
 
-<Card class="min-w-0">
+<Card class="min-w-0" style="--series: var(--series-{series})">
   <h2 class="mb-4 text-section-title font-semibold">{title}</h2>
   <ul class="space-y-3">
     {#each items as item (item.key)}
@@ -25,14 +38,15 @@
           </span>
           <span class="tabular-nums">{formatNumber(item.count)}</span>
         </div>
-        <div
-          class="mt-1 h-1.5 min-w-1 rounded-r-full bg-(--series-2)"
-          style:width="{(item.count / most) * 100}%"
-          aria-hidden="true"
-        ></div>
+        <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-border/60" aria-hidden="true">
+          <div
+            class="h-full min-w-1 rounded-full bg-(--series)"
+            style:width="{(item.count / most) * 100}%"
+          ></div>
+        </div>
       </li>
     {:else}
-      <li class="text-muted-foreground">Nothing in this period.</li>
+      <li class="text-muted-foreground">{empty}</li>
     {/each}
   </ul>
 </Card>

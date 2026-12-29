@@ -150,7 +150,7 @@ impl Remote {
         let mut builder = SslConnector::builder(SslMethod::tls_client()).map_err(failed)?;
         // The OpenSSL in this binary does not know where the system keeps them.
         if self.fingerprint.is_none()
-            && let Some(file) = openssl_probe::probe().cert_file
+            && let Some(file) = rakitra_rules::system_authorities()
         {
             builder
                 .set_ca_file(&file)

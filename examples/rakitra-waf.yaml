@@ -64,6 +64,22 @@ logging:
 #   # When the SIEM certificate is signed by your own CA.
 #   ca: /etc/rakitra-waf/tls/siem-ca.pem
 
+# A language model that explains events. Only these companies can be used: openai, anthropic,
+# google_vertex, and deepseek. Sensitive data is masked before it is sent.
+# advisor:
+#   enabled: true
+#   provider: openai
+#   model: gpt-6.2-sol
+#   # Use a separate key, with a spending limit.
+#   api_key_file: /etc/rakitra-waf/secrets/advisor
+#   # Only for google_vertex.
+#   # project: my-project-123
+#   # region: europe-west4
+#   questions_per_day: 100
+#   viewers_may_ask: false
+#   # The value that a rule matched. Without it, answers are less certain.
+#   send_marked_values: true
+
 # Automatic certificates, for applications with tls.acme: true.
 # acme:
 #   # Accept the terms of service of the certificate issuer (default: Let's Encrypt).
@@ -314,16 +330,6 @@ rules:
 #     settings: {}               # passed to the plugin
 #     memory_mb: 16
 #     fuel_millions: 10          # instruction limit per request
-
-# ---- AI rule suggestions (off by default) ----
-# Nothing takes effect until it has been tried on recorded requests and approved.
-# ai:
-#   enabled: true
-#   provider: local              # a model on your own server
-#   endpoint: http://127.0.0.1:11434/v1/chat/completions
-#   model: model-name
-#   # provider: claude           # masked data is sent to Anthropic
-#   # api_key_file: /etc/rakitra-waf/secrets/anthropic
 
 # ---- eBPF (Linux only, see ebpf/README.md) ----
 # ebpf:

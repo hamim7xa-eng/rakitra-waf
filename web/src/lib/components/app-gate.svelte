@@ -1,11 +1,17 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Who may reach the application at all (AB-07, AB-08). -->
 <script lang="ts">
+  import Building from '@lucide/svelte/icons/network';
+  import KeyRound from '@lucide/svelte/icons/key-round';
+  import LogIn from '@lucide/svelte/icons/log-in';
+  import Users from '@lucide/svelte/icons/users';
   import type { Extras, Settings } from '$lib/apps';
-  import Card from '$lib/components/ui/card.svelte';
-  import Check from '$lib/components/ui/check.svelte';
+  import Amount from '$lib/components/ui/amount.svelte';
   import Field from '$lib/components/ui/field.svelte';
-  import Lines from '$lib/components/ui/lines.svelte';
+  import Option from '$lib/components/ui/option.svelte';
+  import Section from '$lib/components/ui/section.svelte';
+  import Switch from '$lib/components/ui/switch.svelte';
+  import Tags from '$lib/components/ui/tags.svelte';
 
   type Props = { settings: Settings; extras: Extras };
   let { settings = $bindable(), extras = $bindable() }: Props = $props();
@@ -27,6 +33,27 @@
         }
       : null);
 
+  const kinds = [
+    {
+      value: 'password' as const,
+      icon: KeyRound,
+      title: 'Shared password',
+      text: 'One password for everyone. The quickest way to hide a test site.',
+    },
+    {
+      value: 'oidc' as const,
+      icon: Users,
+      title: 'Company account (OIDC)',
+      text: 'People use an account they already have, for example at Google, Microsoft, or Keycloak.',
+    },
+    {
+      value: 'ldap' as const,
+      icon: Building,
+      title: 'Company directory (LDAP)',
+      text: 'People use their name and password from your own directory server.',
+    },
+  ];
+
   type Text = 'issuer' | 'client_id' | 'ldap_url' | 'bind_dn';
   const text = (key: Text) => ({
     get: () => settings.gate?.[key] ?? '',
@@ -40,41 +67,42 @@
   const dn = text('bind_dn');
 </script>
 
-<Card class="max-w-2xl space-y-4">
-  <h2 class="text-section-title font-semibold">Access gate</h2>
-  <Check
-    label="Require visitors to sign in first"
-    hint="Stays on even when protection is turned off."
-    checked={!!settings.gate}
-    onchange={gate}
-  />
+<Section
+  icon={LogIn}
+  title="Sign-in gate"
+  about="Puts a sign-in page in front of your application. Nobody reaches it without signing in, not even to see its login page. For test sites, admin panels, and internal tools."
+>
+  {#snippet action()}
+    <Switch bare label="Sign-in gate" checked={!!settings.gate} onchange={gate} />
+  {/snippet}
   {#if settings.gate}
-    <Field label="Sign-in method">
-      {#snippet control(id)}
-        {#if settings.gate}
-          <select {id} class="field" bind:value={settings.gate.kind}>
-            <option value="password">Shared password</option>
-            <option value="oidc">OIDC</option>
-            <option value="ldap">LDAP</option>
-          </select>
-        {/if}
-      {/snippet}
-    </Field>
-    <Field label="Path" required bind:value={settings.gate.path} />
-    <Field
-      label="Session lifetime (seconds)"
-      type="number"
-      min="1"
-      bind:value={settings.gate.session_seconds}
-    />
+    <p class="text-muted-foreground">Stays on even when protection is turned off.</p>
+    <fieldset>
+      <legend class="mb-2 font-semibold">How people sign in</legend>
+      <div class="grid gap-3">
+        {#each kinds as { value, icon, title, text } (value)}
+          <Option
+            {icon}
+            {title}
+            {text}
+            name="gate"
+            checked={settings.gate.kind === value}
+            onselect={() => {
+              if (settings.gate) settings.gate.kind = value;
+            }}
+          />
+        {/each}
+      </div>
+    </fieldset>
     {#if settings.gate.kind === 'password'}
       <Field
         label="Password"
         type="password"
         autocomplete="new-password"
         minlength={8}
+        class="max-w-md"
         hint={settings.gate.password_hash
-          ? 'Already set. Fill in to replace it; people who are signed in must sign in again.'
+          ? 'Already set. Fill in to replace it. Everyone then has to sign in again.'
           : 'At least 8 characters.'}
         bind:value={
           () => extras.secrets.gate_password ?? '',
@@ -82,40 +110,66 @@
         }
       />
     {:else if settings.gate.kind === 'oidc'}
-      <Field label="Issuer" hint="https://..." required bind:value={issuer.get, issuer.set} />
-      <Field label="Client ID" required bind:value={client.get, client.set} />
-      <Field
-        label="Client secret"
-        type="password"
-        autocomplete="off"
-        hint={settings.gate.secret_file ? 'Already saved. Fill in to replace it.' : 'Not set yet.'}
-        bind:value={
-          () => extras.secrets.gate_secret ?? '',
-          (value) => (extras.secrets.gate_secret = value || null)
-        }
-      />
-      <p class="text-muted-foreground">
-        Register this redirect URL with the provider: https://your-app-domain/.rakitra-waf/oidc
+      <p class="rounded-control bg-background p-4">
+        Register Rakitra WAF at your provider first, with this redirect address:
+        <span class="mt-1 block font-mono text-xs/5 wrap-anywhere">
+          https://{settings.domains[0] ?? 'your-domain'}/.rakitra-waf/oidc
+        </span>
       </p>
-      <Lines label="Allowed email addresses" bind:value={settings.gate.emails} />
-      <Lines
-        label="Allowed email domains"
-        hint="Leave both empty to allow every account at the provider. One per line."
+      <Field
+        label="Address of the provider (issuer)"
+        placeholder="https://accounts.google.com"
+        required
+        bind:value={issuer.get, issuer.set}
+      />
+      <div class="grid gap-4 sm:grid-cols-2">
+        <Field label="Client ID" required bind:value={client.get, client.set} />
+        <Field
+          label="Client secret"
+          type="password"
+          autocomplete="off"
+          hint={settings.gate.secret_file
+            ? 'Already saved. Fill in to replace it.'
+            : 'Stored on the server and never shown again.'}
+          bind:value={
+            () => extras.secrets.gate_secret ?? '',
+            (value) => (extras.secrets.gate_secret = value || null)
+          }
+        />
+      </div>
+      <Tags
+        label="Who may enter: email addresses"
+        placeholder="ana@example.com"
+        bind:value={settings.gate.emails}
+      />
+      <Tags
+        label="Who may enter: everyone with an address at"
+        hint="Leave both lists empty to let in every account at the provider. With a public provider such as Google, that is anyone."
+        placeholder="example.com"
         bind:value={settings.gate.email_domains}
       />
     {:else}
       <Field
-        label="LDAP address"
-        hint="ldaps://server:636"
+        label="Address of the directory server"
+        placeholder="ldaps://ldap.example.com:636"
         required
         bind:value={url.get, url.set}
       />
       <Field
-        label="Bind DN"
-        hint={'E.g. uid={username},ou=people,dc=example,dc=com'}
+        label="Name to sign in with (bind DN)"
+        hint={'{username} is replaced by what the person types. For example uid={username},ou=people,dc=example,dc=com'}
         required
         bind:value={dn.get, dn.set}
       />
     {/if}
+    <div class="grid gap-4 sm:grid-cols-2">
+      <Field
+        label="Page"
+        hint="/* protects everything. /admin/* only that part."
+        required
+        bind:value={settings.gate.path}
+      />
+      <Amount label="Stay signed in for" kind="time" bind:value={settings.gate.session_seconds} />
+    </div>
   {/if}
-</Card>
+</Section>

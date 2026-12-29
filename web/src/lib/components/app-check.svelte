@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Visits an application through the proxy, and shows whether it is protected (W05, W06). -->
 <script lang="ts">
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import { api, ask, message, type Schemas } from '$lib/api/client';
   import EventDetail from '$lib/components/event-detail.svelte';
   import Button from '$lib/components/ui/button.svelte';
-  import Card from '$lib/components/ui/card.svelte';
+  import Section from '$lib/components/ui/section.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import { session } from '$lib/session.svelte';
 
@@ -30,20 +31,19 @@
   }
 </script>
 
-<Card>
-  <div class="flex flex-wrap items-center justify-between gap-4">
-    <h2 class="text-section-title font-semibold">Test the application</h2>
+<Section
+  icon={CircleCheck}
+  title="Is it working?"
+  about="Checks your DNS, opens the front page through Rakitra WAF, and sends a harmless sample attack. In Detect mode the sample also reaches your application."
+>
+  {#snippet action()}
     <Button variant="outline" disabled={busy} onclick={check}>
       {busy ? 'Testing…' : result ? 'Test again' : 'Test now'}
     </Button>
-  </div>
-  <p class="mt-2 text-muted-foreground">
-    Checks DNS, opens the front page through Rakitra WAF, then sends a harmless sample attack. In
-    detect mode, the sample also reaches the application.
-  </p>
-  {#if error}<Notice kind="danger" class="mt-4">{error}</Notice>{/if}
+  {/snippet}
+  {#if error}<Notice kind="danger">{error}</Notice>{/if}
   {#if result}
-    <dl role="status" class="mt-4 space-y-3">
+    <dl role="status" class="space-y-3">
       {#each result.domains as { domain, addresses, here } (domain)}
         <div>
           <dt class="font-semibold wrap-anywhere">DNS {domain}</dt>
@@ -78,5 +78,5 @@
       {/each}
     </dl>
   {/if}
-</Card>
+</Section>
 {#if open}<EventDetail id={open} onclose={() => (open = '')} />{/if}

@@ -117,7 +117,7 @@ impl From<Updates> for Outcome {
 impl From<Feeds> for Outcome {
     fn from(feeds: Feeds) -> Self {
         Self {
-            message: format!("✓ Virtual patch package version {}.", feeds.patch_version),
+            message: format!("✓ Fixes of package version {}.", feeds.patch_version),
             ..Self::default()
         }
     }
@@ -223,7 +223,7 @@ pub fn exception_text(item: &Exception) -> String {
     };
     let place = item.location.as_deref().unwrap_or("whole request");
     format!(
-        "Scope     {} {methods} {}\nValue     {}\nRules     {}\nReason    {}\nUntil     {}\n",
+        "Page      {} {methods} {}\nValue     {}\nRules     {}\nBecause   {}\nUntil     {}\n",
         item.app,
         one_line(&item.path),
         one_line(place),
@@ -276,6 +276,10 @@ pub struct Review {
     /// What the person types to confirm something risky.
     object: String,
     risky: bool,
+    /// What `loosened` is called, when it is not about protection.
+    heading: &'static str,
+    /// Whether that comes before the changed lines, which can fill a small terminal.
+    first: bool,
     send: Send,
     phase: Phase,
     answer: Slot<Outcome>,
@@ -296,6 +300,8 @@ impl Review {
             title: title.into(),
             object: object.into(),
             risky: false,
+            heading: "This change weakens protection:",
+            first: false,
             send: Rc::new(move |target, step| {
                 let send = Rc::clone(&send);
                 Box::pin(async move {
@@ -333,6 +339,13 @@ impl Review {
         self
     }
 
+    /// The person agrees that data goes somewhere, instead of to weaker protection.
+    pub fn consent(mut self) -> Self {
+        self.heading = "What you agree to:";
+        self.first = true;
+        self
+    }
+
     /// Runs after the change was made.
     pub fn then(mut self, work: impl FnOnce(&mut Cx) + 'static) -> Self {
         self.then = Some(Box::new(work));
@@ -360,15 +373,18 @@ impl Review {
             all.push("Nothing changes.".into());
         }
         if !self.plan.loosened.is_empty() {
-            all.push(Line::default());
-            let text = "⚠ This change weakens protection:";
-            all.push(theme.span(text, Tone::Bad).into());
-            all.extend(
-                self.plan
-                    .loosened
-                    .iter()
-                    .map(|item| Line::from(format!("  - {}", clean(item)))),
-            );
+            let mut agree = Vec::new();
+            let text = format!("⚠ {}", self.heading);
+            agree.push(theme.span(text, Tone::Bad).into());
+            let items = self.plan.loosened.iter();
+            agree.extend(items.map(|item| Line::from(format!("  - {}", clean(item)))));
+            if self.first {
+                agree.push(Line::default());
+                all.splice(0..0, agree);
+            } else {
+                all.push(Line::default());
+                all.extend(agree);
+            }
         }
         for warning in &self.plan.warnings {
             let text = format!("⚠ {}", clean(warning));

@@ -119,7 +119,7 @@ pub fn badge(name: &str) -> (&'static str, Tone) {
         "flagged" => ("⚑ Flagged", Tone::Attention),
         "allowed" => ("✓ Allowed now", Tone::Good),
         "active" => ("● Active", Tone::Good),
-        "reset" => ("◐ Waiting for new password", Tone::Attention),
+        "reset" => ("◐ Waiting", Tone::Attention),
         "disabled" => ("○ Disabled", Tone::Muted),
         "expired" => ("○ Expired", Tone::Muted),
         "revoked" => ("○ Revoked", Tone::Muted),
@@ -129,17 +129,28 @@ pub fn badge(name: &str) -> (&'static str, Tone) {
         "succeeded" => ("✓ Succeeded", Tone::Good),
         "refused" => ("✕ Refused", Tone::Attention),
         "denied" => ("⊘ Not permitted", Tone::Bad),
-        "ready" => ("✓ Ready to block", Tone::Good),
-        "review" => ("⚑ Needs review", Tone::Attention),
-        "waiting" => ("◐ Collecting data", Tone::Muted),
-        "allow" => ("✓ Allow", Tone::Good),
-        "only" => ("◉ Only this", Tone::Note),
-        "deny" => ("⊘ Deny", Tone::Bad),
+        "allow" => ("✓ Always let in", Tone::Good),
+        "only" => ("◉ Only these get in", Tone::Note),
+        "deny" => ("⊘ Blocked", Tone::Bad),
         _ => ("ℹ Info", Tone::Note),
     }
 }
 
+/// What a rule does, which is not the mode of an application.
+pub fn rule_mode(mode: &str) -> (&'static str, Tone) {
+    match mode {
+        "block" => ("● Block", Tone::Good),
+        "detect" => ("◐ Only record", Tone::Attention),
+        _ => ("○ Off", Tone::Muted),
+    }
+}
+
 impl Theme {
+    pub fn rule_mode(self, mode: &str) -> Span<'static> {
+        let (text, tone) = rule_mode(mode);
+        self.span(text, tone)
+    }
+
     pub fn badge(self, name: &str) -> Span<'static> {
         let (text, tone) = badge(name);
         self.span(text, tone)

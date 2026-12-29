@@ -11,15 +11,18 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::Line;
 
 use super::access::add_form;
-use super::events::event_table;
+use super::advice::AdviceView;
+use super::app::AppView;
+use super::events::EventTable;
 use super::exceptions::exception_form;
 use super::rules::RuleView;
-use super::tab_line;
+use super::{ACCESS, tab_line};
 use crate::review::Review;
 use crate::theme::{Theme, Tone, badge};
-use crate::ui::{Cx, Keys, List, Reader, Screen, Slot, Text, clean, lines, pair, span};
+use crate::ui::{Cx, Effect, Keys, List, Reader, Screen, Slot, Text, clean, lines, pair, span};
+use crate::words::{Setting, Titles, is_attack, looks_like, place, setting_of};
 
-const TABS: [&str; 4] = ["Overview", "Request", "Rules", "IP history"];
+const TABS: [&str; 4] = ["Overview", "What was sent", "Rules", "Same visitor"];
 const RULES: usize = 2;
 const HISTORY: usize = 3;
 
@@ -31,19 +34,21 @@ pub struct EventView {
     text: Text,
     rules: List,
     list: List,
+    titles: Titles,
 }
 
 /// `attack`, or `mistake` for a false positive.
 pub fn judge(id: &str, verdict: &str) -> Review {
     let (title, about) = match verdict {
         "attack" => (
-            "This is an attack",
-            "This group of events is no longer listed as a suspected false positive.",
+            "An attack",
+            "This was not a real visitor. Requests like this one are no longer shown under \
+             \"Blocked by mistake?\".",
         ),
         _ => (
-            "False positive",
-            "This group of events is marked as a false positive. The same request stays blocked until \
-             there is an exception, which you create with e.",
+            "Blocked by mistake",
+            "This was a real visitor. Your team sees it under \"Blocked by mistake?\". The same \
+             request stays blocked until you let it through with e.",
         ),
     };
     let (id, verdict) = (id.to_owned(), verdict.to_owned());
@@ -111,6 +116,7 @@ impl EventView {
             text: Text::default(),
             rules: List::default(),
             list: List::default(),
+            titles: Titles::default(),
         }
     }
 
@@ -135,14 +141,14 @@ impl EventView {
             return;
         };
         self.text = Text::new(if self.tab == 0 {
-            summary(theme, detail)
+            summary(theme, &self.titles, detail)
         } else {
             request_lines(theme, detail)
         });
     }
 }
 
-fn summary(theme: Theme, detail: &EventDetail) -> Vec<Line<'static>> {
+fn summary(theme: Theme, titles: &Titles, detail: &EventDetail) -> Vec<Line<'static>> {
     let event = &detail.event;
     let status = event.status.map(|status| format!(" with status {status}"));
     let (action, tone) = badge(&event.action);
@@ -153,13 +159,23 @@ fn summary(theme: Theme, detail: &EventDetail) -> Vec<Line<'static>> {
         lines.push(theme.span(text, Tone::Bad).into());
     }
     for reason in &detail.reasons {
+        let title = titles.of(&reason.rule);
+        let heading = if setting_of(&reason.rule).is_some() {
+            title.clone()
+        } else if is_attack(&title) {
+            format!("Looked like {title}, in {}", place(&reason.location))
+        } else {
+            // A rule of your own, or the API list.
+            format!("{title}, in {}", place(&reason.location))
+        };
         lines.push(Line::default());
+        lines.push(ratatui::text::Span::styled(clean(&heading), theme.heading()).into());
         lines.push(span(clean(&reason.text)).into());
         if !reason.matched.is_empty() {
             let matched = theme.span(clean(&reason.matched), Tone::Brand);
             lines.push(
                 vec![
-                    theme.span(format!("{:<13} ", "Value"), Tone::Muted),
+                    theme.span(format!("{:<13} ", "Sent"), Tone::Muted),
                     span(clean(&reason.before)),
                     theme.span("»", Tone::Brand),
                     matched.patch_style(ratatui::style::Modifier::BOLD),
@@ -168,6 +184,10 @@ fn summary(theme: Theme, detail: &EventDetail) -> Vec<Line<'static>> {
                 ]
                 .into(),
             );
+            if setting_of(&reason.rule).is_none() {
+                let text = format!("The marked part looks like {}.", looks_like(&title));
+                lines.push(pair(theme, "", theme.span(text, Tone::Muted)));
+            }
         }
         let name = reason.name.as_deref().map(|name| format!("  {name}"));
         let rule = format!("{}{}", reason.rule, name.unwrap_or_default());
@@ -182,7 +202,7 @@ fn summary(theme: Theme, detail: &EventDetail) -> Vec<Line<'static>> {
         country.unwrap_or_default(),
         network.unwrap_or_default()
     );
-    lines.push(pair(theme, "Client", client));
+    lines.push(pair(theme, "Visitor", client));
     lines.push(pair(theme, "Application", event.app.clone()));
     lines.push(pair(
         theme,
@@ -191,16 +211,65 @@ fn summary(theme: Theme, detail: &EventDetail) -> Vec<Line<'static>> {
     ));
     lines.push(pair(
         theme,
-        "Score",
-        format!("{} of a limit of {}", event.score, event.threshold),
+        "Points",
+        format!("{}, blocked from {}", event.score, event.threshold),
     ));
     lines.push(pair(theme, "Time", date(event.time)));
+    if !event.rules.is_empty() {
+        let help = match setting(event) {
+            Some(setting) => format!(
+                "Blocked by mistake? This is a setting and not a rule. Press e: {}.",
+                setting.text()
+            ),
+            None => {
+                "Was this a real visitor? Press e to let it through, or a when it was an attack."
+                    .into()
+            }
+        };
+        lines.push(Line::default());
+        lines.push(theme.span(help, Tone::Note).into());
+    }
     lines
+}
+
+/// The setting behind all that was found, if there is one.
+fn setting(event: &Event) -> Option<Setting> {
+    let mut found = event.rules.iter().map(|hit| setting_of(&hit.rule));
+    let first = found.next()??;
+    found.all(|other| other.is_some()).then_some(first)
+}
+
+/// Opens where a built-in check is set up.
+pub fn open_setting(cx: &mut Cx, app: &str, setting: Setting) {
+    match setting {
+        Setting::Access => cx.effects.push(Effect::Go(ACCESS)),
+        _ => cx.push(AppView::at(app, setting)),
+    }
+}
+
+/// Lets this request through: a form, or the setting that stopped it.
+pub fn let_through(cx: &mut Cx, event: &Event) {
+    match setting(event) {
+        Some(setting) => open_setting(cx, &event.app, setting),
+        None => cx.push(exception_form(&event.id)),
+    }
+}
+
+/// A form that is filled in with the IP of the visitor.
+pub fn block(cx: &mut Cx, event: &Event) {
+    match &event.client {
+        Some(address) => {
+            let apps = vec![event.app.clone()];
+            let reason = format!("Event {}", event.id);
+            cx.push(add_form(&apps, Some(&event.app), address, &reason));
+        }
+        None => cx.say(Tone::Attention, "The IP of this visitor is unknown."),
+    }
 }
 
 fn request_lines(theme: Theme, detail: &EventDetail) -> Vec<Line<'static>> {
     let Some(request) = &detail.request else {
-        let text = "The request contents were not recorded, or are already deleted.";
+        let text = "What was sent was not recorded, or is already deleted.";
         return vec![theme.span(text, Tone::Muted).into()];
     };
     let mut all = vec![
@@ -232,16 +301,18 @@ impl Screen for EventView {
 
     fn keys(&self) -> Keys {
         vec![
-            ("F", "false positive"),
-            ("a", "attack"),
-            ("e", "except"),
+            ("e", "let through"),
+            ("a", "an attack"),
             ("b", "block IP"),
-            ("c", "curl"),
+            ("i", "AI Advisor"),
             ("Tab", "tab"),
+            ("F", "report as mistake"),
+            ("c", "curl command"),
         ]
     }
 
     fn load(&mut self, cx: &mut Cx) {
+        self.titles = cx.titles.clone();
         let id = self.id.clone();
         self.detail
             .load(cx, async move |client| client.event(&id).await);
@@ -288,29 +359,26 @@ impl Screen for EventView {
             }
             KeyCode::Char('F') if !event.rules.is_empty() => cx.push(judge(&event.id, "mistake")),
             KeyCode::Char('a') if !event.rules.is_empty() => cx.push(judge(&event.id, "attack")),
-            KeyCode::Char('e') if !event.rules.is_empty() => cx.push(exception_form(&event.id)),
-            KeyCode::Char('b') => match &event.client {
-                Some(address) => {
-                    let apps = vec![event.app.clone()];
-                    let reason = format!("Event {}", event.id);
-                    cx.push(add_form(&apps, Some(&event.app), address, &reason));
-                }
-                None => cx.say(Tone::Attention, "The client IP is unknown."),
-            },
+            KeyCode::Char('e') if !event.rules.is_empty() => let_through(cx, event),
+            KeyCode::Char('i') if !event.rules.is_empty() => cx.push(AdviceView::new(&event.id)),
+            KeyCode::Char('b') => block(cx, event),
             KeyCode::Char('c') => match &detail.request {
                 Some(request) => {
                     let command = curl(request);
                     let reader = Reader::new("curl command", lines(&command));
                     cx.push(reader.window().copies(command));
                 }
-                None => cx.say(Tone::Attention, "The request contents were not recorded."),
+                None => cx.say(Tone::Attention, "What was sent was not recorded."),
             },
             KeyCode::Enter if self.tab == RULES => {
                 let reason = self.rules.of(&detail.reasons);
                 let known = reason.filter(|reason| reason.name.is_some());
                 match known {
                     Some(reason) => cx.push(RuleView::new(&reason.rule)),
-                    None => cx.say(Tone::Muted, "This is not a rule that can be opened."),
+                    None => cx.say(
+                        Tone::Muted,
+                        "This is a built-in check, not a rule that can be opened.",
+                    ),
                 }
             }
             KeyCode::Enter if self.tab == HISTORY => {
@@ -334,7 +402,7 @@ impl Screen for EventView {
             Constraint::Fill(1),
         ])
         .areas(area);
-        frame.render_widget(tab_line(theme, TABS.into_iter(), self.tab), tabs);
+        frame.render_widget(tab_line(theme, &TABS, self.tab, tabs.width), tabs);
         let Some(detail) = &self.detail.value else {
             let line = self.detail.missing(theme).unwrap_or_default();
             frame.render_widget(line, content);
@@ -343,24 +411,28 @@ impl Screen for EventView {
         match self.tab {
             RULES => {
                 let columns = [
-                    ("RULE", Constraint::Fill(1)),
-                    ("NAME", Constraint::Fill(2)),
-                    ("LOCATION", Constraint::Fill(1)),
+                    ("WHAT WAS FOUND", Constraint::Fill(3)),
+                    ("WHERE", Constraint::Fill(3)),
+                    ("RULE", Constraint::Fill(2)),
                 ];
                 let rows = detail.reasons.iter().map(|reason| {
-                    let name = reason.name.clone().unwrap_or_else(|| "built-in".into());
                     vec![
+                        span(self.titles.of(&reason.rule)),
+                        span(place(&reason.location)),
                         span(reason.rule.clone()),
-                        span(name),
-                        span(reason.location.clone()),
                     ]
                 });
-                let empty = "No matching rules.";
+                let empty = "No rule matched.";
                 self.rules
                     .draw(frame, content, theme, &columns, rows.collect(), empty);
             }
             HISTORY => match &self.history.value {
-                Some(events) => event_table(&mut self.list, frame, content, theme, events),
+                Some(events) => EventTable {
+                    titles: &self.titles,
+                    events,
+                    empty: "Nothing else from this visitor.",
+                }
+                .draw(&mut self.list, frame, content, theme),
                 None => {
                     let line = self.history.missing(theme).unwrap_or_default();
                     frame.render_widget(line, content);

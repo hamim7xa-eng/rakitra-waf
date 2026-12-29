@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The conditions of W19 -->
 <script lang="ts">
+  import X from '@lucide/svelte/icons/x';
   import type { Schemas } from '$lib/api/client';
   import Button from '$lib/components/ui/button.svelte';
   import {
@@ -35,13 +36,13 @@
 </script>
 
 <fieldset class="space-y-3" oninput={save} onchange={save}>
-  <legend class="font-semibold">Conditions</legend>
+  <legend class="sr-only">Conditions</legend>
   {#if rows.list.length > 1}
     <label class="flex items-center gap-2">
-      Matches when
+      Match when
       <select class="field w-auto" bind:value={rows.any}>
-        <option value={false}>all conditions are true</option>
-        <option value={true}>any condition is true</option>
+        <option value={false}>all of these are true</option>
+        <option value={true}>one of these is true</option>
       </select>
     </label>
   {/if}
@@ -49,18 +50,18 @@
     <div
       role="group"
       aria-label="Condition {index + 1}"
-      class="flex flex-wrap items-center gap-2 rounded-card border p-3"
+      class="flex flex-wrap items-center gap-2 rounded-card border bg-background/60 p-3"
     >
-      <span class="w-12 font-semibold">{index === 0 ? 'IF' : rows.any ? 'OR' : 'AND'}</span>
-      <select class="field w-auto" aria-label="Request part" bind:value={row.field}>
+      <span class="w-12 font-semibold">{index === 0 ? 'When' : rows.any ? 'or' : 'and'}</span>
+      <select class="field w-auto max-w-52" aria-label="Request part" bind:value={row.field}>
         {#each Object.entries(fieldNames) as [value, label] (value)}
           <option {value}>{label}</option>
         {/each}
       </select>
       {#if row.field.endsWith(':')}
-        <input class="field w-36" aria-label="Name" placeholder="name" required bind:value={row.name} />
+        <input class="field w-32" aria-label="Name" placeholder="name" required bind:value={row.name} />
       {/if}
-      <select class="field w-auto" aria-label="Operator" bind:value={row.operator}>
+      <select class="field w-auto max-w-56" aria-label="Comparison" bind:value={row.operator}>
         {#each Object.entries(operatorNames) as [value, label] (value)}
           {#if fits(value, row.field) || value === row.operator}
             <option value={value as Operator}>{label}</option>
@@ -85,18 +86,18 @@
       {/if}
       {#if holds(index) !== undefined}
         <span class={holds(index) ? 'text-success' : 'text-danger'}>
-          {holds(index) ? '✓ true' : '✕ false'}
+          {holds(index) ? '✓ fits' : '✕ does not fit'}
         </span>
       {/if}
       <Button
         variant="ghost"
-        class="ml-auto"
-        aria-label="Delete condition {index + 1}"
+        class="ml-auto px-2.5"
+        aria-label="Remove condition {index + 1}"
         disabled={rows.list.length === 1}
         onclick={() => {
           rows.list.splice(index, 1);
           save();
-        }}>Delete</Button
+        }}><X class="size-4" aria-hidden="true" /></Button
       >
     </div>
   {/each}
@@ -105,6 +106,6 @@
     onclick={() => {
       rows.list.push(emptyRow());
       save();
-    }}>+ Condition</Button
+    }}>Add a condition</Button
   >
 </fieldset>

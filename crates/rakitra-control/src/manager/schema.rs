@@ -18,6 +18,26 @@ impl Manager {
         })
     }
 
+    /// The document that requests of an application are compared with.
+    pub async fn approved_schema(&self, app: &str) -> Outcome<Value> {
+        let file = self
+            .active
+            .lock()
+            .await
+            .config
+            .apps
+            .iter()
+            .find(|known| known.name == app)
+            .and_then(|known| known.api.as_ref()?.schema.as_ref()?.file.clone())
+            .ok_or_else(|| Refusal::NotFound(format!("\"{app}\" has no approved schema")))?;
+        let text = tokio::fs::read_to_string(&file)
+            .await
+            .map_err(|error| Refusal::Unavailable(format!("{}: {error}", file.display())))?;
+        rakitra_api::OpenApi::parse(&text)
+            .map(|schema| schema.document().clone())
+            .map_err(Refusal::Invalid)
+    }
+
     /// Saves a document that was checked by a person. The application uses it only after its
     /// settings name the file.
     pub async fn save_schema(&self, app: &str, document: &Value) -> Outcome<SchemaFile> {

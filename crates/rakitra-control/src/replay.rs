@@ -23,7 +23,8 @@ const INSPECTION: Duration = Duration::from_secs(5);
 pub(crate) struct Comparison {
     pub before: Snapshot,
     pub after: Snapshot,
-    pub app: Option<String>,
+    /// All applications when empty.
+    pub apps: Vec<String>,
     pub since: i64,
     pub limit: u64,
 }
@@ -36,7 +37,7 @@ pub(crate) async fn run(
     let Comparison {
         mut before,
         mut after,
-        app,
+        apps,
         since,
         limit,
     } = comparison;
@@ -48,7 +49,7 @@ pub(crate) async fn run(
     let attacks: HashSet<GroupKey> = store.attacks().await?.into_iter().collect();
     let shared = Arc::new((before, after, attacks));
     let mut tally = Tally::default();
-    tally.report.available = store.count_recordings(app.as_deref(), since).await?;
+    tally.report.available = store.count_recordings(&apps, since).await?;
     let started = Instant::now();
     let mut next = i64::MAX;
     while tally.report.examined < limit && started.elapsed() < TIME {
@@ -56,7 +57,7 @@ pub(crate) async fn run(
             examined: tally.report.examined,
             total: tally.report.available.min(limit),
         });
-        let page = store.recordings(app.as_deref(), since, next, PAGE).await?;
+        let page = store.recordings(&apps, since, next, PAGE).await?;
         let Some(last) = page.last() else {
             tally.report.complete = true;
             break;
@@ -255,12 +256,15 @@ mod tests {
             ..ReplayRequest::default()
         };
         {
-            let mut replay = pin!(panel.manager.replay(&request));
+            let mut replay = pin!(panel.manager.replay(&request, &[]));
             let started =
                 poll_fn(|context| Poll::Ready(replay.as_mut().poll(context).is_pending()));
             assert!(started.await);
         }
         assert_eq!(panel.manager.replay_progress("a").total, 0);
-        assert_eq!(panel.manager.replay(&request).await.unwrap().examined, 0);
+        assert_eq!(
+            panel.manager.replay(&request, &[]).await.unwrap().examined,
+            0
+        );
     }
 }

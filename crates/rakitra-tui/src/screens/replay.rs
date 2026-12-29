@@ -24,20 +24,46 @@ pub struct Setup {
     error: String,
 }
 
+fn setup_form(apps: &[String]) -> Form {
+    let sources = [
+        ("enforce", "Block with every rule that only records"),
+        ("editor", "The configuration, changed in your editor first"),
+        ("file", "Another configuration from a file"),
+    ];
+    Form::default()
+        .choice(
+            "What to try",
+            "For a single rule, open it under Rules and press r.",
+            sources,
+            "",
+        )
+        .text(
+            "File",
+            "Only for another configuration from a file: a whole one in YAML.",
+            "",
+        )
+        .choice("Application", "", app_options(apps, "All"), "")
+        .text(
+            "From the last",
+            "How far back to look, e.g. 24h or 7d.",
+            "24h",
+        )
+}
+
 impl Setup {
     fn start(form: &Form, cx: &mut Cx) -> Result<(), String> {
         let request = ReplayRequest {
             app: form.some("Application"),
-            since_hours: Some(hours(form.get("Period"))?),
+            since_hours: Some(hours(form.get("From the last"))?),
             ..ReplayRequest::default()
         };
-        match form.get("What to test") {
+        match form.get("What to try") {
             "enforce" => {
                 let request = ReplayRequest {
                     enforce: true,
                     ..request
                 };
-                cx.push(Run::new("If everything blocked", request, None));
+                cx.push(Run::new("If every rule blocked", request, None));
             }
             "file" => {
                 let yaml = read(&form.needs("File")?)?;
@@ -57,12 +83,17 @@ fn draft(yaml: String, request: ReplayRequest) -> Run {
         yaml: Some(yaml.clone()),
         ..request
     };
-    Run::new("Draft configuration", request, Some(yaml))
+    Run::new("Another configuration", request, Some(yaml))
 }
 
 impl Screen for Setup {
     fn title(&self) -> String {
-        "Replay".into()
+        "Try a change".into()
+    }
+
+    fn about(&self) -> &'static str {
+        "See who would be blocked before it is real. The change is tried on requests that were \
+         recorded earlier. Nothing reaches your applications, and no visitor notices."
     }
 
     fn keys(&self) -> Keys {
@@ -70,7 +101,7 @@ impl Screen for Setup {
             return vec![("Enter", "fill in")];
         }
         let mut keys = FORM_KEYS.to_vec();
-        keys.push(("Esc", "done editing"));
+        keys.push(("Esc", "leave the form"));
         keys
     }
 
@@ -88,22 +119,7 @@ impl Screen for Setup {
     fn poll(&mut self, _cx: &mut Cx) {
         if self.apps.poll() && self.form.is_none() {
             let apps = self.apps.value.as_deref().unwrap_or_default();
-            let sources = [
-                ("enforce", "Active configuration, everything blocking"),
-                ("editor", "Active configuration, edited first in $EDITOR"),
-                ("file", "Draft from a file"),
-            ];
-            let form = Form::default()
-                .choice(
-                    "What to test",
-                    "Recorded requests are checked again. Nothing is sent anywhere.",
-                    sources,
-                    "",
-                )
-                .text("File", "Only for a draft from a file.", "")
-                .choice("Application", "", app_options(apps, "All"), "")
-                .text("Range", "E.g. 24h or 7d.", "24h");
-            self.form = Some(form);
+            self.form = Some(setup_form(apps));
         }
     }
 
@@ -231,13 +247,13 @@ impl Run {
 
 impl Screen for Run {
     fn title(&self) -> String {
-        format!("Replay: {}", self.title)
+        self.title.clone()
     }
 
     fn keys(&self) -> Keys {
         let mut keys = vec![("↑↓", "scroll")];
         if self.yaml.is_some() && self.answer.value.is_some() {
-            keys.push(("a", "enable draft"));
+            keys.push(("a", "use this configuration"));
         }
         keys.push((
             "Esc",
@@ -281,7 +297,7 @@ impl Screen for Run {
     fn key(&mut self, key: KeyEvent, cx: &mut Cx) -> bool {
         match (key.code, &self.yaml) {
             (KeyCode::Char('a'), Some(yaml)) if self.answer.value.is_some() => {
-                cx.push(apply(yaml.clone(), "From replay"));
+                cx.push(apply(yaml.clone(), "Tried first"));
                 true
             }
             _ => self.text.key(key),
@@ -299,7 +315,7 @@ impl Screen for Run {
             && self.answer.is_running()
         {
             let text = format!(
-                "{} of {} recordings",
+                "{} of {} recorded requests",
                 number(progress.examined),
                 number(progress.total)
             );
@@ -327,4 +343,17 @@ pub fn apply(yaml: String, note: &str) -> Review {
             client.apply(&change).await
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::Effect;
+
+    #[test]
+    fn the_form_starts_a_replay() {
+        let mut cx = Cx::nowhere();
+        Setup::start(&setup_form(&["shop".into()]), &mut cx).unwrap();
+        assert!(matches!(&cx.effects[..], [Effect::Push(_)]));
+    }
 }

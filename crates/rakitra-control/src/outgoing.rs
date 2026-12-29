@@ -72,7 +72,7 @@ pub(crate) async fn connect(
 fn connector(ca: Option<&Path>) -> Result<SslConnector, String> {
     let mut builder = SslConnector::builder(SslMethod::tls_client()).map_err(|e| e.to_string())?;
     // The OpenSSL in this binary does not know where the system keeps them.
-    let system = openssl_probe::probe().cert_file;
+    let system = rakitra_rules::system_authorities();
     if let Some(file) = ca.or(system.as_deref()) {
         builder
             .set_ca_file(file)
@@ -143,7 +143,7 @@ pub(crate) async fn post(url: &str, body: Vec<u8>) -> Result<(StatusCode, Bytes)
         .unwrap_or_else(|_| Err("the server did not answer".into()))
 }
 
-/// A request with headers of its own.
+/// A request with headers of its own. It is sent as JSON when they do not say otherwise.
 pub(crate) struct Call<'a> {
     pub url: &'a str,
     pub headers: &'a [(&'a str, String)],
@@ -167,10 +167,11 @@ pub(crate) async fn call(call: Call<'_>) -> Result<(StatusCode, Vec<u8>), String
             .map_err(failed)?;
         let authority = uri.authority().map_or("", |authority| authority.as_str());
         let path = uri.path_and_query().map_or("/", |path| path.as_str());
-        let mut request = if call.body.is_some() {
-            Request::post(path).header(header::CONTENT_TYPE, "application/json")
-        } else {
-            Request::get(path)
+        let typed = call.headers.iter().any(|(name, _)| *name == "content-type");
+        let mut request = match call.body {
+            Some(_) if typed => Request::post(path),
+            Some(_) => Request::post(path).header(header::CONTENT_TYPE, "application/json"),
+            None => Request::get(path),
         }
         .header(header::HOST, authority)
         .header(header::USER_AGENT, "rakitra-waf")

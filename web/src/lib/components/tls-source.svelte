@@ -1,11 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Where the certificate of an application comes from (W05, W08). -->
 <script lang="ts">
+  import FileKey from '@lucide/svelte/icons/folder-key';
+  import Lock from '@lucide/svelte/icons/lock';
+  import LockOpen from '@lucide/svelte/icons/lock-open';
+  import Upload from '@lucide/svelte/icons/upload';
   import type { Schemas } from '$lib/api/client';
   import type { Extras, Settings } from '$lib/apps';
-  import Check from '$lib/components/ui/check.svelte';
   import Field from '$lib/components/ui/field.svelte';
+  import Card from '$lib/components/ui/card.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
+  import Option from '$lib/components/ui/option.svelte';
 
   type Props = {
     tls: Settings['tls'];
@@ -19,11 +24,39 @@
   const source: Source = $derived(
     !tls ? 'none' : extras.certificate ? 'upload' : tls.acme ? 'acme' : 'files',
   );
-  const sources = $derived<[Source, string, boolean][]>([
-    ['acme', options.acme ? 'Automatic (ACME)' : "Automatic (Let's Encrypt)", options.https && options.http],
-    ['upload', 'Upload a certificate', options.https],
-    ...(files ? [['files', 'Files on the server', options.https] as [Source, string, boolean]] : []),
-    ['none', 'No TLS', true],
+  const sources = $derived([
+    {
+      value: 'acme' as const,
+      icon: Lock,
+      title: options.acme ? 'Automatic (ACME)' : "Automatic (Let's Encrypt)",
+      text: 'Free. Rakitra WAF requests the certificate and renews it for you.',
+      possible: options.https && options.http,
+    },
+    {
+      value: 'upload' as const,
+      icon: Upload,
+      title: 'Upload a certificate',
+      text: 'You already have a certificate and its private key. You also replace it before it expires.',
+      possible: options.https,
+    },
+    ...(files
+      ? [
+          {
+            value: 'files' as const,
+            icon: FileKey,
+            title: 'Files on the server',
+            text: 'Another program, such as certbot, keeps the files up to date.',
+            possible: options.https,
+          },
+        ]
+      : []),
+    {
+      value: 'none' as const,
+      icon: LockOpen,
+      title: 'No HTTPS',
+      text: 'Only for tests, or when a CDN in front already takes care of HTTPS.',
+      possible: true,
+    },
   ]);
 
   function choose(next: Source) {
@@ -53,26 +86,27 @@
 </script>
 
 <fieldset>
-  <legend class="mb-3 text-section-title font-semibold">Certificate source</legend>
-  <div class="flex flex-wrap gap-x-6 gap-y-2">
-    {#each sources as [value, label, possible] (value)}
-      <label class="flex items-center gap-2 has-disabled:text-muted-foreground">
-        <input
-          type="radio"
-          name="source"
-          checked={source === value}
-          disabled={!possible && source !== value}
-          onchange={() => choose(value)}
-        />
-        {label}
-      </label>
+  <legend class="sr-only">Certificate</legend>
+  <div class="grid gap-3">
+    {#each sources as { value, icon, title, text, possible } (value)}
+      <Option
+        {icon}
+        name="source"
+        {title}
+        {text}
+        tag={value === 'acme' && possible ? 'Recommended' : undefined}
+        checked={source === value}
+        disabled={!possible && source !== value}
+        onselect={() => choose(value)}
+      />
     {/each}
   </div>
 </fieldset>
 {#if !options.https}
   <Notice kind="warning">
-    The proxy does not accept HTTPS yet. Set <code class="font-mono text-xs/4">proxy.listen_tls</code>, for
-    example 0.0.0.0:443, in Settings, Configuration. Then restart the rakitra-waf service.
+    The proxy does not accept HTTPS yet, so only "No HTTPS" can be chosen. To change that, set
+    <code class="font-mono text-xs/4">proxy.listen_tls</code>, for example to 0.0.0.0:443, in Settings,
+    Configuration. Then restart the rakitra-waf service. You can add HTTPS to this application later.
   </Notice>
 {:else if !options.http}
   <p class="text-muted-foreground">
@@ -82,17 +116,18 @@
 {/if}
 {#if source === 'none'}
   <Notice kind="warning">
-    Without TLS, anyone on the network can read and change requests.
+    Without HTTPS, anyone on the network can read and change what visitors send, including passwords.
   </Notice>
 {:else if source === 'acme'}
-  <p class="text-muted-foreground">
-    Issued and renewed automatically. The domain must already point to this server, and port 80 must be
-    reachable from the internet.
+  <p class="max-w-prose text-muted-foreground">
+    The certificate is issued as soon as the domain points to this server and port 80 can be reached from
+    the internet. Until then, HTTPS does not work yet.
   </p>
   {#if extras.acme}
+    <Card class="space-y-4">
     <Field
       label="Email"
-      hint="Optional. The certificate authority uses it to send warnings."
+      hint="Optional. Let's Encrypt uses it to warn you about problems with the certificate."
       type="email"
       class="max-w-md"
       bind:value={extras.acme.email}
@@ -109,6 +144,7 @@
         >
       </span>
     </label>
+    </Card>
   {/if}
 {:else if source === 'upload' && extras.certificate}
   <div class="grid gap-4 md:grid-cols-2">

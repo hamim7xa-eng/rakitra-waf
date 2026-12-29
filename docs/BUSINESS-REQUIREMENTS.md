@@ -127,12 +127,12 @@ Every feature below **must be in the 1.0 release**.
 | EZ-05 | Block ID on the error page | Rule details are not shown |
 | EZ-06 | False positive inbox | Narrow, time-limited exceptions |
 | EZ-07 | Configuration history, diff, and rollback | Never loosens anything on its own |
-| EZ-08 | Setup wizard and application profiles (WordPress, Laravel, API) | Profile rules start in detect mode |
+| EZ-08 | Setup wizard and application profiles (WordPress, Laravel, API, and other common technologies) | Profile rules start in detect mode. Applications that are not listed get the same core protection |
 | EZ-09 | "Ready to block" recommendation | The administrator decides |
 | EZ-10 | API schema learning and OpenAPI export | A schema must be approved before it is enforced |
 | EZ-11 | Request validation against OpenAPI | Starts in detect mode |
 | EZ-12 | GraphQL protection (depth, complexity) | Limits can be set per application |
-| EZ-13 | AI rule suggestions | Must pass replay and be approved by a person |
+| EZ-13 | AI Advisor: explains what was found and what to do next | Changes nothing by itself. Sees only what the person who asks may see, always masked. Only official providers. Off by default ([plan](AI-ADVISOR.md)) |
 
 ### 6.5 Operations and observability
 
@@ -172,7 +172,7 @@ Every feature below **must be in the 1.0 release**.
 | SC-04 | Passwords, tokens, and cookies are masked in logs and replay recordings |
 | SC-05 | Audit log of administrator changes |
 | SC-06 | Signed releases and rule packages |
-| SC-07 | Role-based access control |
+| SC-07 | Role-based access control, for all or only some applications |
 
 ### 6.7 Interfaces: web UI, CLI, TUI
 
@@ -363,7 +363,7 @@ Versions are pinned by `Cargo.lock` and the frontend lockfile.
 | GraphQL | `async-graphql-parser` | Depth and complexity limits |
 | GeoIP / ASN | `maxminddb` | Check the database license before bundling |
 | CAPTCHA | Turnstile, hCaptcha, built-in proof of work | Proof of work also works offline |
-| AI rule suggestions | Provider interface (local model or API) | Off by default, data is masked |
+| AI Advisor | API of an official provider (OpenAI, Anthropic, Google Cloud, DeepSeek) | Off by default, data is masked, no custom addresses |
 
 ### 11.4 Frontend
 

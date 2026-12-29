@@ -1,68 +1,137 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- W16 -->
 <script lang="ts">
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import { api, ask, message } from '$lib/api/client';
   import EventDetail from '$lib/components/event-detail.svelte';
+  import MistakeCard from '$lib/components/mistake-card.svelte';
+  import Steps from '$lib/components/steps.svelte';
   import Button from '$lib/components/ui/button.svelte';
   import Card from '$lib/components/ui/card.svelte';
+  import Choice from '$lib/components/ui/choice.svelte';
   import Load from '$lib/components/ui/load.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import Title from '$lib/components/ui/title.svelte';
-  import { formatNumber, formatTime } from '$lib/format';
+  import { formatNumber } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
+  import { RuleTitles } from '$lib/rule-titles.svelte';
   import { session } from '$lib/session.svelte';
 
+  const steps: [string, string][] = [
+    ['Look at what was sent', 'Would a normal visitor write this?'],
+    ['A real visitor? Let it through', 'Only that value on that page is no longer checked.'],
+    ['An attack? Say so', 'It stays blocked, and leaves this list.'],
+  ];
+  const PART = 10;
+
+  const titles = new RuleTitles();
   const groups = new Resource(() => ask(api.GET('/api/v1/false-positives')));
   let open = $state('');
   let error = $state('');
+  let done = $state('');
+  /** The example of the group that was just called an attack. */
+  let undo = $state('');
+  let busy = $state(false);
+  let app = $state('');
+  let limit = $state(PART);
+  const apps = $derived([...new Set(groups.data?.map((group) => group.app))].sort());
+  // The chosen application may have nothing left.
+  const found = $derived(
+    groups.data?.filter((group) => !apps.includes(app) || group.app === app) ?? [],
+  );
 
-  async function isAttack(id: string) {
-    error = '';
+  async function judge(id: string, verdict: 'attack' | 'mistake') {
+    error = done = undo = '';
+    busy = true;
     try {
       const params = { path: { id } };
-      await ask(api.POST('/api/v1/events/{id}/judge', { params, body: { verdict: 'attack' } }));
+      await ask(api.POST('/api/v1/events/{id}/judge', { params, body: { verdict } }));
+      if (verdict === 'attack') {
+        done = 'Marked as an attack. It stays blocked, and you will not be asked again.';
+        undo = id;
+      }
       await groups.refresh();
     } catch (problem) {
       error = message(problem);
+    } finally {
+      busy = false;
     }
+  }
+
+  function finish(text: string) {
+    done = text;
+    undo = '';
+    void groups.refresh();
   }
 </script>
 
 <Title
-  text="False positives"
-  about="Similar blocks from the last seven days that may be mistakes. Nothing is allowed automatically."
+  text="Blocked by mistake?"
+  about="Sometimes an ordinary visitor writes something that looks like an attack. This is called a false positive. These requests from the last 7 days could be that, and only you can tell."
 />
+<Steps {steps} />
+{#if done}
+  <Notice kind="success" class="mb-4">
+    {done}
+    {#if undo}
+      <button type="button" class="link" disabled={busy} onclick={() => judge(undo, 'mistake')}>
+        Undo
+      </button>
+    {/if}
+  </Notice>
+{/if}
 {#if error}<Notice kind="danger" class="mb-4">{error}</Notice>{/if}
-<Load resource={groups} empty="Nothing to review.">
+<Load resource={groups}>
   {#snippet children(list)}
-    <ul class="space-y-3">
-      {#each list as group (group.example)}
-        <li>
-          <Card class="space-y-2">
-            <h2 class="font-semibold wrap-anywhere">
-              {group.app}: {group.method}
-              <span class="font-mono text-xs/4">{group.path}</span>, {group.location}
-            </h2>
-            <p>
-              Rule <span class="font-mono text-xs/4">{group.rule}</span>,
-              {formatNumber(group.events)} times from {formatNumber(group.clients)} IPs, last
-              {formatTime(group.last)}.
-            </p>
-            <p>Suspected because {group.why}.</p>
-            <div class="flex flex-wrap gap-2">
-              <Button variant="outline" onclick={() => (open = group.example)}>View example</Button>
-              <Button
-                variant="outline"
-                disabled={!session.can('events:write')}
-                onclick={() => isAttack(group.example)}>This is an attack</Button
-              >
-            </div>
-          </Card>
-        </li>
-      {/each}
-    </ul>
+    {#if list.length === 0}
+      <Card class="flex flex-col items-center gap-2 py-12 text-center">
+        <CircleCheck class="size-10 text-success" />
+        <h2 class="text-section-title font-semibold">Nothing to check</h2>
+        <p class="max-w-md text-muted-foreground">
+          No blocked request looks like a mistake. If a visitor says they were blocked, ask for the
+          ID on their block page and search for it under Events.
+        </p>
+      </Card>
+    {:else}
+      <div class="mb-4 flex flex-wrap items-center gap-3">
+        <p class="mr-auto text-muted-foreground">
+          <strong class="text-foreground">{formatNumber(found.length)}</strong>
+          {found.length === 1 ? 'question' : 'questions'} waiting. Nothing changes until you answer.
+        </p>
+        {#if apps.length > 1}
+          <Choice
+            label="Application"
+            options={[
+              { value: '', label: 'All' },
+              ...apps.map((name) => ({ value: name, label: name })),
+            ]}
+            bind:value={app}
+          />
+        {/if}
+      </div>
+      {#if !session.can('events:write')}
+        <Notice kind="warning" class="mb-4">Only an Operator or Admin can answer.</Notice>
+      {/if}
+      <ul class="space-y-4">
+        {#each found.slice(0, limit) as group (`${group.app} ${group.method} ${group.path} ${group.rule} ${group.location}`)}
+          <li>
+            <MistakeCard
+              {group}
+              {titles}
+              {busy}
+              onopen={() => (open = group.example)}
+              onattack={() => judge(group.example, 'attack')}
+              ondone={finish}
+            />
+          </li>
+        {/each}
+      </ul>
+      {#if found.length > limit}
+        <Button variant="outline" class="mt-4" onclick={() => (limit += PART)}>Show more</Button>
+      {/if}
+    {/if}
   {/snippet}
 </Load>
 {#if open}
-  <EventDetail id={open} onclose={() => (open = '')} onchange={groups.refresh} />
+  <EventDetail id={open} {titles} onclose={() => (open = '')} onchange={groups.refresh} />
 {/if}

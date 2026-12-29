@@ -3,6 +3,7 @@
 //! follow the same rules (BRD 6.7).
 
 mod access;
+mod advisor;
 mod apps;
 mod backup;
 mod block_page;
@@ -19,7 +20,6 @@ mod onboarding;
 mod rules;
 mod schema;
 mod statistics;
-mod suggest;
 mod update;
 
 use std::collections::HashSet;
@@ -56,14 +56,14 @@ use crate::store::{
 /// How often is checked whether protection has to come back.
 const CHECK: Duration = Duration::from_secs(30);
 /// Period in which false positives are looked for.
-const RECENT: i64 = 7 * DAY;
+pub(crate) const RECENT: i64 = 7 * DAY;
 /// Clients from which a group is suspicious. One person can always be an attacker.
 const SUSPICIOUS_CLIENTS: u64 = 3;
 const READY_DAYS: u64 = 7;
 const READY_REQUESTS: u64 = 1000;
 const MAX_EXCEPTION_HOURS: u32 = 365 * 24;
 /// Longest value that is shown around a match.
-const CONTEXT: usize = 60;
+pub(crate) const CONTEXT: usize = 60;
 
 /// Why something was not done, in the language of the user.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -147,7 +147,6 @@ pub struct Manager {
     registry: rakitra_cluster::Registry,
     built: cluster::Built,
     followed: std::sync::Mutex<cluster::Followed>,
-    suggestions: suggest::Held,
 }
 
 /// Forgets the progress of a replay, also of one that was cancelled.
@@ -197,7 +196,6 @@ impl Manager {
             registry: rakitra_cluster::Registry::default(),
             built: cluster::Built::default(),
             followed: std::sync::Mutex::default(),
-            suggestions: suggest::Held::default(),
         }
     }
 
@@ -342,6 +340,11 @@ impl Manager {
         Ok(self.store()?.add_audit(entry).await?)
     }
 
+    /// The configuration that is used now.
+    pub(crate) async fn config(&self) -> Config {
+        self.active.lock().await.config.clone()
+    }
+
     pub fn apps(&self) -> Vec<App> {
         self.plane.apps()
     }
@@ -410,6 +413,7 @@ impl Manager {
         self.observer.configure(&config.ebpf);
         *self.nodes.lock().unwrap_or_else(PoisonError::into_inner) = node_names(&config.cluster);
         warnings.extend(integrations::warnings(config).await);
+        warnings.extend(advisor::warning(&config.advisor).await);
         let (old, now) = (&self.started, config);
         if old.proxy.listen != now.proxy.listen || old.proxy.listen_tls != now.proxy.listen_tls {
             warnings.push("proxy address changes take effect after a restart".into());
@@ -595,7 +599,7 @@ impl Manager {
 
     // Events
 
-    async fn event_filter(&self, query: &EventQuery) -> Outcome<EventFilter> {
+    async fn event_filter(&self, query: &EventQuery, apps: &[String]) -> Outcome<EventFilter> {
         let blocked = match query.action.as_deref() {
             None => None,
             Some("blocked") => Some(true),
@@ -606,15 +610,24 @@ impl Manager {
                 )));
             }
         };
+        let country = query.country.as_ref().map(|code| code.to_ascii_uppercase());
+        if let Some(code) = &country
+            && (code.len() != 2 || !code.bytes().all(|byte| byte.is_ascii_uppercase()))
+        {
+            return Err(Refusal::Invalid(format!(
+                "country \"{code}\": write two letters, for example ID"
+            )));
+        }
         let category = match &query.category {
             Some(category) => Some(self.rules_of(category).await?),
             None => None,
         };
         Ok(EventFilter {
-            app: query.app.clone(),
+            apps: apps.to_vec(),
             rule: query.rule.clone(),
             category,
             client: query.client.clone(),
+            country,
             blocked,
             since: query.since_hours.map_or(0, hours_ago),
             after: query.after,
@@ -622,15 +635,20 @@ impl Manager {
         })
     }
 
-    pub async fn events(&self, query: &EventQuery) -> Outcome<Vec<Event>> {
-        let filter = self.event_filter(query).await?;
+    /// Of these applications, or of all when `apps` is empty. The one in the query is not used.
+    pub async fn events(&self, query: &EventQuery, apps: &[String]) -> Outcome<Vec<Event>> {
+        let filter = self.event_filter(query, apps).await?;
         let events = self.store()?.events(&filter).await?;
         Ok(events.into_iter().map(describe_event).collect())
     }
 
     /// Everything that matches now. Events that come later are left out, so that it ends.
-    pub(crate) async fn event_pages(&self, query: &EventQuery) -> Outcome<EventPages> {
-        let mut filter = self.event_filter(query).await?;
+    pub(crate) async fn event_pages(
+        &self,
+        query: &EventQuery,
+        apps: &[String],
+    ) -> Outcome<EventPages> {
+        let mut filter = self.event_filter(query, apps).await?;
         filter.limit = 1;
         let newest = self.store()?.events(&filter).await?;
         let last = newest.first().map_or(0, |event| event.id);
@@ -654,11 +672,12 @@ impl Manager {
         Ok(entries.into_iter().map(describe_audit).collect())
     }
 
-    async fn stored_event(&self, code: &str) -> Outcome<store::Event> {
+    pub(crate) async fn stored_event(&self, code: &str) -> Outcome<store::Event> {
         let code = code.trim().to_ascii_uppercase();
-        self.store()?.event(&code).await?.ok_or_else(|| {
-            Refusal::NotFound(format!("event {code} does not exist, or was deleted"))
-        })
+        self.store()?
+            .event(&code)
+            .await?
+            .ok_or_else(|| Refusal::NotFound(format!("there is no event {code}")))
     }
 
     pub async fn event_app(&self, code: &str) -> Outcome<String> {
@@ -829,7 +848,7 @@ impl Manager {
             .compare(Comparison {
                 before,
                 after: Snapshot::compile_with(&config, &additions)?,
-                app: Some(draft.app.clone()),
+                apps: vec![draft.app.clone()],
                 since: now() - RECENT,
                 limit: 20_000,
             })
@@ -925,7 +944,8 @@ impl Manager {
 
     // Replay and advice
 
-    pub async fn replay(&self, request: &ReplayRequest) -> Outcome<Replay> {
+    /// With recorded requests of these applications, or of all when `apps` is empty.
+    pub async fn replay(&self, request: &ReplayRequest, apps: &[String]) -> Outcome<Replay> {
         let active = self.active.lock().await.config.clone();
         let mut config = match &request.yaml {
             Some(yaml) => Config::parse(yaml)?,
@@ -959,7 +979,7 @@ impl Manager {
         let comparison = Comparison {
             before: Snapshot::compile_with(&active, &additions)?,
             after: Snapshot::compile_with(&config, &additions)?,
-            app: request.app.clone(),
+            apps: apps.to_vec(),
             since: hours_ago(request.since_hours.unwrap_or(24)),
             limit: u64::from(request.limit.unwrap_or(50_000)),
         };
@@ -998,6 +1018,12 @@ impl Manager {
 
     /// Which rules that only record could block (EZ-09). It only advises (BR-01).
     pub async fn readiness(&self) -> Outcome<Vec<Readiness>> {
+        let trials = self.trials().await?.into_iter();
+        Ok(trials.map(|(item, _)| item).collect())
+    }
+
+    /// The same, with the time since which each rule is what it is now.
+    pub(crate) async fn trials(&self) -> Outcome<Vec<(Readiness, i64)>> {
         let store = self.store()?;
         let config = self.active.lock().await.config.clone();
         let suspicious = self.suspicious().await?;
@@ -1031,9 +1057,9 @@ impl Manager {
                     (
                         "waiting",
                         format!(
-                            "only {days} of {READY_DAYS} days and {} of {READY_REQUESTS} \
-                             request",
-                            traffic.requests
+                            "needs more data: {days} of {READY_DAYS} days and {} of \
+                             {READY_REQUESTS} requests",
+                            traffic.requests.min(READY_REQUESTS)
                         ),
                     )
                 } else {
@@ -1042,7 +1068,7 @@ impl Manager {
                         format!("{days} days without a suspected false positive"),
                     )
                 };
-                list.push(Readiness {
+                let item = Readiness {
                     app: app.name.clone(),
                     rule: rule.id.clone(),
                     name: rule.name.clone(),
@@ -1051,7 +1077,8 @@ impl Manager {
                     days,
                     requests: traffic.requests,
                     events,
-                });
+                };
+                list.push((item, since));
             }
         }
         Ok(list)
@@ -1490,7 +1517,7 @@ fn document(yaml: &str, exceptions: &[StoredException]) -> String {
     text
 }
 
-fn diff(old: &str, new: &str) -> String {
+pub(crate) fn diff(old: &str, new: &str) -> String {
     similar::TextDiff::from_lines(old, new)
         .unified_diff()
         .header("active", "new")

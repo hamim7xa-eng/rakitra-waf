@@ -5,6 +5,7 @@
 mod access;
 mod accounts;
 mod acme;
+mod advisor;
 mod apps;
 mod backup;
 mod bot;

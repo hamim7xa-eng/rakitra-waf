@@ -11,12 +11,13 @@ use rakitra_client::{
 };
 use rakitra_rules::BackupSchedule;
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Constraint, Rect};
+use ratatui::text::Line;
 
 use crate::form::{Form, FormWindow};
 use crate::review::{Review, Step};
 use crate::theme::{Theme, Tone};
-use crate::ui::{Cx, Keys, List, Screen, Slot, Text, clean, pair, span};
+use crate::ui::{Cx, Keys, List, Screen, Slot, above, clean, pair, span, verdict};
 
 #[derive(Default)]
 pub struct Backup {
@@ -33,39 +34,43 @@ fn schedule_name(schedule: BackupSchedule) -> &'static str {
 }
 
 fn settings_form(now: &Backups) -> FormWindow {
-    let choices = [("off", "Off"), ("daily", "Daily"), ("weekly", "Weekly")];
+    let choices = [
+        ("daily", "Every day"),
+        ("weekly", "Every week"),
+        ("off", "Never"),
+    ];
     let form = Form::default()
         .choice(
-            "Schedule",
-            "Automatic backup.",
+            "How often",
+            "Automatic backups, made by the server itself.",
             choices,
             schedule_name(now.schedule),
         )
         .text(
-            "Keep",
-            "How many automatic backups to keep. Manual ones are not deleted.",
+            "How many to keep",
+            "The oldest automatic ones make room for new ones. Backups you make yourself stay.",
             &now.keep.to_string(),
         )
         .secret(
             "Passphrase",
-            "At least 12 characters. Empty: unchanged. Backups cannot be opened without it.",
+            "At least 12 characters. Empty means unchanged. Without it nobody can open a backup, not even you. Keep it somewhere outside this server.",
         )
         .secret("Repeat", "");
-    FormWindow::new("Schedule and passphrase", form, |form, cx| {
-        let schedule = match form.get("Schedule") {
+    FormWindow::new("Backup settings", form, |form, cx| {
+        let schedule = match form.get("How often") {
             "daily" => BackupSchedule::Daily,
             "weekly" => BackupSchedule::Weekly,
             _ => BackupSchedule::Off,
         };
-        let keep = form.get("Keep").trim().parse::<u32>();
-        let keep = keep.map_err(|_| "Keep must be a number".to_owned())?;
+        let keep = form.get("How many to keep").trim().parse::<u32>();
+        let keep = keep.map_err(|_| "How many to keep must be a number".to_owned())?;
         let passphrase = form.get("Passphrase").to_owned();
         if form.get("Repeat") != passphrase {
             return Err("the two passphrases do not match".into());
         }
         let passphrase = (!passphrase.is_empty()).then_some(passphrase);
         cx.push(Review::new(
-            "Backup schedule",
+            "Change the backup settings",
             "backup",
             async move |client, step: Step| {
                 let change = BackupSettingsChange {
@@ -136,14 +141,44 @@ fn size(bytes: u64) -> String {
     }
 }
 
+fn state(theme: Theme, found: &Backups) -> Vec<Line<'static>> {
+    let plan = match found.schedule {
+        BackupSchedule::Off => "Nothing is backed up by itself. Press s to change that.",
+        BackupSchedule::Daily => "The server makes one every day.",
+        BackupSchedule::Weekly => "The server makes one every week.",
+    };
+    if let Some(pending) = &found.pending {
+        let title = "Restart the service to finish restoring";
+        return verdict(theme, Tone::Attention, title, waiting(pending));
+    }
+    if let Some(error) = &found.error {
+        return verdict(theme, Tone::Bad, "The last backup did not work", error);
+    }
+    if !found.passphrase_set {
+        let text = "Press s to choose a passphrase. It locks every backup, because a backup \
+                    contains passwords and keys.";
+        return verdict(theme, Tone::Attention, "Backups are not set up yet", text);
+    }
+    match found.files.iter().map(|file| file.time).max() {
+        None => verdict(theme, Tone::Attention, "There is no backup yet", plan),
+        Some(time) => {
+            let title = format!("The newest backup is from {}", date(time));
+            verdict(theme, Tone::Good, title, plan)
+        }
+    }
+}
+
 fn waiting(pending: &PendingRestore) -> String {
     let missing = if pending.missing.is_empty() {
         String::new()
     } else {
-        format!(", missing outside files: {}", pending.missing.len())
+        format!(
+            ". Files outside the backup that are missing here: {}",
+            pending.missing.len()
+        )
     };
     format!(
-        "{} is waiting for the service to restart{missing}",
+        "{} is waiting for the service to restart{missing}. Press c to cancel.",
         clean(&pending.name)
     )
 }
@@ -153,15 +188,24 @@ impl Screen for Backup {
         "Backup".into()
     }
 
+    fn about(&self) -> &'static str {
+        "A copy of everything this server needs: settings, accounts, events, and keys. With it you \
+         can start again after a mistake or on a new server."
+    }
+
     fn keys(&self) -> Keys {
-        vec![
-            ("n", "create"),
-            ("s", "schedule"),
+        let mut keys = vec![
+            ("n", "back up now"),
+            ("s", "settings"),
             ("r", "restore"),
-            ("w", "copy"),
+            ("w", "save a copy"),
             ("d", "delete"),
-            ("c", "cancel"),
-        ]
+        ];
+        let found = self.found.value.as_ref();
+        if found.is_some_and(|found| found.pending.is_some()) {
+            keys.insert(0, ("c", "cancel restore"));
+        }
+        keys
     }
 
     fn load(&mut self, cx: &mut Cx) {
@@ -192,9 +236,9 @@ impl Screen for Backup {
         let selected = self.list.of(&found.files).map(|file| file.name.clone());
         match (key.code, selected) {
             (KeyCode::Char('n'), _) => {
-                let about = "The configuration, database, and key files are copied into one encrypted \
-                             file.";
-                cx.push(Review::act("Create backup", "", about, async |client| {
+                let about = "Settings, accounts, events, and keys are copied into one encrypted file. This \
+                             does not interrupt your visitors.";
+                cx.push(Review::act("Back up now", "", about, async |client| {
                     client.create_backup().await
                 }));
             }
@@ -225,32 +269,23 @@ impl Screen for Backup {
             frame.render_widget(line, area);
             return;
         };
-        let [top, table] =
-            Layout::vertical([Constraint::Length(5), Constraint::Fill(1)]).areas(area);
-        let schedule = match found.schedule {
-            BackupSchedule::Off => "off".into(),
-            BackupSchedule::Daily => format!("daily, keep {}", found.keep),
-            BackupSchedule::Weekly => format!("weekly, keep {}", found.keep),
+        let mut lines = state(theme, found);
+        lines.push(Line::default());
+        let often = match found.schedule {
+            BackupSchedule::Off => "never".into(),
+            BackupSchedule::Daily => format!("every day, the last {} are kept", found.keep),
+            BackupSchedule::Weekly => format!("every week, the last {} are kept", found.keep),
         };
+        lines.push(pair(theme, "Automatic", often));
         let passphrase = if found.passphrase_set {
             "set"
         } else {
-            "not set, press s"
+            "not set"
         };
-        let mut lines = vec![
-            pair(theme, "Schedule", schedule),
-            pair(theme, "Passphrase", passphrase),
-        ];
-        if let Some(pending) = &found.pending {
-            lines.push(pair(theme, "Restore", waiting(pending)));
-        }
-        if let Some(error) = &found.error {
-            let text = format!("The last backup failed: {}", clean(error));
-            lines.push(theme.span(text, Tone::Bad).into());
-        }
-        Text::new(lines).draw(frame, top, theme);
+        lines.push(pair(theme, "Passphrase", passphrase));
+        let table = above(frame, area, theme, lines);
         let columns = [
-            ("CREATED", Constraint::Length(22)),
+            ("MADE", Constraint::Length(22)),
             ("SIZE", Constraint::Length(9)),
             ("NAME", Constraint::Fill(1)),
         ];

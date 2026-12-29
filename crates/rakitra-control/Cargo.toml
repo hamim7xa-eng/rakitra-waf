@@ -12,7 +12,6 @@ workspace = true
 
 [dependencies]
 rakitra-api.workspace = true
-anthropic.workspace = true
 rakitra-cluster.workspace = true
 rakitra-ebpf.workspace = true
 arc-swap.workspace = true
@@ -28,8 +27,8 @@ hyper = { workspace = true, features = ["server"] }
 hyper-util = { workspace = true, features = ["server", "service"] }
 ipnet.workspace = true
 openssl.workspace = true
-openssl-probe.workspace = true
 qrcode.workspace = true
+regex.workspace = true
 rakitra-client.workspace = true
 rakitra-engine.workspace = true
 rakitra-proxy.workspace = true

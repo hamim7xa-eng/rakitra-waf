@@ -26,10 +26,24 @@
     impact?: () => Promise<Schemas['Replay']>;
     /** What to know about that. */
     impactNote?: string;
+    /** What to agree to, when it is something else than weaker protection. */
+    consent?: { title: string; accept: string };
     onclose: () => void;
     ondone: (text: string) => void | Promise<void>;
   };
-  let { title, plan, send, impact, impactNote, onclose, ondone }: Props = $props();
+  let {
+    title,
+    plan,
+    send,
+    impact,
+    impactNote,
+    consent = {
+      title: 'Protection is being weakened:',
+      accept: 'I accept this weaker protection',
+    },
+    onclose,
+    ondone,
+  }: Props = $props();
   let accepted = $state(false);
   let busy = $state(false);
   let error = $state('');
@@ -63,18 +77,23 @@
 <Dialog {title} {onclose} drawer>
   <div class="space-y-4">
     {#if plan.diff}
+      <p class="text-muted-foreground">
+        These lines change in the configuration. Nothing happens until you choose Apply, and you can
+        go back to an earlier version later.
+      </p>
       <Diff text={plan.diff} />
     {:else}
       <p>Nothing differs from the active configuration.</p>
     {/if}
     {#if plan.loosened.length}
       <Notice kind="warning">
-        <p class="font-semibold">Protection is being weakened:</p>
+        <p class="font-semibold">{consent.title}</p>
         <ul class="list-disc pl-5">
           {#each plan.loosened as line (line)}<li>{line}</li>{/each}
         </ul>
         <label class="mt-2 flex items-center gap-2">
-          <input type="checkbox" bind:checked={accepted} /> I accept this weaker protection
+          <input type="checkbox" bind:checked={accepted} />
+          {consent.accept}
         </label>
       </Notice>
     {/if}

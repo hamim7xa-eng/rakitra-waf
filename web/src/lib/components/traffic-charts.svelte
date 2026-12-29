@@ -14,7 +14,7 @@
     points.map((point) => ({ time: point.time, value: count(point) }));
 </script>
 
-<Card>
+<Card class="min-w-0">
   <h2 class="mb-4 text-section-title font-semibold">Traffic</h2>
   <div class="grid gap-6 {errors ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}">
     <LineChart title="Request" points={of((p) => p.requests)} step={data.step} series={1} bind:chosen />

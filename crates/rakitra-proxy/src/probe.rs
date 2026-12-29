@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use pingora::connectors::http::Connector;
 use pingora::prelude::{Error, ErrorType, HttpPeer, RequestHeader, Result};
-use rakitra_rules::{AppConfig, UpstreamAddress};
+use rakitra_rules::{AppConfig, Technology, UpstreamAddress};
 use tokio::time::{Instant, timeout};
 
 use crate::pool::template;
@@ -16,13 +16,20 @@ use crate::state::upstream_ca;
 /// People wait for the result.
 const LONGEST: Duration = Duration::from_secs(10);
 
-/// The answer to one request. Its body is not read.
+/// Enough of a page to see what it is built with.
+const PAGE: usize = 128 * 1024;
+/// The rest of a slow page is not worth waiting for.
+const PAGE_TIME: Duration = Duration::from_secs(2);
+
+/// The answer to one request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
     pub address: SocketAddr,
     pub status: u16,
     /// From the first packet to the header of the response.
     pub milliseconds: u64,
+    /// What an upstream seems to be built with.
+    pub technology: Option<&'static Technology>,
 }
 
 /// Asks an upstream for the page of its health check, connecting like the proxy would with the
@@ -45,7 +52,7 @@ pub async fn probe(app: &AppConfig, address: &UpstreamAddress) -> Result<Answer,
         .domains
         .first()
         .map_or(address.host.as_str(), |name| name);
-    send(&peer, place, name, path).await
+    send(&peer, place, name, path, true).await
 }
 
 /// Sends a request to this proxy itself, as a visitor of `domain`. Whether the certificate is
@@ -67,7 +74,7 @@ pub async fn visit(
     let mut peer = HttpPeer::new(place, tls, domain.to_owned());
     peer.options.verify_cert = false;
     peer.options.verify_hostname = false;
-    send(&peer, place, domain, target).await
+    send(&peer, place, domain, target, false).await
 }
 
 async fn send(
@@ -75,14 +82,10 @@ async fn send(
     address: SocketAddr,
     host: &str,
     target: &str,
+    guess: bool,
 ) -> Result<Answer, String> {
-    let started = Instant::now();
-    match timeout(LONGEST, exchange(peer, host, target)).await {
-        Ok(Ok(status)) => Ok(Answer {
-            address,
-            status,
-            milliseconds: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-        }),
+    match timeout(LONGEST, exchange(peer, address, host, target, guess)).await {
+        Ok(Ok(answer)) => Ok(answer),
         Ok(Err(error)) => Err(explain(&error, address)),
         Err(_) => Err(format!(
             "{address} did not answer within {} seconds",
@@ -91,7 +94,14 @@ async fn send(
     }
 }
 
-async fn exchange(peer: &HttpPeer, host: &str, target: &str) -> Result<u16> {
+async fn exchange(
+    peer: &HttpPeer,
+    address: SocketAddr,
+    host: &str,
+    target: &str,
+    guess: bool,
+) -> Result<Answer> {
+    let started = Instant::now();
     let connector = Connector::new(None);
     let (mut session, _) = connector.get_http_session(peer).await?;
     let mut request = RequestHeader::build("GET", target.as_bytes(), Some(4))?;
@@ -100,12 +110,36 @@ async fn exchange(peer: &HttpPeer, host: &str, target: &str) -> Result<u16> {
     session.write_request_header(Box::new(request)).await?;
     session.finish_request_body().await?;
     session.read_response_header().await?;
-    let status = session
-        .response_header()
-        .map(|header| header.status.as_u16());
+    let milliseconds = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    let header = session.response_header();
+    let status = header.map(|header| header.status.as_u16());
+    let headers: String = header
+        .iter()
+        .flat_map(|header| &header.headers)
+        .map(|(name, value)| format!("{name}: {}\n", String::from_utf8_lossy(value.as_bytes())))
+        .collect();
+    let mut page = Vec::new();
+    if guess {
+        // Without a page there still are the headers.
+        let _ = timeout(PAGE_TIME, async {
+            while page.len() < PAGE
+                && let Ok(Some(part)) = session.read_response_body().await
+            {
+                page.extend_from_slice(&part[..part.len().min(PAGE - page.len())]);
+            }
+        })
+        .await;
+    }
     // Closes the connection, because the rest of the response is not wanted.
     session.shutdown().await;
-    status.ok_or_else(|| Error::new(ErrorType::ConnectionClosed))
+    Ok(Answer {
+        address,
+        status: status.ok_or_else(|| Error::new(ErrorType::ConnectionClosed))?,
+        milliseconds,
+        technology: guess
+            .then(|| Technology::recognize(&headers, &String::from_utf8_lossy(&page)))
+            .flatten(),
+    })
 }
 
 fn explain(error: &Error, address: SocketAddr) -> String {
@@ -141,8 +175,12 @@ mod tests {
 
     /// Answers one connection.
     fn serve(answer: &'static str) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap().to_string();
+        serve_on("127.0.0.1", answer)
+    }
+
+    fn serve_on(host: &str, answer: &'static str) -> String {
+        let listener = TcpListener::bind((host, 0)).unwrap();
+        let address = format!("{host}:{}", listener.local_addr().unwrap().port());
         std::thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
             let _ = stream.read(&mut [0; 1024]);
@@ -161,6 +199,18 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn guesses_what_the_application_is_built_with() {
+        let page = "HTTP/1.1 200 OK\r\nContent-Length: 27\r\n\r\n<img src=/wp-content/a.png>";
+        let guess = |answer: Answer| answer.technology.map(|found| found.id);
+        assert_eq!(guess(ask(&serve(page)).await.unwrap()), Some("wordpress"));
+        let hidden = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
+        assert_eq!(guess(ask(&serve(hidden)).await.unwrap()), None);
+        // The page ends too early, but the header was enough.
+        let cut = "HTTP/1.1 200 OK\r\nX-Powered-By: Next.js\r\nContent-Length: 9\r\n\r\nok";
+        assert_eq!(guess(ask(&serve(cut)).await.unwrap()), Some("nextjs"));
+    }
+
+    #[tokio::test]
     async fn tells_what_is_wrong() {
         let busy = serve("HTTP/1.1 503 Busy\r\nContent-Length: 0\r\n\r\n");
         assert_eq!(ask(&busy).await.unwrap().status, 503);
@@ -170,7 +220,7 @@ mod tests {
         assert!(error.contains("refused the connection"), "{error}");
         let error = ask(&serve("SSH-2.0-OpenSSH_9.9\r\n")).await.unwrap_err();
         assert!(error.contains("not valid HTTP"), "{error}");
-        let plain = serve("HTTP/1.1 400 Bad\r\n\r\n").replace("127.0.0.1", "localhost");
+        let plain = serve_on("localhost", "HTTP/1.1 400 Bad\r\n\r\n");
         let error = ask(&format!("https://{plain}")).await.unwrap_err();
         assert!(error.contains("TLS"), "{error}");
         let error = ask("missing.invalid:80").await.unwrap_err();

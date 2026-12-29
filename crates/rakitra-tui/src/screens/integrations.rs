@@ -14,9 +14,13 @@ use super::moment;
 use crate::form::{Form, FormWindow};
 use crate::review::{Review, Step};
 use crate::theme::{Theme, Tone};
-use crate::ui::{Cx, Keys, List, Screen, Slot, Text, clean, number, pair, rule, span, wrap};
+use crate::ui::{
+    Cx, Keys, List, Screen, Slot, Text, clean, number, pair, rule, span, verdict, wrap,
+};
+use crate::words::{read_seconds, seconds};
 
-const NEEDS_ONE: &str = "Can only be left empty if it was filled in before.";
+const NEEDS_ONE: &str =
+    "Can only be left empty if it was filled in before. It is never shown again.";
 
 #[derive(Default)]
 pub struct Metrics {
@@ -24,7 +28,7 @@ pub struct Metrics {
 }
 
 fn change_metrics(change: MetricsChange) -> Review {
-    Review::new("Metrics", "metrics", async move |client, step: Step| {
+    Review::new("Monitoring", "metrics", async move |client, step: Step| {
         let change = MetricsChange {
             dry_run: step.dry_run,
             accept_loosening: step.accept_loosening,
@@ -37,20 +41,28 @@ fn change_metrics(change: MetricsChange) -> Review {
 fn metrics_form(present: Option<&rakitra_client::Metrics>) -> FormWindow {
     let listen = present.map_or("127.0.0.1:9100", |metrics| &metrics.listen);
     let keep = if present.is_some_and(|metrics| metrics.token) {
-        "Keep the current one"
+        "Keep the one it has"
     } else {
         "No token"
     };
-    let tokens = [("keep", keep), ("new", "Create new"), ("none", "Remove")];
+    let tokens = [
+        ("keep", keep),
+        ("new", "Make a new one"),
+        ("none", "Do not ask for one"),
+    ];
     let form = Form::default()
-        .text("Address", "IP and port for Prometheus.", listen)
+        .text(
+            "Address",
+            "IP of this server and a port. 127.0.0.1 means only programs on this server.",
+            listen,
+        )
         .choice(
             "Token",
-            "Required if other computers can reach the address. The connection does not use TLS.",
+            "Needed when other computers can reach the address. The connection is not encrypted.",
             tokens,
             "keep",
         );
-    FormWindow::new("Prometheus metrics", form, |form, cx| {
+    FormWindow::new("Share the numbers", form, |form, cx| {
         cx.push(change_metrics(MetricsChange {
             enabled: true,
             listen: form.needs("Address")?,
@@ -64,11 +76,16 @@ fn metrics_form(present: Option<&rakitra_client::Metrics>) -> FormWindow {
 
 impl Screen for Metrics {
     fn title(&self) -> String {
-        "Metrics".into()
+        "Monitoring".into()
+    }
+
+    fn about(&self) -> &'static str {
+        "Do you use Prometheus or Grafana? Let them read how busy this server is, how much it \
+         blocks, and if your applications answer."
     }
 
     fn keys(&self) -> Keys {
-        vec![("e", "set up"), ("d", "turn off")]
+        vec![("e", "turn on or change"), ("d", "turn off")]
     }
 
     fn load(&mut self, cx: &mut Cx) {
@@ -105,31 +122,47 @@ impl Screen for Metrics {
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect, theme: Theme) {
-        let mut lines: Vec<Line> = self.all.missing(theme).into_iter().collect();
-        if let Some(all) = &self.all.value {
-            lines = vec![Line::default()];
-            match &all.metrics {
-                None => lines.push(pair(theme, "Prometheus", theme.span("○ Off", Tone::Muted))),
-                Some(metrics) => {
-                    let state = match (&metrics.error, metrics.listening) {
-                        (Some(error), _) => theme.span(format!("✕ {}", clean(error)), Tone::Bad),
-                        (None, true) => theme.span("● Ready to read", Tone::Good),
-                        (None, false) => theme.span("◐ Opening", Tone::Attention),
-                    };
-                    let token = if metrics.token { "required" } else { "none" };
-                    lines.push(pair(theme, "Prometheus", state));
-                    let address = format!("http://{}/metrics", metrics.listen);
-                    lines.push(pair(theme, "Address", address));
-                    lines.push(pair(theme, "Token", token));
-                }
-            }
-            lines.push(Line::default());
-            let later = "Network metrics from eBPF arrive in stage 7.";
-            lines.push(theme.span(later, Tone::Muted).into());
-        }
-        for (line, row) in lines.iter().zip(area.rows()) {
-            frame.render_widget(line, row);
-        }
+        let Some(all) = &self.all.value else {
+            let line = self.all.missing(theme).unwrap_or_default();
+            frame.render_widget(line, area);
+            return;
+        };
+        let Some(metrics) = &all.metrics else {
+            let text = "Nothing is shared. Press e to turn it on. Only totals are shared, for \
+                        example the number of requests per application, and nothing about single \
+                        visitors or what they sent.";
+            let lines = verdict(theme, Tone::Muted, "This is off", text);
+            Text::new(lines).draw(frame, area, theme);
+            return;
+        };
+        let mut lines = match (&metrics.error, metrics.listening) {
+            (Some(error), _) => verdict(theme, Tone::Bad, "Monitoring cannot start", error),
+            (None, true) => verdict(
+                theme,
+                Tone::Good,
+                "Ready to be read",
+                "Add this address to prometheus.yml, and restart Prometheus. Grafana then reads \
+                 from Prometheus.",
+            ),
+            (None, false) => verdict(
+                theme,
+                Tone::Muted,
+                "Starting…",
+                "The address opens in a moment.",
+            ),
+        };
+        let address = format!("http://{}/metrics", metrics.listen);
+        let token = if metrics.token {
+            "required"
+        } else {
+            "not needed"
+        };
+        lines.extend([
+            Line::default(),
+            pair(theme, "Address", address),
+            pair(theme, "Token", token),
+        ]);
+        Text::new(lines).draw(frame, area, theme);
     }
 }
 
@@ -145,8 +178,8 @@ pub struct Outlets {
 const TARGETS: [(&str, &str); 4] = [
     ("telegram", "Telegram"),
     ("discord", "Discord"),
-    ("webhook", "Webhook"),
-    ("syslog", "Syslog"),
+    ("webhook", "Another program"),
+    ("syslog", "Log server"),
 ];
 
 fn change_notifications(change: NotificationsChange) -> Review {
@@ -165,7 +198,7 @@ fn change_notifications(change: NotificationsChange) -> Review {
 }
 
 fn change_syslog(change: SyslogChange) -> Review {
-    Review::new("SIEM", "syslog", async move |client, step: Step| {
+    Review::new("Log server", "syslog", async move |client, step: Step| {
         let change = SyslogChange {
             dry_run: step.dry_run,
             accept_loosening: step.accept_loosening,
@@ -179,13 +212,17 @@ fn telegram_form(now: &Notifications) -> FormWindow {
     let present = now.telegram.as_ref();
     let chat = present.map_or("", |telegram| &telegram.chat_id);
     let form = Form::default()
-        .text("Chat", "Chat ID, or @channel_name.", chat)
-        .secret("Token bot", NEEDS_ONE);
+        .text(
+            "Chat",
+            "The number of the chat, or the @name of a channel.",
+            chat,
+        )
+        .secret("Bot token", NEEDS_ONE);
     let now = now.unchanged();
     FormWindow::new("Telegram", form, move |form, cx| {
         let telegram = TelegramChange {
             chat_id: form.needs("Chat")?,
-            token: form.some("Token bot"),
+            token: form.some("Bot token"),
         };
         cx.push(change_notifications(NotificationsChange {
             telegram: Some(telegram),
@@ -193,7 +230,7 @@ fn telegram_form(now: &Notifications) -> FormWindow {
         }));
         Ok(())
     })
-    .about("The bot token comes from @BotFather and is never shown again.")
+    .about("Talk to @BotFather in Telegram to make a bot. It gives you the token.")
 }
 
 fn address_form(now: &Notifications, name: &'static str) -> FormWindow {
@@ -213,41 +250,53 @@ fn address_form(now: &Notifications, name: &'static str) -> FormWindow {
         cx.push(change_notifications(change));
         Ok(())
     })
-    .about("The webhook address is secret and is never shown again.")
+    .about(if is_discord {
+        "In Discord, open Server Settings, Integrations, Webhooks, and copy the address of a webhook."
+    } else {
+        "For your own script or another tool. It must accept JSON over POST."
+    })
 }
 
 fn moments_form(now: &Notifications) -> FormWindow {
     let form = Form::default()
         .yes_no(
-            "Block spike",
-            "At least 50 in 1 minute, and 5 times more than usual.",
+            "An attack is going on",
+            "At least 50 blocked requests in a minute, and 5 times more than usual.",
             now.block_spikes,
         )
-        .yes_no("Upstream down", "And when it recovers.", now.upstreams)
         .yes_no(
-            "Certificate",
-            "Expires within 14 days, or could not be issued.",
+            "An application is down",
+            "And again when it is back.",
+            now.upstreams,
+        )
+        .yes_no(
+            "A certificate needs you",
+            "It ends within 14 days, or a new one could not be requested.",
             now.certificates,
         )
         .yes_no(
-            "Every block",
-            "Grouped during the pause. Includes visitor IP addresses.",
+            "Every blocked request",
+            "This can be a lot. The messages contain the IP of the visitor.",
             now.every_block,
         )
         .text(
-            "Pause (minutes)",
-            "The shortest time between two messages about the same thing.",
-            &now.pause_minutes.to_string(),
+            "Wait in between",
+            "Before another message about the same thing, so that one problem does not fill your phone.",
+            &seconds(u64::from(now.pause_minutes) * 60),
         );
     let now = now.unchanged();
-    FormWindow::new("When to send notifications", form, move |form, cx| {
-        let pause = form.get("Pause (minutes)").parse();
+    FormWindow::new("When do you want a message?", form, move |form, cx| {
+        let pause = read_seconds(form.get("Wait in between"))?;
+        if pause == 0 || !pause.is_multiple_of(60) {
+            return Err("wait a whole number of minutes, such as 10 minutes".into());
+        }
+        let pause = u32::try_from(pause / 60);
         cx.push(change_notifications(NotificationsChange {
-            block_spikes: form.is("Block spike"),
-            upstreams: form.is("Upstream down"),
-            certificates: form.is("Certificate"),
-            every_block: form.is("Every block"),
-            pause_minutes: pause.map_err(|_| "Pause must be a number of minutes")?,
+            block_spikes: form.is("An attack is going on"),
+            upstreams: form.is("An application is down"),
+            certificates: form.is("A certificate needs you"),
+            every_block: form.is("Every blocked request"),
+            pause_minutes: pause.map_err(|_| "that is too long")?,
             ..now.clone()
         }));
         Ok(())
@@ -263,46 +312,48 @@ fn syslog_form(present: Option<&rakitra_client::Syslog>) -> FormWindow {
     });
     let form = Form::default()
         .text(
-            "Server",
-            "host:port, e.g. siem.example.com:6514.",
+            "Address",
+            "The name or IP, a colon, and the port, e.g. siem.example.com:6514.",
             present.map_or("", |syslog| &syslog.address),
         )
         .choice(
             "Connection",
-            "TCP and UDP are not encrypted.",
-            [("tls", "TLS"), ("tcp", "TCP"), ("udp", "UDP")],
+            "With TCP and UDP, others on the network can read along.",
+            [("tls", "Encrypted (TLS)"), ("tcp", "TCP"), ("udp", "UDP")],
             &protocol,
         )
         .choice("Format", "", [("json", "JSON"), ("cef", "CEF")], &format)
         .text(
-            "File CA",
-            "Path to a PEM file on the WAF server. Empty if the certificate is from a public CA.",
+            "CA file",
+            "Your own certificate authority: a PEM file on the server. Empty for a public one.",
             present
                 .and_then(|syslog| syslog.ca.as_deref())
                 .unwrap_or_default(),
         );
-    FormWindow::new("SIEM over syslog", form, |form, cx| {
+    FormWindow::new("Log server (SIEM)", form, |form, cx| {
         let read = |label| serde_json::Value::from(form.get(label));
         let wrong = |_| "unknown choice".to_owned();
         cx.push(change_syslog(SyslogChange {
             enabled: true,
-            address: form.needs("Server")?,
+            address: form.needs("Address")?,
             protocol: serde_json::from_value(read("Connection")).map_err(wrong)?,
             format: serde_json::from_value(read("Format")).map_err(wrong)?,
-            ca: form.some("File CA"),
+            ca: form.some("CA file"),
             dry_run: true,
             accept_loosening: false,
         }));
         Ok(())
     })
-    .about("Events and the audit log are sent. Secrets are masked, visitor IPs are not.")
+    .about("Sends every event, and who did what, to a program such as Splunk, Wazuh, or Graylog. Passwords and tokens are masked, but the IPs of visitors are included.")
 }
 
 fn channel_state(theme: Theme, status: &ChannelStatus) -> Span<'static> {
     match (&status.error, status.last_sent) {
         (Some(error), _) => theme.span(format!("✕ {}", clean(error)), Tone::Bad),
-        (None, Some(time)) => theme.span(format!("✓ sent {} UTC", moment(time)), Tone::Good),
-        (None, None) => theme.span("no messages yet", Tone::Muted),
+        (None, Some(time)) => {
+            theme.span(format!("● On, last sent {} UTC", moment(time)), Tone::Good)
+        }
+        (None, None) => theme.span("● On, nothing sent yet", Tone::Good),
     }
 }
 
@@ -327,15 +378,15 @@ impl Outlets {
             all.syslog.as_ref().map(|syslog| {
                 let status = &syslog.status;
                 let counts = format!(
-                    "sent {}, queued {}, dropped {}",
+                    "{} sent, {} waiting, {} lost",
                     number(status.sent),
                     status.waiting,
                     number(status.dropped)
                 );
                 let state = match (&status.error, status.connected) {
                     (Some(error), _) => theme.span(format!("✕ {}", clean(error)), Tone::Bad),
-                    (None, true) => theme.span(format!("✓ {counts}"), Tone::Good),
-                    (None, false) => theme.span("◐ connecting", Tone::Attention),
+                    (None, true) => theme.span(format!("● {counts}"), Tone::Good),
+                    (None, false) => theme.span("◐ Connecting", Tone::Attention),
                 };
                 (syslog.address.clone(), state)
             }),
@@ -345,14 +396,18 @@ impl Outlets {
 
 impl Screen for Outlets {
     fn title(&self) -> String {
-        "Notifications and SIEM".into()
+        "Notifications".into()
+    }
+
+    fn about(&self) -> &'static str {
+        "Get a message when something needs you. Everything is off until you turn it on."
     }
 
     fn keys(&self) -> Keys {
         vec![
             ("Enter", "set up"),
-            ("u", "send test"),
-            ("w", "when to send"),
+            ("u", "send a test"),
+            ("w", "when"),
             ("d", "turn off"),
         ]
     }
@@ -399,8 +454,9 @@ impl Screen for Outlets {
                 _ => address_form(now, name),
             }),
             KeyCode::Char('u') if is_on => {
-                let about =
-                    format!("One test message is sent to {name}, using the current settings.");
+                let about = format!(
+                    "One test message is sent to {name}, with the settings that are in use."
+                );
                 cx.push(Review::act("Send test", "", about, async move |client| {
                     client.test_integration(target).await
                 }));
@@ -439,10 +495,10 @@ impl Screen for Outlets {
         };
         let now = &all.notifications;
         let on = [
-            (now.block_spikes, "block spike"),
-            (now.upstreams, "upstream down"),
-            (now.certificates, "certificate"),
-            (now.every_block, "every block"),
+            (now.block_spikes, "an attack is going on"),
+            (now.upstreams, "an application is down"),
+            (now.certificates, "a certificate needs you"),
+            (now.every_block, "every blocked request"),
         ];
         let on: Vec<_> = on
             .iter()
@@ -454,7 +510,10 @@ impl Screen for Outlets {
         } else {
             on.join(", ")
         };
-        let when = format!("Notifications: {on}. Pause: {} minutes.", now.pause_minutes);
+        let when = format!(
+            "You get a message when: {on}. Between two about the same thing: {} min.",
+            now.pause_minutes
+        );
         let when = wrap(&[theme.span(when, Tone::Muted).into()], area.width);
         let when_height = u16::try_from(when.len()).unwrap_or(1);
         let [table, moments, head, recent] = Layout::vertical([
@@ -465,14 +524,14 @@ impl Screen for Outlets {
         ])
         .areas(area);
         let columns = [
-            ("TARGET", Constraint::Length(9)),
-            ("TO", Constraint::Fill(1)),
-            ("STATE", Constraint::Fill(2)),
+            ("SEND TO", Constraint::Length(15)),
+            ("WHERE", Constraint::Fill(2)),
+            ("STATUS", Constraint::Fill(3)),
         ];
         let rows = Self::rows(theme, all).into_iter().zip(TARGETS);
         let rows = rows.map(|(row, (_, name))| {
             let (to, state) = row.unwrap_or_else(|| {
-                let state = theme.span("○ not set", Tone::Muted);
+                let state = theme.span("○ Off", Tone::Muted);
                 (String::new(), state)
             });
             vec![span(name), span(clean(&to)), state]
@@ -490,11 +549,11 @@ impl Screen for Outlets {
                 ..head
             },
             theme,
-            "Latest notifications (UTC)",
+            "Latest messages (UTC)",
         );
         let alerts = self.alerts.value.as_deref().unwrap_or_default();
         let lines: Vec<Line> = if alerts.is_empty() {
-            let none = "None since the service started.";
+            let none = "Nothing happened since the service started.";
             vec![theme.span(none, Tone::Muted).into()]
         } else {
             let line = |alert: &Alert| {

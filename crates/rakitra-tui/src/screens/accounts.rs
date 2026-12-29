@@ -6,21 +6,37 @@ use rakitra_client::text::hours;
 use rakitra_client::{ApiToken, NewInvitation, NewToken, RoleChange, User};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::text::Line;
 
 use super::moment;
 use crate::form::{Form, FormWindow};
 use crate::review::Review;
 use crate::theme::{Theme, Tone};
 use crate::ui::{Cx, Keys, List, Screen, Slot, Text, clean, span};
+use crate::words::{role_about, scopes};
 
 const ROLES: [(&str, &str); 3] = [
-    ("viewer", "Viewer: read only"),
-    ("operator", "Operator: manages events and exceptions"),
-    ("admin", "Admin: everything, including users"),
+    ("viewer", "Viewer: only looks"),
+    ("operator", "Operator: daily work"),
+    ("admin", "Admin: everything"),
 ];
+const ROLE_HINT: &str = "An operator decides about blocked visitors, makes exceptions, blocks IPs, \
+                         and turns protection on or off. An admin also changes rules and settings, \
+                         and manages people.";
 const SCOPES: &str = "apps:read apps:mode rules:read access:read access:write events:read \
-                      events:write exceptions:read exceptions:write replay config:read \
-                      config:write doctor:read audit:read";
+                      events:write exceptions:read exceptions:write replay advisor:ask \
+                      config:read config:write doctor:read audit:read backup:write update:write";
+
+const APPS_HINT: &str = "Names, separated by commas. Empty means all, also those that are added \
+                         later. An admin always has all.";
+
+/// The applications in a sentence.
+fn for_apps(apps: &[String]) -> String {
+    match apps {
+        [] => "all applications".into(),
+        some => some.join(", "),
+    }
+}
 
 #[derive(Default)]
 pub struct Users {
@@ -30,39 +46,49 @@ pub struct Users {
 
 fn invite() -> FormWindow {
     let form = Form::default()
-        .text(
-            "Email",
-            "The person chooses their own password and MFA.",
-            "",
-        )
-        .choice("Role", "", ROLES, "viewer");
-    FormWindow::new("Invite user", form, |form, cx| {
+        .text("Email", "They choose their own password.", "")
+        .choice("Role", ROLE_HINT, ROLES, "viewer")
+        .text("Applications", APPS_HINT, "");
+    FormWindow::new("Invite someone", form, |form, cx| {
         let email = form.needs("Email")?;
         let role = form.get("Role").to_owned();
-        let about = format!("Creates an invitation token for {email} as {role}.");
+        let apps = form.list("Applications");
+        let about = format!(
+            "You get a token to give to {email}, who then becomes {role} for {}.",
+            for_apps(&apps)
+        );
         let new = NewInvitation {
             email: Some(email),
             name: None,
             role,
+            apps,
         };
-        cx.push(Review::act("Invite user", "", about, async move |client| {
-            client.invite(&new).await
-        }));
+        cx.push(Review::act(
+            "Invite someone",
+            "",
+            about,
+            async move |client| client.invite(&new).await,
+        ));
         Ok(())
     })
 }
 
 impl Screen for Users {
     fn title(&self) -> String {
-        "Users and roles".into()
+        "Users".into()
+    }
+
+    fn about(&self) -> &'static str {
+        "People who may open the web panel. Everyone gets their own account, so that you can see \
+         who did what."
     }
 
     fn keys(&self) -> Keys {
         vec![
             ("n", "invite"),
-            ("m", "role"),
-            ("r", "reset"),
-            ("d", "disable/enable"),
+            ("m", "change access"),
+            ("r", "reset sign-in"),
+            ("d", "turn off/on"),
             ("/", "search"),
         ]
     }
@@ -101,15 +127,23 @@ impl Screen for Users {
         let (id, email) = (user.id, user.email.clone());
         match key.code {
             KeyCode::Char('m') => {
-                let form = Form::default().choice("Role", "", ROLES, &user.role);
-                let title = format!("Role of {email}");
+                let form = Form::default()
+                    .choice("Role", ROLE_HINT, ROLES, &user.role)
+                    .text("Applications", APPS_HINT, &user.apps.join(", "));
+                let title = format!("What {email} may do");
                 cx.push(FormWindow::new(title, form, move |form, cx| {
+                    let apps = form.list("Applications");
+                    let about = format!(
+                        "{email} becomes {} for {}. It works right away.",
+                        form.get("Role"),
+                        for_apps(&apps)
+                    );
                     let role = RoleChange {
                         role: form.get("Role").into(),
+                        apps: Some(apps),
                     };
-                    let about = format!("{email} becomes {}. Takes effect immediately.", role.role);
                     cx.push(Review::act(
-                        "Change role",
+                        "Change access",
                         &*email,
                         about,
                         async move |client| client.set_role(id, &role).await,
@@ -118,10 +152,10 @@ impl Screen for Users {
                 }));
             }
             KeyCode::Char('r') => {
-                let about = "The password, MFA, and all sessions stop working immediately. You \
-                             get a token to give to this person.";
+                let about = "For someone who lost their password or phone. Both stop working right away, \
+                             and you get a token to give to this person.";
                 let review = Review::act(
-                    format!("Reset {email}"),
+                    format!("Reset the sign-in of {email}"),
                     email,
                     about,
                     async move |client| client.reset_user(id).await,
@@ -129,18 +163,18 @@ impl Screen for Users {
                 cx.push(review.risky());
             }
             KeyCode::Char('d') if user.state == "disabled" => {
-                let about = "They can sign in again with their old password and MFA.";
+                let about = "They can sign in again with the password and phone they had.";
                 cx.push(Review::act(
-                    format!("Enable {email}"),
+                    format!("Turn on the account of {email}"),
                     "",
                     about,
                     async move |client| client.set_disabled(id, false).await,
                 ));
             }
             KeyCode::Char('d') => {
-                let about = "All their sessions end, and they cannot sign in until the account is \
-                             again.";
-                let title = format!("Disable {email}");
+                let about = "They are signed out everywhere, and cannot sign in until you turn the account \
+                             on again.";
+                let title = format!("Turn off the account of {email}");
                 let review = Review::act(title, email, about, async move |client| {
                     client.set_disabled(id, true).await
                 });
@@ -156,13 +190,14 @@ impl Screen for Users {
             frame.render_widget(line, area);
             return;
         }
+        let [table, below] =
+            Layout::vertical([Constraint::Fill(1), Constraint::Length(4)]).areas(area);
         let columns = [
             ("EMAIL", Constraint::Fill(3)),
             ("NAME", Constraint::Fill(2)),
             ("ROLE", Constraint::Length(8)),
             ("STATUS", Constraint::Length(12)),
-            ("LOGIN UTC", Constraint::Length(12)),
-            ("SESS", Constraint::Length(4)),
+            ("LAST SIGN-IN", Constraint::Length(12)),
         ];
         let rows = self.users.value.iter().flatten().map(|user| {
             vec![
@@ -171,12 +206,30 @@ impl Screen for Users {
                 span(user.role.clone()),
                 theme.badge(&user.state),
                 span(user.last_login.map_or("never".into(), moment)),
-                span(format!("{:>4}", user.sessions)),
             ]
         });
         let empty = "No accounts yet. Create the first one with `rakitra-waf init`.";
         self.list
-            .draw(frame, area, theme, &columns, rows.collect(), empty);
+            .draw(frame, table, theme, &columns, rows.collect(), empty);
+        let users = self.users.value.as_deref().unwrap_or_default();
+        if let Some(user) = self.list.of(users) {
+            let places = match user.sessions {
+                0 => "Not signed in now.".into(),
+                1 => "Signed in on 1 device now.".into(),
+                many => format!("Signed in on {many} devices now."),
+            };
+            let waiting = match user.state.as_str() {
+                "reset" => "Has to choose a new password first. ",
+                _ => "",
+            };
+            let apps = for_apps(&user.apps);
+            let text = format!(
+                "{waiting}{} May use {apps}. {places}",
+                role_about(&user.role)
+            );
+            let line = theme.span(text, Tone::Muted);
+            Text::new(vec![Line::default(), line.into()]).draw(frame, below, theme);
+        }
     }
 }
 
@@ -198,26 +251,22 @@ impl Tokens {
 
 fn new_token() -> FormWindow {
     let form = Form::default()
-        .text("Name", "What this token is for.", "")
-        .text("Permissions", SCOPES, "events:read")
-        .text("Application", "Separate with commas. Empty means all.", "")
-        .text("Expires", "E.g. 90d.", "90d");
+        .text("Name", "Which program it is for.", "")
+        .text("What it may do", SCOPES, "events:read")
+        .text("Applications", "Separate with commas. Empty means all.", "")
+        .text("Ends after", "E.g. 90d.", "90d");
     FormWindow::new("New token", form, |form, cx| {
         let new = NewToken {
             name: form.needs("Name")?,
-            scopes: form.list("Permissions"),
-            apps: form.list("Application"),
-            expires_days: hours(form.get("Expires"))?.div_ceil(24),
+            scopes: form.list("What it may do"),
+            apps: form.list("Applications"),
+            expires_days: hours(form.get("Ends after"))?.div_ceil(24),
         };
-        let apps = if new.apps.is_empty() {
-            "all applications".into()
-        } else {
-            new.apps.join(", ")
-        };
+        let apps = for_apps(&new.apps);
         let about = format!(
-            "{}: {} for {apps}, {} days.",
+            "{}: {} for {apps}, {} days. The token is shown once.",
             clean(&new.name),
-            new.scopes.join(", "),
+            scopes(&new.scopes),
             new.expires_days
         );
         cx.push(Review::act(
@@ -235,11 +284,16 @@ impl Screen for Tokens {
         "API tokens".into()
     }
 
+    fn about(&self) -> &'static str {
+        "A token is a password for a program, such as a script. Give each program its own, with \
+         only what it needs."
+    }
+
     fn keys(&self) -> Keys {
         vec![
             ("n", "new"),
-            ("d", "revoke"),
-            ("h", if self.all { "active only" } else { "all" }),
+            ("d", "withdraw"),
+            ("h", if self.all { "hide ended" } else { "show ended" }),
             ("/", "search"),
         ]
     }
@@ -270,8 +324,8 @@ impl Screen for Tokens {
                     return false;
                 };
                 let (id, name) = (token.id, token.name.clone());
-                let about = "Programs using it are refused immediately.";
-                let title = format!("Revoke token {name}");
+                let about = "Programs that use it are refused right away.";
+                let title = format!("Withdraw token {name}");
                 let review = Review::act(title, name.trim(), about, async move |client| {
                     client.revoke_token(id).await
                 });
@@ -292,9 +346,9 @@ impl Screen for Tokens {
         let columns = [
             ("NAME", Constraint::Fill(2)),
             ("STATUS", Constraint::Length(10)),
-            ("APPLICATION", Constraint::Fill(1)),
-            ("UNTIL UTC", Constraint::Length(11)),
-            ("USED UTC", Constraint::Length(12)),
+            ("APPLICATIONS", Constraint::Fill(1)),
+            ("ENDS UTC", Constraint::Length(11)),
+            ("LAST USED", Constraint::Length(12)),
         ];
         let shown = self.shown();
         let rows = shown.iter().map(|token| {
@@ -314,16 +368,22 @@ impl Screen for Tokens {
         let rows = rows.collect();
         let about = self.list.of(&shown).map(|token| {
             format!(
-                "Created by {}. Permissions: {}",
+                "Made by {}. May use: {}",
                 token.creator,
-                token.scopes.join(", ")
+                scopes(&token.scopes)
             )
         });
-        self.list
-            .draw(frame, table, theme, &columns, rows, "No tokens.");
+        self.list.draw(
+            frame,
+            table,
+            theme,
+            &columns,
+            rows,
+            "No tokens. Press n to make one.",
+        );
         if let Some(about) = about {
             let line = theme.span(clean(&about), Tone::Muted);
-            Text::new(vec![line.into()]).draw(frame, below, theme);
+            Text::new(vec![Line::default(), line.into()]).draw(frame, below, theme);
         }
     }
 }

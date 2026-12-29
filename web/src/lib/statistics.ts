@@ -14,7 +14,7 @@ export const periods = [
 
 export const categoryNames: Record<string, string> = {
   ...detectorNames,
-  access: 'IPs and regions',
+  access: 'IPs and countries',
   limit: 'Size limits',
   rate: 'Rate limits',
   login: 'Login protection',
@@ -27,6 +27,23 @@ const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
 /** Numbers for tiles and axes: `9,876`, and `1.2M`. */
 export const short = (value: number) =>
   value < 10_000 ? formatNumber(value) : compact.format(value);
+
+/** Part of a whole: `79%`, `0.04%`. */
+export function share(part: number, whole: number): string {
+  if (!whole || !part) return '0%';
+  const percent = (part / whole) * 100;
+  if (percent < 0.01) return '<0.01%';
+  return `${percent.toLocaleString('en-GB', { maximumSignificantDigits: percent < 1 ? 1 : percent < 99.5 ? 2 : 3 })}%`;
+}
+
+const region = new Intl.DisplayNames('en', { type: 'region' });
+export function countryName(code: string): string {
+  try {
+    return region.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
 
 export function milliseconds(value: number | undefined): string {
   if (value === undefined) return '-';
@@ -76,7 +93,16 @@ export function toCsv({ series }: Statistics): string {
   return [head, ...rows].map((row) => row.join(',') + '\r\n').join('');
 }
 
-type EventFilter = { category?: string; rule?: string; client?: string; app?: string; hours?: number };
+type EventFilter = {
+  category?: string;
+  rule?: string;
+  client?: string;
+  country?: string;
+  /** `blocked` or `flagged`. */
+  action?: string;
+  app?: string;
+  hours?: number;
+};
 
 /** Leads to the events of a filter. The part after `#` is not sent to any server or log. */
 export function eventsPath(filter: EventFilter): string {

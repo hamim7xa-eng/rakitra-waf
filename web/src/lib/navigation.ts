@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Activity from "@lucide/svelte/icons/activity";
 import AppWindow from "@lucide/svelte/icons/app-window";
-import Braces from "@lucide/svelte/icons/braces";
 import House from "@lucide/svelte/icons/house";
 import Server from "@lucide/svelte/icons/server";
 import Settings from "@lucide/svelte/icons/settings";
@@ -72,7 +71,7 @@ export const navigation: Section[] = [
       },
       {
         path: "/activity/false-positive",
-        label: "False positives",
+        label: "Blocked by mistake?",
         scope: "events:read",
         load: () => import("../pages/false-positive.svelte"),
       },
@@ -102,34 +101,34 @@ export const navigation: Section[] = [
         load: () => import("../pages/rules.svelte"),
       },
       {
-        path: "/protection/packages",
-        label: "CRS, patches, and feeds",
-        scope: "config:read",
-        load: () => import("../pages/packages.svelte"),
-      },
-      {
         path: "/protection/access",
-        label: "IPs and regions",
+        label: "IPs and countries",
         scope: "access:read",
         load: () => import("../pages/access.svelte"),
       },
       {
-        path: "/protection/replay",
-        label: "Replay",
-        scope: "replay",
-        load: () => import("../pages/replay.svelte"),
+        path: "/protection/api",
+        label: "API protection",
+        scope: "config:read",
+        load: () => import("../pages/api-schema.svelte"),
       },
       {
         path: "/protection/readiness",
-        label: "Blocking readiness",
+        label: "Ready to block?",
         scope: "apps:read",
         load: () => import("../pages/readiness.svelte"),
       },
       {
-        path: "/protection/suggestions",
-        label: "AI suggestions",
+        path: "/protection/replay",
+        label: "Try a change",
+        scope: "replay",
+        load: () => import("../pages/replay.svelte"),
+      },
+      {
+        path: "/protection/packages",
+        label: "Rule packages",
         scope: "config:read",
-        load: () => import("../pages/suggestions.svelte"),
+        load: () => import("../pages/packages.svelte"),
       },
     ],
     detail: {
@@ -140,38 +139,25 @@ export const navigation: Section[] = [
     },
   },
   {
-    path: "/api-schema",
-    label: "API",
-    icon: Braces,
-    pages: [
-      {
-        path: "/api-schema",
-        label: "API",
-        scope: "apps:read",
-        load: () => import("../pages/api-schema.svelte"),
-      },
-    ],
-  },
-  {
     path: "/server",
     label: "Server",
     icon: Server,
     pages: [
       {
         path: "/server",
-        label: "Doctor",
+        label: "Security check",
         scope: "doctor:read",
         load: () => import("../pages/doctor.svelte"),
       },
       {
         path: "/server/cluster",
-        label: "Cluster",
+        label: "Servers",
         scope: "config:read",
         load: () => import("../pages/cluster.svelte"),
       },
       {
         path: "/server/metrics",
-        label: "Metrics",
+        label: "Monitoring",
         scope: "config:write",
         load: () => import("../pages/metrics.svelte"),
       },
@@ -213,9 +199,15 @@ export const navigation: Section[] = [
       },
       {
         path: "/settings/notifications",
-        label: "Notifications and SIEM",
+        label: "Notifications",
         scope: "config:write",
         load: () => import("../pages/notifications.svelte"),
+      },
+      {
+        path: "/settings/advisor",
+        label: "AI Advisor",
+        scope: "config:write",
+        load: () => import("../pages/advisor.svelte"),
       },
       {
         path: "/settings/data",

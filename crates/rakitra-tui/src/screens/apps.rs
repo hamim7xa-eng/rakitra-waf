@@ -39,22 +39,18 @@ pub fn state(app: &App) -> &str {
 pub fn mode_form(name: String, mode: &str) -> FormWindow {
     let form = Form::default()
         .choice(
-            "Mode",
-            "Turning protection off needs a reason and a time limit.",
+            "Attacks",
+            "Turning protection off needs a reason, and ends by itself.",
             MODES,
             mode,
         )
         .text("Reason", "Only for turning off.", "")
-        .text(
-            "For",
-            "E.g. 2h. After that the previous mode returns by itself.",
-            "",
-        );
-    FormWindow::new(format!("Mode {name}"), form, move |form, cx| {
-        let mode = form.get("Mode");
+        .text("Turn back on after", "E.g. 2h. Only for turning off.", "");
+    FormWindow::new(format!("Protection of {name}"), form, move |form, cx| {
+        let mode = form.get("Attacks");
         let duration = if mode == "off" {
             form.needs("Reason")?;
-            Some(hours(&form.needs("For")?)?)
+            Some(hours(&form.needs("Turn back on after")?)?)
         } else {
             None
         };
@@ -96,7 +92,7 @@ pub fn removal(name: String) -> Review {
             accept_loosening: step.accept_loosening,
         };
         let mut outcome = Outcome::from(client.remove_app(&name, &request).await?);
-        let text = "Visitors of this application are refused from the moment it is deleted.";
+        let text = "Visitors cannot open this application through this server anymore.";
         outcome.warnings.insert(0, text.into());
         Ok(outcome)
     })
@@ -108,12 +104,16 @@ impl Screen for Apps {
         "Applications".into()
     }
 
+    fn about(&self) -> &'static str {
+        "The websites and APIs that Rakitra WAF protects."
+    }
+
     fn keys(&self) -> Keys {
         vec![
             ("Enter", "open"),
-            ("n", "new"),
-            ("m", "mode"),
-            ("t", "test"),
+            ("n", "add"),
+            ("m", "protection"),
+            ("t", "is it working?"),
             ("d", "delete"),
             ("/", "search"),
         ]
@@ -165,14 +165,18 @@ impl Screen for Apps {
             frame.render_widget(line, area);
             return;
         }
-        let columns = [
+        // Next to an open application there is less room.
+        let wide = area.width >= 70;
+        let mut columns = vec![
             ("NAME", Constraint::Fill(2)),
             ("DOMAIN", Constraint::Fill(4)),
-            ("STATUS", Constraint::Length(12)),
-            ("UPSTREAM", Constraint::Length(8)),
-            ("REQ/S", Constraint::Length(7)),
-            ("BLOCKED", Constraint::Length(9)),
+            ("PROTECTION", Constraint::Length(10)),
+            ("SERVERS", Constraint::Length(10)),
+            ("BLOCKED 24H", Constraint::Length(11)),
         ];
+        if wide {
+            columns.insert(4, ("REQ/S", Constraint::Length(7)));
+        }
         let apps = self.apps.value.iter().flatten();
         let rows = apps.map(|app| {
             let healthy = app.upstreams.iter().filter(|upstream| upstream.healthy);
@@ -180,17 +184,25 @@ impl Screen for Apps {
                 0 | 1 => String::new(),
                 count => format!(" +{}", count - 1),
             };
+            let (up, all) = (healthy.count(), app.upstreams.len());
+            let servers = match all - up {
+                0 => theme.span(format!("● {up} up"), Tone::Good),
+                _ => theme.span(format!("✕ {up} of {all}"), Tone::Bad),
+            };
             let domain = app.domains.first().map_or("", |domain| domain);
-            vec![
+            let mut row = vec![
                 span(app.name.clone()),
                 span(format!("{domain}{more}")),
                 theme.badge(state(app)),
-                span(format!("{}/{}", healthy.count(), app.upstreams.len())),
-                span(format!("{:>7}", rate(app.requests_per_second))),
-                span(format!("{:>9}", number(app.blocked))),
-            ]
+                servers,
+                span(format!("{:>11}", number(app.blocked))),
+            ];
+            if wide {
+                row.insert(4, span(format!("{:>7}", rate(app.requests_per_second))));
+            }
+            row
         });
-        let empty = "No applications yet. Press n to add the first one.";
+        let empty = "No applications yet. Press n to add the first one. It takes a few minutes.";
         self.list
             .draw(frame, area, theme, &columns, rows.collect(), empty);
     }
@@ -242,7 +254,7 @@ pub fn check_lines(theme: Theme, check: &AppCheck) -> Vec<Line<'static>> {
                 "ℹ",
                 Tone::Note,
                 format!(
-                    "{}. Make sure this is this server's public address",
+                    "{}. Make sure that this is the public address of this server",
                     item.addresses.join(", ")
                 ),
             ),
@@ -250,14 +262,14 @@ pub fn check_lines(theme: Theme, check: &AppCheck) -> Vec<Line<'static>> {
         let text = format!(" DNS {}: {}", clean(&item.domain), clean(&found));
         lines.push(vec![theme.span(symbol, tone), span(text)].into());
     }
-    lines.push(request_line(theme, "Visit", &check.visit));
+    lines.push(request_line(theme, "Front page", &check.visit));
     lines.push(request_line(theme, "Sample attack", &check.attack));
     lines
 }
 
 impl Screen for Check {
     fn title(&self) -> String {
-        format!("Tes {}", self.name)
+        format!("Is {} working?", self.name)
     }
 
     fn keys(&self) -> Keys {

@@ -73,6 +73,9 @@ pub struct Filter {
     /// Client IP address
     #[arg(long)]
     client: Option<String>,
+    /// Country of the client, two letters, e.g. ID
+    #[arg(long)]
+    country: Option<String>,
     #[arg(long)]
     action: Option<ActionName>,
 }
@@ -90,6 +93,7 @@ impl Filter {
             rule: self.rule.clone(),
             category: self.category.clone(),
             client: self.client.clone(),
+            country: self.country.clone(),
             action: self.action.map(|action| {
                 match action {
                     ActionName::Blocked => "blocked",

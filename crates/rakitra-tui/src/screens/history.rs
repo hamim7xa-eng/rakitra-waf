@@ -24,7 +24,7 @@ pub struct History {
 }
 
 fn rollback(version: i64) -> Review {
-    let title = format!("Restore version {version}");
+    let title = format!("Go back to version {version}");
     Review::new(
         title,
         version.to_string(),
@@ -41,16 +41,21 @@ fn rollback(version: i64) -> Review {
 
 impl Screen for History {
     fn title(&self) -> String {
-        "Configuration history".into()
+        "Configuration".into()
+    }
+
+    fn about(&self) -> &'static str {
+        "All settings of this server are in one file. Every change, also one made elsewhere, \
+         becomes a new version. You can always go back."
     }
 
     fn keys(&self) -> Keys {
         vec![
-            ("Enter", "changes"),
-            ("b", "restore"),
-            ("e", "edit YAML"),
-            ("i", "apply file"),
-            ("r", "reload"),
+            ("Enter", "what changed"),
+            ("b", "go back to it"),
+            ("e", "edit as text"),
+            ("i", "use a file"),
+            ("r", "load file again"),
             ("/", "search"),
         ]
     }
@@ -91,10 +96,14 @@ impl Screen for History {
             (KeyCode::Char('i'), _) => {
                 let form = Form::default()
                     .text("File", "A complete configuration in YAML.", "")
-                    .text("Note", "Why you changed it. Shown in the history.", "");
-                cx.push(FormWindow::new("Apply file", form, |form, cx| {
+                    .text(
+                        "Why",
+                        "Shown in the history. It helps to find this version later.",
+                        "",
+                    );
+                cx.push(FormWindow::new("Use a file", form, |form, cx| {
                     let yaml = read(&form.needs("File")?)?;
-                    cx.push(apply(yaml, form.get("Note")));
+                    cx.push(apply(yaml, form.get("Why")));
                     Ok(())
                 }));
             }
@@ -104,7 +113,7 @@ impl Screen for History {
                     cx.push(VersionView::new(version.id, before));
                 }
             }
-            (KeyCode::Char('b'), Some(0)) => cx.say(Tone::Muted, "This version is already active."),
+            (KeyCode::Char('b'), Some(0)) => cx.say(Tone::Muted, "This version is in use already."),
             (KeyCode::Char('b'), Some(index)) => {
                 if let Some(version) = versions.get(index) {
                     cx.push(rollback(version.id));
@@ -122,13 +131,13 @@ impl Screen for History {
             return;
         };
         let columns = [
-            ("VERSION", Constraint::Length(12)),
+            ("VERSION", Constraint::Length(13)),
             ("TIME UTC", Constraint::Length(11)),
-            ("BY", Constraint::Fill(1)),
-            ("NOTE", Constraint::Fill(3)),
+            ("WHO", Constraint::Fill(1)),
+            ("WHY", Constraint::Fill(3)),
         ];
         let rows = versions.iter().enumerate().map(|(index, version)| {
-            let active = if index == 0 { " ● active" } else { "" };
+            let active = if index == 0 { " ● in use" } else { "" };
             vec![
                 span(format!("{}{active}", version.id)),
                 span(moment(version.time)),
@@ -176,14 +185,14 @@ impl VersionView {
             (Some(before), false) => {
                 let diff = similar::TextDiff::from_lines(before.as_str(), &detail.yaml);
                 let diff = diff.unified_diff().to_string();
-                let empty = "The YAML does not differ from the previous version.";
+                let empty = "This is the same as the version before it.";
                 colored(if diff.is_empty() { empty } else { &diff }, theme)
             }
             _ => lines(&detail.yaml),
         };
         if !detail.exceptions.is_empty() {
             all.push(Line::default());
-            let title = "Exceptions active at that time";
+            let title = "Exceptions at that time";
             all.push(theme.span(title, Tone::Muted).into());
             all.extend(detail.exceptions.iter().map(|line| Line::from(clean(line))));
         }
@@ -201,13 +210,13 @@ impl Screen for VersionView {
             (
                 "Tab",
                 if self.whole {
-                    "changes only"
+                    "what changed"
                 } else {
-                    "full YAML"
+                    "whole file"
                 },
             ),
             ("x", "export"),
-            ("b", "restore"),
+            ("b", "go back to it"),
             ("Esc", "back"),
         ]
     }

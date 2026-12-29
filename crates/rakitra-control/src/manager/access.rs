@@ -225,7 +225,7 @@ impl Manager {
         let impact = self.compare(Comparison {
             before: Snapshot::compile_with(config, &now_active)?,
             after: Snapshot::compile_with(config, &wanted)?,
-            app,
+            apps: app.into_iter().collect(),
             since: now() - RECENT,
             limit: 20_000,
         });

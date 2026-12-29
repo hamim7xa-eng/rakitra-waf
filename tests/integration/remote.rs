@@ -164,7 +164,7 @@ fn a_person_logs_in_with_a_code() {
     assert_eq!(changed["actor"], "ana@shop.test", "{changed}");
     assert_eq!(changed["interface"], "cli");
     let tty = visitor.terminal("tui --server");
-    tty.sees("● Online").sees("ana@shop.test(admin)");
+    tty.sees("● Online").sees("ana@shop.test (admin)");
     drop(tty);
 
     let output = visitor.run(&[], &["logout", &visitor.url]);
@@ -180,7 +180,7 @@ fn a_person_logs_in_with_a_code() {
         "wrong or already used code",
     );
     assert!(!tty.text().contains(PASSWORD));
-    tty.press(&format!("\u{15}{}\r", code(1)), "ana@shop.test(admin)");
+    tty.press(&format!("\u{15}{}\r", code(1)), "ana@shop.test (admin)");
     tty.press("2", "shop.test");
     // And again when the session is ended on the server.
     waf.ask(&["user", "reset", "ana@shop.test"]);

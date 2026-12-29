@@ -17,11 +17,19 @@ export type RuleSettings = Omit<Required<Schemas['RuleConfig']>, 'when' | 'uploa
   upload: Required<Schemas['UploadConfig']> | null;
 };
 
-export const actionNames: Record<Schemas['RuleAction'], string> = {
-  score: 'Add score',
-  block: 'Block immediately',
-  allow: 'Allow',
+/** What a rule does, which is not the mode of an application. */
+export const ruleModes: Record<Mode, string> = {
+  block: 'Block',
+  detect: 'Only record',
+  off: 'Off',
 };
+
+export const actionText = ({ action, score }: { action: Schemas['RuleAction']; score: number }) =>
+  ({
+    score: `Adds ${score} to the score`,
+    block: 'Blocks right away',
+    allow: 'Skips the rules after it',
+  })[action];
 
 export const detectorNames: Record<Schemas['DetectorName'], string> = {
   command_injection: 'Command injection',
@@ -40,19 +48,37 @@ export const detectorNames: Record<Schemas['DetectorName'], string> = {
   xxe: 'XXE',
 };
 
+/** What each detector stops, for people who do not know its name. */
+export const detectorAbout: Record<Schemas['DetectorName'], string> = {
+  command_injection: 'Stops commands that would run on your server.',
+  crlf: 'Stops line breaks that add false headers to an answer.',
+  data_leak: 'Finds keys and passwords in the answers of your application.',
+  error_leak: 'Finds error details in answers that help attackers.',
+  ldap_injection: 'Stops commands for a user directory, such as Active Directory.',
+  malformed_body: 'Finds data that breaks its own format, which can hide an attack.',
+  path_traversal: 'Stops attempts to read files outside your website.',
+  sql_injection: 'Stops commands that would read or change your database.',
+  ssrf: 'Stops attempts to reach your internal network through your application.',
+  upload: 'Stops uploads of files that could run on your server.',
+  webshell: 'Stops programs that take over a server.',
+  xpath_injection: 'Stops commands for data that is stored as XML.',
+  xss: 'Stops scripts that would run in the browser of your visitors.',
+  xxe: 'Stops XML that reads files of your server.',
+};
+
 export const fieldNames: Record<string, string> = {
-  path: 'Path',
-  args: 'All parameters',
-  'param:': 'Named parameter',
-  query: 'Query',
-  body: 'Body',
-  'header:': 'Header',
-  'cookie:': 'Cookie',
-  filename: 'File name',
+  path: 'Page address',
+  args: 'Any parameter',
+  'param:': 'Parameter named',
+  query: 'Whole query',
+  body: 'Whole body',
+  'header:': 'Header named',
+  'cookie:': 'Cookie named',
+  filename: 'Name of an uploaded file',
   method: 'Method',
-  ip: 'IP',
-  country: 'Country',
-  asn: 'ASN',
+  ip: 'IP of the visitor',
+  country: 'Country of the visitor',
+  asn: 'Network (ASN) of the visitor',
 };
 
 export const operatorNames = {
@@ -64,8 +90,8 @@ export const operatorNames = {
   'not starts_with': 'does not start with',
   ends_with: 'ends with',
   'not ends_with': 'does not end with',
-  regex: 'matches regex',
-  'not regex': 'does not match regex',
+  regex: 'matches the pattern (regex)',
+  'not regex': 'does not match the pattern (regex)',
   in: 'is one of',
   'not in': 'is not one of',
   greater_than: 'is greater than',
@@ -196,3 +222,68 @@ export async function modeChange(id: string, mode: Mode) {
   };
   return { send, plan: await send({ dry_run: true, accept_loosening: false }) };
 }
+
+const fieldText = ({ field, name }: Row) =>
+  field.endsWith(':')
+    ? `the “${name}” ${{ 'param:': 'parameter', 'header:': 'header', 'cookie:': 'cookie' }[field]}`
+    : {
+        path: 'the page address',
+        args: 'any parameter',
+        query: 'the query',
+        body: 'the body',
+        filename: 'the name of an uploaded file',
+        method: 'the method',
+        ip: 'the IP of the visitor',
+        country: 'the country of the visitor',
+        asn: 'the network of the visitor',
+      }[field];
+
+/** `the page address starts with “/admin”`. Nothing when it is too complex, or not complete. */
+export function conditionText(when: Condition | null): string | undefined {
+  const rows = toRows(when);
+  if (!rows?.list.length) return undefined;
+  const parts: string[] = [];
+  for (const row of rows.list) {
+    const incomplete = (needsValue(row) && !row.value.trim()) || (row.field.endsWith(':') && !row.name);
+    if (incomplete) return undefined;
+    const value = needsValue(row) ? ` “${row.value}”` : '';
+    parts.push(`${fieldText(row)} ${operatorNames[row.operator]}${value}`);
+  }
+  return parts.join(rows.any ? ', or ' : ', and ');
+}
+
+type Example = { title: string; name: string; when: Condition };
+const admin = { field: 'path', starts_with: '/admin' };
+/** To start a rule from. All of them block right away once the rule blocks. */
+export const ruleExamples: Example[] = [
+  {
+    title: 'Close a page',
+    name: 'Close the old login page',
+    when: { field: 'path', starts_with: '/old-login' },
+  },
+  {
+    title: 'Admin pages only from the office',
+    name: 'Admin pages only from the office',
+    when: { all: [admin, { not: { field: 'ip', in: ['203.0.113.0/24'] } }] },
+  },
+  {
+    title: 'Admin pages only from one country',
+    name: 'Admin pages only from Indonesia',
+    when: { all: [admin, { not: { field: 'country', in: ['ID'] } }] },
+  },
+  {
+    title: 'Refuse a program by its name',
+    name: 'Refuse scanners',
+    when: { field: 'header:user-agent', contains: 'sqlmap', ignore_case: true },
+  },
+  {
+    title: 'Allow only letters in one parameter',
+    name: 'Letters only in “format”',
+    when: {
+      all: [
+        { field: 'path', equals: '/report' },
+        { field: 'param:format', regex: '[^a-z]' },
+      ],
+    },
+  },
+];

@@ -2,12 +2,12 @@
 <!-- Adds an application with the settings of another one. -->
 <script lang="ts">
   import { api, ask, message, type Schemas } from '$lib/api/client';
-  import { noExtras, type Settings } from '$lib/apps';
+  import { cleanDomain, noExtras, type Settings } from '$lib/apps';
   import Review, { type Send } from '$lib/components/review.svelte';
   import Button from '$lib/components/ui/button.svelte';
   import Dialog from '$lib/components/ui/dialog.svelte';
   import Field from '$lib/components/ui/field.svelte';
-  import Lines from '$lib/components/ui/lines.svelte';
+  import Tags from '$lib/components/ui/tags.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import { router } from '$lib/router.svelte';
 
@@ -68,25 +68,33 @@
 {:else}
   <Dialog title="Duplicate {base.name}" {onclose}>
     <form onsubmit={preview} class="space-y-4">
+      <p class="text-muted-foreground">
+        Makes a new application with the same settings. Only what you fill in here is different. Rules
+        that apply only to {base.name} are not copied.
+      </p>
+      <Tags
+        label="Domain"
+        hint="What visitors of the new application type in their browser."
+        required
+        placeholder="blog.example.com"
+        clean={cleanDomain}
+        bind:value={domains}
+      />
+      <Tags
+        label="Address of the application"
+        hint="Where it really runs, for example 127.0.0.1:3000."
+        required
+        placeholder="127.0.0.1:3000"
+        bind:value={upstreams}
+      />
       <Field
-        label="Name"
-        hint="Lowercase letters, numbers, and hyphens. Cannot be changed later."
+        label="Name in this panel"
+        hint="Lowercase letters, numbers, and hyphens. It cannot be changed later."
         required
         maxlength={63}
         autocomplete="off"
         bind:value={name}
       />
-      <Lines label="Domain" required placeholder="shop.example.com" bind:value={domains} />
-      <Lines
-        label="Upstream"
-        hint="Your application's address: host:port, http://host, or https://host. One per line."
-        required
-        placeholder="127.0.0.1:3000"
-        bind:value={upstreams}
-      />
-      <p class="text-muted-foreground">
-        Other settings are copied from {base.name}. Rules that apply only to {base.name} are not copied.
-      </p>
       {#if error}
         <Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>
       {/if}

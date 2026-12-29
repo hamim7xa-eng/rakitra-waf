@@ -10,7 +10,7 @@
   const data = new Resource(() => ask(api.GET('/api/v1/data')));
 </script>
 
-<Title text="Data and privacy" about="How long data is kept, what is recorded, and what is masked." />
+<Title text="Data and privacy" about="What this server remembers about visitors, how long, and what it hides. Nothing is sent to the makers of Rakitra WAF." />
 <Load resource={data}>
   {#snippet children(overview)}
     <DataForm {overview} refresh={data.refresh} />

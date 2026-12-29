@@ -21,6 +21,8 @@ pub struct EventQuery {
     /// Kind of rule, as in the statistics.
     pub category: Option<String>,
     pub client: Option<String>,
+    /// Two letters, for example `ID`.
+    pub country: Option<String>,
     /// `blocked` or `flagged`.
     pub action: Option<String>,
     pub since_hours: Option<u32>,
@@ -377,6 +379,8 @@ impl std::fmt::Debug for CertificateUpload {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct AppOptions {
     pub profiles: Vec<ProfileInfo>,
+    /// Names that people know, each with the profile that fits.
+    pub technologies: Vec<TechnologyInfo>,
     /// Whether the proxy listens for HTTP, which automatic certificates need.
     pub http: bool,
     /// Whether the proxy listens for HTTPS.
@@ -391,6 +395,17 @@ pub struct ProfileInfo {
     pub title: String,
     /// Names of the rules it adds.
     pub rules: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct TechnologyInfo {
+    pub id: String,
+    pub title: String,
+    /// Other names to find it by, separated by spaces.
+    pub also: String,
+    pub profile: Profile,
+    /// Worth showing before anybody searches.
+    pub popular: bool,
 }
 
 /// Asks whether an upstream answers, connecting with the settings of an application.
@@ -409,6 +424,9 @@ pub struct UpstreamAnswer {
     pub milliseconds: Option<u64>,
     /// Why it does not work, or may not.
     pub problem: Option<String>,
+    /// The id of what the application seems to be built with. A guess.
+    #[serde(default)]
+    pub technology: Option<String>,
 }
 
 /// Whether visitors reach an application, and are protected.
@@ -799,41 +817,6 @@ pub struct NodeStatus {
     pub seen: Option<i64>,
     pub version: String,
     pub problem: String,
-}
-
-/// Rules that a language model proposes. None of them has an effect.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
-#[serde(default)]
-pub struct Suggestions {
-    pub enabled: bool,
-    /// `claude` or `local`.
-    pub provider: String,
-    pub model: String,
-    pub items: Vec<Suggestion>,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
-#[serde(default)]
-pub struct Suggestion {
-    pub id: u64,
-    /// The rule as it would be added: in detect mode.
-    #[schema(value_type = Object)]
-    pub rule: Value,
-    /// Why the model proposes it. Written by the model, so it may be wrong.
-    pub reason: String,
-    /// What it would have done to recorded requests if it blocked.
-    pub replay: Option<Replay>,
-    /// Whether it may be approved.
-    pub passed: bool,
-    /// Why it may not.
-    pub problem: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(default)]
-pub struct SuggestionRequest {
-    /// Only look at requests of this application.
-    pub app: Option<String>,
 }
 
 #[cfg(test)]

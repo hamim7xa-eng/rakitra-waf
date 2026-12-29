@@ -1,15 +1,22 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- W11 -->
 <script lang="ts">
-  import { modeNames, type Extras, type Mode, type Settings } from '$lib/apps';
-  import Card from '$lib/components/ui/card.svelte';
-  import Check from '$lib/components/ui/check.svelte';
+  import Bot from '@lucide/svelte/icons/bot';
+  import Hourglass from '@lucide/svelte/icons/hourglass';
+  import Repeat from '@lucide/svelte/icons/repeat';
+  import ScanEye from '@lucide/svelte/icons/scan-eye';
+  import Shuffle from '@lucide/svelte/icons/shuffle';
+  import type { Extras, Settings } from '$lib/apps';
+  import ModeChoice from '$lib/components/mode-choice.svelte';
+  import Amount from '$lib/components/ui/amount.svelte';
+  import Choice from '$lib/components/ui/choice.svelte';
   import Field from '$lib/components/ui/field.svelte';
-  import Lines from '$lib/components/ui/lines.svelte';
+  import Methods from '$lib/components/ui/methods.svelte';
+  import Section from '$lib/components/ui/section.svelte';
+  import Switch from '$lib/components/ui/switch.svelte';
 
   type Props = { settings: Settings; extras: Extras };
   let { settings = $bindable(), extras = $bindable() }: Props = $props();
-  const modes = Object.entries(modeNames) as [Mode, string][];
 
   const challenge = (on: boolean) =>
     (settings.challenge = on
@@ -49,199 +56,239 @@
     (settings.dynamic = on ? { path: '/*', html: true, js: false } : null);
 </script>
 
-{#snippet mode(value: Mode, set: (mode: Mode) => void)}
-  <Field label="Mode">
-    {#snippet control(id)}
-      <select {id} class="field" bind:value={() => value, set}>
-        {#each modes as [option, label] (option)}<option value={option}>{label}</option>{/each}
-      </select>
-    {/snippet}
-  </Field>
+{#snippet pick(
+  label: string,
+  hint: string,
+  options: [string, string][],
+  value: string,
+  set: (value: string) => void,
+)}
+  <div>
+    <p class="mb-1 font-semibold" aria-hidden="true">{label}</p>
+    <div class="flex">
+      <Choice
+        {label}
+        options={options.map(([value, label]) => ({ value, label }))}
+        bind:value={() => value, set}
+      />
+    </div>
+    <p class="mt-1 text-muted-foreground">{hint}</p>
+  </div>
 {/snippet}
 
-<div class="grid items-start gap-4 lg:grid-cols-2">
-  <Card class="space-y-4">
-    <h2 class="text-section-title font-semibold">Challenge</h2>
-    <Check
-      label="Proof of work"
-      hint="The browser is asked to do a short calculation. Clients without JavaScript do not pass."
-      checked={!!settings.challenge}
-      onchange={challenge}
-    />
-    {#if settings.challenge}
-      {@render mode(settings.challenge.mode, (value) => {
-        if (settings.challenge) settings.challenge.mode = value;
-      })}
-      <Field label="When">
-        {#snippet control(id)}
-          {#if settings.challenge}
-            <select {id} class="field" bind:value={settings.challenge.when}>
-              <option value="suspicious">When suspicious</option>
-              <option value="always">Always</option>
-            </select>
-          {/if}
-        {/snippet}
-      </Field>
-      <Field label="Difficulty">
-        {#snippet control(id)}
-          {#if settings.challenge}
-            <select {id} class="field" bind:value={settings.challenge.difficulty}>
-              <option value="low">Light</option>
-              <option value="medium">Medium</option>
-              <option value="high">Heavy</option>
-            </select>
-          {/if}
-        {/snippet}
-      </Field>
-      <Field label="Path" required bind:value={settings.challenge.path} />
+<Section
+  icon={Bot}
+  title="Browser check"
+  about="The visitor's browser solves a short calculation before it may continue. People hardly notice it. Programs without JavaScript do not get through."
+>
+  {#snippet action()}
+    <Switch bare label="Browser check" checked={!!settings.challenge} onchange={challenge} />
+  {/snippet}
+  {#if settings.challenge}
+    <ModeChoice bind:value={settings.challenge.mode} />
+    {@render pick(
+      'Who is checked',
+      settings.challenge.when === 'always'
+        ? 'Every visitor, once per period. Also stops search engines and apps.'
+        : 'Only visitors that a rule, a limit, or their behavior made suspicious.',
+      [
+        ['suspicious', 'Suspicious visitors'],
+        ['always', 'Everyone'],
+      ],
+      settings.challenge.when,
+      (value) => {
+        if (settings.challenge) settings.challenge.when = value as 'suspicious' | 'always';
+      },
+    )}
+    {@render pick(
+      'Difficulty',
+      'Harder costs bots more, but old phones take longer too.',
+      [
+        ['low', 'Light'],
+        ['medium', 'Medium'],
+        ['high', 'Heavy'],
+      ],
+      settings.challenge.difficulty,
+      (value) => {
+        if (settings.challenge) settings.challenge.difficulty = value as 'low' | 'medium' | 'high';
+      },
+    )}
+    <div class="grid gap-4 sm:grid-cols-2">
       <Field
-        label="Valid for (seconds)"
-        type="number"
-        min="1"
+        label="Page"
+        hint="/* means every page."
+        required
+        bind:value={settings.challenge.path}
+      />
+      <Amount
+        label="Do not ask again for"
+        kind="time"
         bind:value={settings.challenge.valid_seconds}
       />
-      <Check
-        label="Use CAPTCHA"
-        hint="If the provider cannot be reached, proof of work takes its place."
-        checked={!!settings.challenge.captcha}
-        onchange={captcha}
-      />
-      {#if settings.challenge.captcha}
-        <Field label="Provider">
-          {#snippet control(id)}
-            {#if settings.challenge?.captcha}
-              <select {id} class="field" bind:value={settings.challenge.captcha.provider}>
-                <option value="turnstile">Turnstile</option>
-                <option value="hcaptcha">hCaptcha</option>
-                <option value="recaptcha">reCAPTCHA</option>
-              </select>
-            {/if}
-          {/snippet}
-        </Field>
-        <Field label="Site key" required bind:value={settings.challenge.captcha.site_key} />
+    </div>
+    <Switch
+      label="Use a CAPTCHA instead"
+      hint="From another company, with an account of your own. If it cannot be reached, the calculation takes its place."
+      checked={!!settings.challenge.captcha}
+      onchange={captcha}
+    />
+    {#if settings.challenge.captcha}
+      {@render pick(
+        'Provider',
+        'Create a site there first. It gives you the two keys below.',
+        [
+          ['turnstile', 'Turnstile'],
+          ['hcaptcha', 'hCaptcha'],
+          ['recaptcha', 'reCAPTCHA'],
+        ],
+        settings.challenge.captcha.provider,
+        (value) => {
+          if (settings.challenge?.captcha)
+            settings.challenge.captcha.provider = value as 'turnstile' | 'hcaptcha' | 'recaptcha';
+        },
+      )}
+      <div class="grid gap-4 sm:grid-cols-2">
+        <Field
+          label="Site key"
+          hint="Visitors can see this one."
+          required
+          bind:value={settings.challenge.captcha.site_key}
+        />
         <Field
           label="Secret key"
           type="password"
           autocomplete="off"
           hint={settings.challenge.captcha.secret_file
             ? 'Already saved. Fill in to replace it.'
-            : 'Not set yet.'}
+            : 'Stored on the server and never shown again.'}
           bind:value={
             () => extras.secrets.captcha_secret ?? '',
             (value) => (extras.secrets.captcha_secret = value || null)
           }
         />
-      {/if}
+      </div>
     {/if}
-  </Card>
+  {/if}
+</Section>
 
-  <Card class="space-y-4">
-    <h2 class="text-section-title font-semibold">Behavior detection</h2>
-    <Check
-      label="Watch for scanning and error spikes"
-      checked={!!settings.behavior}
-      onchange={behavior}
-    />
-    {#if settings.behavior}
-      {@render mode(settings.behavior.mode, (value) => {
-        if (settings.behavior) settings.behavior.mode = value;
-      })}
+<Section
+  icon={ScanEye}
+  title="Suspicious behavior"
+  about="Recognizes visitors who cause many errors, such as scanners that try hundreds of addresses that do not exist."
+>
+  {#snippet action()}
+    <Switch bare label="Suspicious behavior" checked={!!settings.behavior} onchange={behavior} />
+  {/snippet}
+  {#if settings.behavior}
+    <ModeChoice bind:value={settings.behavior.mode} />
+    <div class="grid gap-4 sm:grid-cols-2">
       <Field
-        label="Maximum 404 responses"
-        hint="0 means they are not counted."
+        label="Pages that do not exist (404)"
+        hint="How many one address may ask for. 0 does not count them."
         type="number"
         min="0"
+        required
         bind:value={settings.behavior.not_found}
       />
       <Field
-        label="Maximum other error responses"
+        label="Other errors"
+        hint="How many one address may cause. 0 does not count them."
         type="number"
         min="0"
+        required
         bind:value={settings.behavior.errors}
       />
-      <Field label="Within (seconds)" type="number" min="1" bind:value={settings.behavior.seconds} />
-      <Field
-        label="Held for (seconds)"
-        type="number"
-        min="1"
-        bind:value={settings.behavior.block_seconds}
-      />
-      <Field label="Action">
-        {#snippet control(id)}
-          {#if settings.behavior}
-            <select {id} class="field" bind:value={settings.behavior.action}>
-              <option value="block">Refuse</option>
-              <option value="challenge">Challenge</option>
-            </select>
-          {/if}
-        {/snippet}
-      </Field>
-    {/if}
-  </Card>
+      <Amount label="Within" kind="time" bind:value={settings.behavior.seconds} />
+      <Amount label="Stop the visitor for" kind="time" bind:value={settings.behavior.block_seconds} />
+    </div>
+    {@render pick(
+      'What happens then',
+      settings.behavior.action === 'challenge'
+        ? 'The visitor has to pass the browser check.'
+        : 'All requests from that address are refused.',
+      [
+        ['block', 'Refuse'],
+        ['challenge', 'Check the browser'],
+      ],
+      settings.behavior.action,
+      (value) => {
+        if (settings.behavior) settings.behavior.action = value as 'block' | 'challenge';
+      },
+    )}
+  {/if}
+</Section>
 
-  <Card class="space-y-4">
-    <h2 class="text-section-title font-semibold">Waiting room</h2>
-    <Check
-      label="Limit active visitors"
-      hint="Applies when the application is in Protect mode."
-      checked={!!settings.waiting_room}
-      onchange={room}
-    />
-    {#if settings.waiting_room}
+<Section
+  icon={Hourglass}
+  title="Waiting room"
+  about="Lets in a limited number of visitors at once and shows the others a queue. For sales and other busy moments. Only works in Protect mode."
+>
+  {#snippet action()}
+    <Switch bare label="Waiting room" checked={!!settings.waiting_room} onchange={room} />
+  {/snippet}
+  {#if settings.waiting_room}
+    <div class="grid gap-4 sm:grid-cols-2">
       <Field
-        label="Maximum active visitors"
+        label="Visitors at the same time"
         type="number"
         min="1"
+        required
         bind:value={settings.waiting_room.max_visitors}
       />
-      <Field
-        label="Free a slot after idle time (seconds)"
-        type="number"
-        min="1"
+      <Amount
+        label="Give up a place after"
+        hint="Without any request from that visitor."
+        kind="time"
         bind:value={settings.waiting_room.session_seconds}
       />
-    {/if}
-  </Card>
+    </div>
+  {/if}
+</Section>
 
-  <Card class="space-y-4">
-    <h2 class="text-section-title font-semibold">Anti-replay</h2>
-    <Check
-      label="One-time tokens"
-      hint="⚠ Try it in Detect mode first. Pages that send many requests at once may be rejected."
-      checked={!!settings.anti_replay}
-      onchange={replay}
-    />
-    {#if settings.anti_replay}
-      {@render mode(settings.anti_replay.mode, (value) => {
-        if (settings.anti_replay) settings.anti_replay.mode = value;
-      })}
-      <Field label="Path" required bind:value={settings.anti_replay.path} />
-      <Lines label="Method" bind:value={settings.anti_replay.methods} />
+<Section
+  icon={Repeat}
+  title="One-time requests"
+  about="A request works only once, so someone who copies it cannot send it again. For payments and similar forms. Start in Detect mode: pages that send many requests at once may be refused."
+>
+  {#snippet action()}
+    <Switch bare label="One-time requests" checked={!!settings.anti_replay} onchange={replay} />
+  {/snippet}
+  {#if settings.anti_replay}
+    <ModeChoice bind:value={settings.anti_replay.mode} />
+    <div class="grid gap-4 sm:grid-cols-2">
       <Field
-        label="Token lifetime (seconds)"
-        type="number"
-        min="1"
-        bind:value={settings.anti_replay.valid_seconds}
+        label="Page"
+        hint="For example /pay."
+        required
+        bind:value={settings.anti_replay.path}
       />
-    {/if}
-  </Card>
+      <Amount label="Valid for" kind="time" bind:value={settings.anti_replay.valid_seconds} />
+    </div>
+    <Methods bind:value={settings.anti_replay.methods} />
+  {/if}
+</Section>
 
-  <Card class="space-y-4">
-    <h2 class="text-section-title font-semibold">Dynamic protection</h2>
-    <Check
-      label="Serve pages in a different form on every visit"
-      hint="Makes scraping harder. Search engines will not be able to read the pages either."
-      checked={!!settings.dynamic}
-      onchange={dynamic}
+<Section
+  icon={Shuffle}
+  title="Changing pages"
+  about="Serves pages in a different form on every visit, which makes copying them harder. Search engines cannot read them either, so do not use it for pages that people should find."
+>
+  {#snippet action()}
+    <Switch bare label="Changing pages" checked={!!settings.dynamic} onchange={dynamic} />
+  {/snippet}
+  {#if settings.dynamic}
+    <Field
+      label="Page"
+      hint="/* means every page."
+      required
+      class="max-w-md"
+      bind:value={settings.dynamic.path}
     />
-    {#if settings.dynamic}
-      <Field label="Path" required bind:value={settings.dynamic.path} />
-      <Check label="HTML" bind:checked={settings.dynamic.html} />
-      <Check
-        label="JavaScript"
-        hint="For classic scripts only. Module scripts will break."
-        bind:checked={settings.dynamic.js}
-      />
-    {/if}
-  </Card>
-</div>
+    <Switch label="Change the HTML" bind:checked={settings.dynamic.html} />
+    <Switch
+      label="Change the JavaScript"
+      hint="Only for classic scripts. Module scripts stop working."
+      bind:checked={settings.dynamic.js}
+    />
+  {/if}
+</Section>

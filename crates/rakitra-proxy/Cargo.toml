@@ -25,7 +25,6 @@ instant-acme.workspace = true
 ipnet.workspace = true
 maxminddb.workspace = true
 openssl.workspace = true
-openssl-probe.workspace = true
 pingora.workspace = true
 rakitra-api.workspace = true
 rakitra-bot.workspace = true

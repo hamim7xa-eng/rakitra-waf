@@ -4,7 +4,7 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import App from '../src/App.svelte';
 import { router } from '../src/lib/router.svelte';
 import { serve } from './server';
-import { statistics } from './statistics-fixtures';
+import { audience, statistics } from './statistics-fixtures';
 
 beforeAll(() => {
   // jsdom does not have these.
@@ -15,6 +15,12 @@ beforeAll(() => {
     this.open = false;
     this.dispatchEvent(new Event('close'));
   };
+  vi.stubGlobal(
+    'EventSource',
+    class {
+      close() {}
+    },
+  );
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }));
 });
 
@@ -32,7 +38,7 @@ const press = async (name: string) =>
 test('logs in with a password and a code, and returns to the page', async () => {
   let loggedIn = false;
   let ended = false;
-  const viewer = { name: 'v@shop.test', role: 'viewer', scopes: ['apps:read'], recovery_codes: 9 };
+  const viewer = { name: 'v@shop.test', role: 'viewer', scopes: ['apps:read'], apps: [], recovery_codes: 9 };
   const sent = serve({
     'GET /auth/me': () => (loggedIn ? { body: viewer } : refused),
     'GET /auth/setup': { body: { needed: false } },
@@ -48,7 +54,7 @@ test('logs in with a password and a code, and returns to the page', async () => 
   });
   router.go('/apps');
   render(App);
-  await type('Email', 'v@shop.test');
+  await type('Work email', 'v@shop.test');
   await type('Password', 'horse battery staple');
   await press('Sign in');
   await type('6-digit code', '000000');
@@ -56,7 +62,7 @@ test('logs in with a password and a code, and returns to the page', async () => 
   expect((await screen.findByRole('alert')).textContent).toContain('Wrong or already');
   await type('6-digit code', '123456');
   await press('Verify');
-  expect(await screen.findByText(/No applications yet/)).toBeTruthy();
+  expect(await screen.findByText(/Protect your first application/)).toBeTruthy();
   expect(sent).toContainEqual({
     method: 'POST',
     path: '/auth/verify',
@@ -64,6 +70,7 @@ test('logs in with a password and a code, and returns to the page', async () => 
   });
 
   // A viewer does not see what only administrators may do.
+  expect(screen.queryByRole('link', { name: 'Server' })).toBeNull();
   await fireEvent.click(screen.getAllByRole('link', { name: 'Settings' })[0]!);
   expect(await screen.findByRole('link', { name: 'My account' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Users' })).toBeNull();
@@ -80,7 +87,7 @@ test('creates the first account', async () => {
   serve({
     'GET /auth/me': () =>
       created
-        ? { body: { name: 'a@shop.test', role: 'admin', scopes: [], recovery_codes: 1 } }
+        ? { body: { name: 'a@shop.test', role: 'admin', scopes: [], apps: [], recovery_codes: 1 } }
         : refused,
     'GET /auth/setup': { body: { needed: true } },
     'POST /auth/invitation': { body: { email: null, name: null, role: 'admin', expires: 1 } },
@@ -94,21 +101,29 @@ test('creates the first account', async () => {
     'GET /readiness': { body: [] },
     'GET /apps': { body: [] },
     'GET /statistics': { body: statistics },
+    'GET /statistics/audience': { body: audience },
+    'POST /events/search': { body: [] },
   });
   render(App);
-  await type('Token setup', 'token');
-  await press('Next');
+  await type('Setup token', 'token');
+  await press('Continue');
   await type('Name', 'Ana');
   await type('Email', 'a@shop.test');
   await type('Password', 'horse battery staple');
   await type('Repeat password', 'horse battery stapler');
-  await press('Next');
+  await press('Continue');
   expect((await screen.findByRole('alert')).textContent).toContain('do not match');
   await type('Repeat password', 'horse battery staple');
-  await press('Next');
+  await press('Continue');
   expect(await screen.findByText('SECRETKEY')).toBeTruthy();
+  // A mistake in the email can still be corrected.
+  await press('Back');
+  expect((await screen.findByLabelText<HTMLInputElement>('Email')).value).toBe('a@shop.test');
+  await type('Password', 'horse battery staple');
+  await type('Repeat password', 'horse battery staple');
+  await press('Continue');
   await type('6-digit code', '123456');
-  await press('Next');
+  await press('Create account');
   expect(await screen.findByText('aaaa-bbbb')).toBeTruthy();
   // The codes are not shown again, so they have to be saved first.
   const open: HTMLButtonElement = screen.getByRole('button', { name: 'Open the panel' });

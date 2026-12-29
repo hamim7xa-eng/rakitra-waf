@@ -3,19 +3,27 @@
   import Brand from '$lib/components/brand.svelte';
   import { findPage, navigation } from '$lib/navigation';
   import { router } from '$lib/router.svelte';
+  import { session } from '$lib/session.svelte';
   import { cn } from '$lib/utils';
 
   let { onnavigate }: { onnavigate?: () => void } = $props();
+  /** Someone may not be able to open the first page of a menu, or any of them. */
+  const sections = $derived(
+    navigation.flatMap((section) => {
+      const first = section.pages.find((page) => !page.scope || session.can(page.scope));
+      return first ? [{ section, path: first.path }] : [];
+    }),
+  );
   const current = $derived(findPage(router.path).section);
 </script>
 
 <Brand class="px-3 py-4" />
 <nav aria-label="Main menu">
   <ul class="space-y-1">
-    {#each navigation as section (section.label)}
+    {#each sections as { section, path } (section.label)}
       <li>
         <a
-          href={section.path}
+          href={path}
           aria-current={current === section ? 'page' : undefined}
           onclick={(event) => {
             router.follow(event);

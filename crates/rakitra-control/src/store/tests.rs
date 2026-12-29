@@ -95,7 +95,13 @@ fn entry(time: i64, client: &str, rule: &str) -> NewEntry {
 async fn add(store: &Store, entries: Vec<NewEntry>) {
     let nothing = super::Used::default();
     store
-        .add(entries, HashMap::new(), HashMap::new(), nothing)
+        .add(
+            entries,
+            HashMap::new(),
+            HashMap::new(),
+            HashMap::new(),
+            nothing,
+        )
         .await
         .unwrap();
 }
@@ -148,7 +154,7 @@ async fn stays_below_the_size_limit() {
     // Recordings go first, and the newest stay.
     assert_eq!(usage.events, 1000);
     assert!(usage.requests > 0);
-    let newest = store.recordings(None, 0, i64::MAX, 1).await.unwrap();
+    let newest = store.recordings(&[], 0, i64::MAX, 1).await.unwrap();
     assert_eq!(newest[0].id, 1000);
 }
 
@@ -336,6 +342,7 @@ async fn upgrades_an_older_database() {
         "DROP TABLE users; DROP TABLE recovery_codes; DROP TABLE invitations;
          DROP TABLE sessions; DROP TABLE tokens; DROP TABLE audit; DROP TABLE pauses;
          DROP TABLE access_entries; DROP TABLE statistics;
+         DROP TABLE breakdowns; DROP TABLE sketches; DROP TABLE advice; DROP TABLE advice_days;
          PRAGMA user_version = 1",
     )
     .execute(&store.pool)
@@ -345,6 +352,34 @@ async fn upgrades_an_older_database() {
     let store = directory.open().await;
     assert!(!store.has_users().await.unwrap());
     assert_eq!(store.usage().await.unwrap().events, 1);
+}
+
+/// People from before keep every application.
+#[tokio::test]
+async fn people_of_an_older_database_keep_all_applications() {
+    // About the SQLite file.
+    if std::env::var_os("RAKITRA_WAF_TEST_POSTGRES").is_some() {
+        return;
+    }
+    let directory = Directory::new();
+    let store = directory.open().await;
+    sqlx::raw_sql(
+        "ALTER TABLE users DROP COLUMN apps; ALTER TABLE invitations DROP COLUMN apps;
+         DROP TABLE advice; DROP TABLE advice_days;
+         INSERT INTO invitations (hash, email, role, expires)
+         VALUES (x'01', 'old@shop.test', 'viewer', 9000000000000);
+         PRAGMA user_version = 6",
+    )
+    .execute(&store.pool)
+    .await
+    .unwrap();
+    store.close().await;
+    let store = directory.open().await;
+    let apps: String = sqlx::query_scalar("SELECT apps FROM invitations")
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    assert_eq!(apps, "[]");
 }
 
 #[tokio::test]
@@ -358,6 +393,7 @@ async fn statistics_add_up_and_forget_what_is_old() {
         found: refused,
         inspection: Duration::from_micros(100),
         total: Some(Duration::from_millis(10)),
+        visitor: rakitra_proxy::Visitor::default(),
     };
     let mut tally = Tally::default();
     tally.add(&finished(false));
@@ -460,4 +496,150 @@ async fn ranks_events_once_per_category() {
         store.events(&filter).await.unwrap().len()
     };
     assert_eq!((find(false).await, find(true).await), (2, 2));
+
+    for (country, count) in [("ID", 1), ("SG", 0)] {
+        let filter = EventFilter {
+            country: Some(country.into()),
+            limit: 10,
+            ..EventFilter::default()
+        };
+        assert_eq!(store.events(&filter).await.unwrap().len(), count);
+    }
+}
+
+#[tokio::test]
+async fn counts_who_visits_by_hour() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let seen = |client: &str, country, refused| {
+        audience::Seen::new(&rakitra_proxy::Finished {
+            app: "shop",
+            status: Some(if refused { 403 } else { 200 }),
+            refused,
+            found: refused,
+            inspection: Duration::ZERO,
+            total: None,
+            visitor: rakitra_proxy::Visitor {
+                client: client.parse().ok(),
+                country,
+                host: "shop.test",
+                path: b"/products",
+                user_agent: b"curl/8.9",
+                referrer: b"https://news.test/a",
+            },
+        })
+    };
+    let mut breakdown = Breakdown::default();
+    breakdown.add(seen("192.0.2.1", Some("ID"), false));
+    breakdown.add(seen("192.0.2.1", Some("ID"), true));
+    breakdown.add(seen("192.0.2.2", None, false));
+    let time = now();
+    let mut change = store.pool.begin().await.unwrap();
+    for time in [time, time, time - 40 * DAY] {
+        audience::add(&mut change, time, "shop", &breakdown)
+            .await
+            .unwrap();
+    }
+    change.commit().await.unwrap();
+    store.clean(&storage(1024)).await.unwrap();
+
+    let slice = |apps: Option<&str>| Slice {
+        apps: apps.map(str::to_owned),
+        since: 0,
+        until: i64::MAX,
+    };
+    let found = store.audience(&slice(None)).await.unwrap();
+    assert_eq!((found.addresses, found.visitors), (2, 2));
+    let names = |list: &[rakitra_client::Counted]| {
+        let list = list.iter();
+        list.map(|item| (item.name.clone(), item.requests, item.blocked))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(&found.countries),
+        [("ID".into(), 4, 2), (String::new(), 2, 0)]
+    );
+    assert_eq!(
+        names(&found.statuses),
+        [("200".into(), 4, 0), ("403".into(), 2, 2)]
+    );
+    assert_eq!(names(&found.referrers), [("news.test".into(), 4, 0)]);
+    assert_eq!(
+        (&found.pages[0].path[..], found.pages[0].requests),
+        ("/products", 4)
+    );
+    let other = store.audience(&slice(Some(r#"["blog"]"#))).await.unwrap();
+    assert!(other.countries.is_empty() && other.addresses == 0);
+}
+
+#[tokio::test]
+async fn compares_an_event_with_similar_ones() {
+    let directory = Directory::new();
+    let store = directory.open().await;
+    let time = 100 * DAY;
+    let ordinary = |time, client: &str, app: &str| NewEntry {
+        event: None,
+        app: app.into(),
+        ..entry(time, client, "")
+    };
+    add(
+        &store,
+        vec![
+            entry(time, "a", "sqli-001"),
+            entry(time + 1, "a", "sqli-001"),
+            entry(time + DAY, "b", "sqli-001"),
+            // Another rule of a visitor in the group, and of one that is not in it.
+            entry(time, "b", "xss-001"),
+            entry(time, "c", "xss-001"),
+            // Too old.
+            entry(time - 9 * DAY, "d", "sqli-001"),
+            ordinary(time, "a", "shop"),
+            ordinary(time, "a", "blog"),
+            ordinary(time, "c", "shop"),
+        ],
+    )
+    .await;
+    let key = GroupKey {
+        app: "shop".into(),
+        method: "POST".into(),
+        place: place("/products/12/ulasan"),
+        rule: "sqli-001".into(),
+        location: "body:content".into(),
+    };
+    let since = time - DAY;
+    let mut wanted = Similar {
+        events: 3,
+        visitors: 2,
+        days: 2,
+        first: Some(time),
+        last: Some(time + DAY),
+        others: 1,
+        ordinary: 1,
+        verdict: None,
+    };
+    assert_eq!(store.similar(&key, since).await.unwrap(), wanted);
+    let event = store.event("RKT-a").await.unwrap().unwrap();
+    store.judge(&event, "mistake", "ana").await.unwrap();
+    wanted.verdict = Some("mistake".into());
+    assert_eq!(store.similar(&key, since).await.unwrap(), wanted);
+    let nothing = GroupKey {
+        rule: "other".into(),
+        ..key
+    };
+    assert_eq!(
+        store.similar(&nothing, since).await.unwrap(),
+        Similar::default()
+    );
+
+    let visits = store.visitor("b", &[], since).await.unwrap();
+    let rules = vec![("sqli-001".into(), 1), ("xss-001".into(), 1)];
+    assert_eq!((visits.events, visits.blocked), (2, 2));
+    assert_eq!(visits.rules, rules);
+    let ordinary = async |apps: &[String]| {
+        let visits = store.visitor("a", apps, since).await.unwrap();
+        (visits.events, visits.ordinary)
+    };
+    assert_eq!(ordinary(&[]).await, (2, 2));
+    assert_eq!(ordinary(&["shop".into()]).await, (2, 1));
+    assert_eq!(ordinary(&["blog".into()]).await, (0, 1));
 }

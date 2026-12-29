@@ -26,8 +26,13 @@
   }
 </script>
 
-<Button variant="outline" disabled={busy} aria-label={`Send a test to ${label}`} onclick={send}>
-  {busy ? 'Sending…' : 'Send test'}
+<Button
+  variant="outline"
+  disabled={busy}
+  aria-label={`Send a test message to ${label}`}
+  onclick={send}
+>
+  {busy ? 'Sending…' : 'Send a test message'}
 </Button>
 {#if done}<Notice kind="success" class="mt-2">{done}</Notice>{/if}
 {#if error}<Notice kind="danger" class="mt-2">{error}</Notice>{/if}

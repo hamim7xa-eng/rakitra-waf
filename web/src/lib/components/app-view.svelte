@@ -1,12 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import Flag from '@lucide/svelte/icons/flag';
+  import Route from '@lucide/svelte/icons/route';
   import { api, ask, message, type Schemas } from '$lib/api/client';
-  import { certificateText, healthy, noExtras, type Settings } from '$lib/apps';
+  import { certificateText, healthy, noExtras, rate, type Settings } from '$lib/apps';
   import { badge } from '$lib/badges';
   import AppBlock from '$lib/components/app-block.svelte';
   import AppApi from '$lib/components/app-api.svelte';
   import AppBot from '$lib/components/app-bot.svelte';
   import AppGate from '$lib/components/app-gate.svelte';
+  import AppIcon from '$lib/components/app-icon.svelte';
+  import AppNav from '$lib/components/app-nav.svelte';
+  import AppRoute from '$lib/components/app-route.svelte';
   import AppLimits from '$lib/components/app-limits.svelte';
   import AppCheck from '$lib/components/app-check.svelte';
   import AppDetection from '$lib/components/app-detection.svelte';
@@ -22,33 +29,18 @@
   import Field from '$lib/components/ui/field.svelte';
   import Load from '$lib/components/ui/load.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
-  import Title from '$lib/components/ui/title.svelte';
+  import Section from '$lib/components/ui/section.svelte';
   import { formatNumber, formatTime } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
   import { router } from '$lib/router.svelte';
   import { session } from '$lib/session.svelte';
-  import { cn } from '$lib/utils';
+  import { eventsPath } from '$lib/statistics';
 
   let { name, tab }: { name: string; tab: string } = $props();
   const base = $derived(`/apps/${encodeURIComponent(name)}`);
   const params = $derived({ path: { name } });
   const mayRead = $derived(session.can('config:read'));
   const mayWrite = $derived(session.can('config:write'));
-  const tabs = $derived([
-    ['', 'Overview'],
-    ...(mayRead
-      ? [
-          ['proxy', 'Proxy'],
-          ['tls', 'TLS'],
-          ['detection', 'Detection'],
-          ['limits', 'Limits'],
-          ['bot', 'Bot'],
-          ['access', 'Access'],
-          ['api', 'API'],
-          ['blocking', 'Block page'],
-        ]
-      : []),
-  ]);
 
   const apps = new Resource(() => ask(api.GET('/api/v1/apps')));
   const app = $derived(apps.data?.find((item) => item.name === name));
@@ -148,35 +140,53 @@
   }
 </script>
 
+{#snippet fact(label: string, value: string, bad = false)}
+  <div class="min-w-0 px-5 py-4">
+    <dt class="text-muted-foreground">{label}</dt>
+    <dd class={['mt-0.5 text-section-title font-semibold tabular-nums', bad && 'text-danger']}>
+      {value}
+    </dd>
+  </div>
+{/snippet}
+
 <a href="/apps" class="link" onclick={router.follow}>All applications</a>
-<Title text={name} about={app?.domains.join(', ')}>
-  {#if app}
-    <span class="self-center">
-      <Badge name={healthy(app) === 0 ? 'offline' : badge(app.mode)} />
-    </span>
-  {/if}
+<div class="mt-3 mb-6 flex flex-wrap items-center gap-4">
+  <AppIcon {name} />
+  <div class="min-w-0 flex-1 basis-64">
+    <div class="flex flex-wrap items-center gap-3">
+      <h1 class="text-page-title font-semibold wrap-anywhere">{name}</h1>
+      {#if app}<Badge name={healthy(app) === 0 ? 'offline' : badge(app.mode)} />{/if}
+    </div>
+    <ul class="flex flex-wrap gap-x-4">
+      {#each app?.domains ?? [] as domain (domain)}
+        <li class="wrap-anywhere">
+          {#if domain.includes('*')}
+            <span class="text-muted-foreground">{domain}</span>
+          {:else}
+            <a
+              href="{app?.certificate ? 'https' : 'http'}://{domain}"
+              target="_blank"
+              rel="noreferrer"
+              class="inline-flex items-center gap-1 text-muted-foreground hover:text-brand hover:underline"
+            >
+              {domain}<ExternalLink class="size-3.5" aria-hidden="true" />
+              <span class="sr-only">(opens in a new tab)</span>
+            </a>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </div>
   {#if mayWrite && detail}
-    <Button variant="outline" onclick={() => (copying = true)}>Duplicate</Button>
-    <Button variant="outline" onclick={() => (removing = true)}>Delete</Button>
+    <div class="flex gap-2">
+      <Button variant="outline" onclick={() => (copying = true)}>Duplicate</Button>
+      <Button variant="outline" class="text-danger" onclick={() => (removing = true)}>Delete</Button>
+    </div>
   {/if}
-</Title>
-<nav aria-label="Application sections" class="mb-4 overflow-x-auto border-b">
-  <ul class="flex gap-6">
-    {#each tabs as [path, label] (path)}
-      <li>
-        <a
-          href={path ? `${base}/${path}` : base}
-          onclick={router.follow}
-          aria-current={tab === path ? 'page' : undefined}
-          class={cn(
-            'block border-b-2 border-transparent py-2 whitespace-nowrap hover:text-brand',
-            tab === path && 'border-brand font-semibold text-brand',
-          )}>{label}</a
-        >
-      </li>
-    {/each}
-  </ul>
-</nav>
+</div>
+<div class="grid items-start gap-6 max-xl:grid-cols-1 xl:grid-cols-[12rem_minmax(0,1fr)]">
+<AppNav {base} {tab} all={mayRead} />
+<div class="min-w-0">
 {#if done}<Notice kind="success" class="mb-4">{done}</Notice>{/if}
 {#if error && !(changed && tab)}<Notice kind="danger" class="mb-4">{error}</Notice>{/if}
 
@@ -187,67 +197,92 @@
         <p>This application does not exist.</p>
       {:else}
         <div class="space-y-4">
-          {#key `${app.mode} ${app.paused_until}`}<AppMode {app} ondone={finish} />{/key}
-          {#if mayWrite}<AppCheck {name} />{/if}
-          <Card>
-            <h2 class="mb-3 text-section-title font-semibold">Status</h2>
-            <dl class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <dt class="text-muted-foreground">Healthy upstreams</dt>
-                <dd>
-                  {healthy(app)}/{app.upstreams.length}
-                  {#each app.upstreams.filter((item) => !item.healthy) as item (item.address)}
-                    <br /><span class="font-mono text-xs/4 text-danger">✕ {item.address}</span>
-                  {/each}
-                </dd>
-              </div>
-              <div>
-                <dt class="text-muted-foreground">Certificate</dt>
-                <dd>{certificateText(app)}</dd>
-              </div>
+          <Card class="p-0">
+            <dl class="grid grid-cols-2 lg:grid-cols-4 lg:divide-x">
+              {@render fact('Requests now', `${formatNumber(rate(app.requests_per_second))}/s`)}
+              {@render fact('Blocked, 24 hours', formatNumber(app.blocked))}
+              {@render fact(
+                'Servers online',
+                `${healthy(app)} of ${app.upstreams.length}`,
+                healthy(app) < app.upstreams.length,
+              )}
+              {@render fact('Certificate', certificateText(app), !!app.certificate?.error)}
             </dl>
           </Card>
-          <Card>
-            <h2 class="mb-3 text-section-title font-semibold">Ready to block?</h2>
-            {#if readiness.error}
-              <p class="text-danger">{readiness.error}</p>
-            {:else if app.mode === 'off'}
-              <p class="text-muted-foreground">Protection is off, so nothing is being observed.</p>
-            {:else if advice.length === 0}
-              <p class="text-muted-foreground">No rules are in record-only mode.</p>
-            {:else}
-              <ul class="space-y-2">
-                {#each advice as item (item.rule)}
-                  <li>
-                    <Badge name={badge(item.state)} />
-                    {item.name}: {item.why} ({formatNumber(item.requests)} request)
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </Card>
+          {#each app.upstreams.filter((item) => !item.healthy) as item (item.address)}
+            <Notice kind="danger">
+              <span class="font-mono text-xs/4 wrap-anywhere">{item.address}</span> does not respond. Check
+              that your application is running and that this server can reach it.
+            </Notice>
+          {/each}
+          {#key `${app.mode} ${app.paused_until}`}<AppMode {app} ondone={finish} />{/key}
+          {#if mayWrite}<AppCheck {name} />{/if}
+          <div class="grid items-start gap-4 lg:grid-cols-2">
+            <Section icon={Route} title="The way of a request">
+              <AppRoute
+                domains={app.domains}
+                upstreams={app.upstreams.map((item) => item.address)}
+                https={!!app.certificate}
+                mode={app.mode}
+                behind={!!detail?.settings.client_ip?.trusted_proxies?.length}
+              />
+            </Section>
+            <Section
+              icon={CircleCheck}
+              title="Ready to block?"
+              about="Rules that only record, and whether they are safe to block with."
+            >
+              {#if readiness.error}
+                <p class="text-danger">{readiness.error}</p>
+              {:else if app.mode === 'off'}
+                <p class="text-muted-foreground">Protection is off, so nothing is being observed.</p>
+              {:else if advice.length === 0}
+                <p class="text-muted-foreground">No rules are in record-only mode.</p>
+              {:else}
+                <ul class="space-y-3">
+                  {#each advice as item (item.rule)}
+                    <li>
+                      <div class="flex flex-wrap items-center gap-x-2">
+                        <span class="font-semibold">{item.name}</span>
+                        <Badge name={badge(item.state)} />
+                      </div>
+                      <p class="text-muted-foreground">
+                        {item.why}
+                      </p>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </Section>
+          </div>
           {#if session.can('events:read')}
-            <Card>
-              <h2 class="mb-3 text-section-title font-semibold">Latest events</h2>
-              {#await ask(api.POST( '/api/v1/events/search', { body: { app: name, rule: null, category: null, client: null, action: null, since_hours: null, after: null, limit: 10 } }, ))}
+            <Section icon={Flag} title="Latest events" about="Requests that a rule matched.">
+              {#snippet action()}
+                <a href={eventsPath({ app: name })} class="link" onclick={router.follow}>View all</a>
+              {/snippet}
+              {#await ask(api.POST( '/api/v1/events/search', { body: { app: name, rule: null, category: null, client: null, country: null, action: null, since_hours: null, after: null, limit: 10 } }, ))}
                 <p role="status" class="text-muted-foreground">Loading…</p>
               {:then events}
                 {#if events.length === 0}
-                  <p class="text-muted-foreground">None yet.</p>
+                  <p class="text-muted-foreground">
+                    Nothing yet. Use "Test now" above to send a harmless sample attack.
+                  </p>
                 {/if}
-                <ul class="space-y-2">
+                <ul class="divide-y">
                   {#each events as event (event.id)}
-                    <li class="wrap-anywhere">
+                    <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0">
                       <Badge name={badge(event.action)} />
-                      {formatTime(event.time)}
-                      <span class="font-mono text-xs/4">{event.method} {event.path}</span>
+                      <span class="min-w-0 flex-1 basis-40 truncate font-mono text-xs/4" title={event.path}
+                        >{event.method} {event.path}</span
+                      >
+                      <span class="text-xs/4 text-muted-foreground">{formatTime(event.time)}</span>
                     </li>
                   {/each}
                 </ul>
               {:catch problem}
                 <p class="text-danger">{message(problem)}</p>
               {/await}
-            </Card>
+            </Section>
           {/if}
         </div>
       {/if}
@@ -270,7 +305,7 @@
         {:else if tab === 'access'}
           <AppGate bind:settings={draft} bind:extras />
         {:else if tab === 'api'}
-          <AppApi bind:settings={draft} {name} />
+          <AppApi bind:settings={draft} />
         {:else if tab === 'blocking'}
           <AppBlock bind:settings={draft} bind:extras />
         {:else}
@@ -281,12 +316,21 @@
     {#if !mayWrite}
       <p class="mt-4 text-muted-foreground">Changing settings requires the Admin role.</p>
     {:else if changed}
-      <Card class="sticky bottom-0 mt-4 space-y-3 p-4">
+      <Card class="sticky bottom-3 mt-4 space-y-3 border-brand p-4 shadow-lg">
+        <p>
+          <strong>You have changes that are not applied yet.</strong>
+          <span class="text-muted-foreground">You can look at other sections first. They are kept.</span>
+        </p>
         {#if error}
           <Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>
         {/if}
         <div class="flex flex-wrap items-end gap-3">
-          <Field label="Change note" class="min-w-40 flex-1" bind:value={note} />
+          <Field
+            label="Change note"
+            placeholder="Optional. Why you change this, for the history."
+            class="min-w-40 flex-1"
+            bind:value={note}
+          />
           <Button variant="outline" onclick={reset}>Discard</Button>
           <Button type="submit" disabled={busy}>Review changes</Button>
         </div>
@@ -294,6 +338,8 @@
     {/if}
   </form>
 {/if}
+</div>
+</div>
 
 {#if plan}
   <Review

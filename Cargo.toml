@@ -25,8 +25,6 @@ rakitra-ebpf = { path = "crates/rakitra-ebpf" }
 rakitra-plugin = { path = "crates/rakitra-plugin" }
 rakitra-tui = { path = "crates/rakitra-tui" }
 
-# Official Claude client, for the rule suggestions (EZ-13). `native-tls` is the vendored OpenSSL.
-anthropic = { version = "0.5", default-features = false, features = ["native-tls", "rt-tokio"] }
 anyhow = "1"
 argon2 = "0.6"
 arc-swap = "1.9"

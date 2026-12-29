@@ -2,7 +2,7 @@
 //! The stack of screens, and what is the same everywhere.
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use rakitra_client::{ClientError, Health, Identity, Servers, Target, Url};
+use rakitra_client::{ClientError, Health, Identity, RuleSummary, Servers, Target, Url};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Modifier;
@@ -12,9 +12,9 @@ use ratatui::widgets::{Block, Borders};
 use crate::form::{Form, FormWindow};
 use crate::login::Login;
 use crate::palette::Palette;
-use crate::screens::{SECTIONS, section};
+use crate::screens::{HOME, Place, SECTIONS, section};
 use crate::theme::{Theme, Tone};
-use crate::ui::{Accept, Cx, Effect, Reader, Screen, Slot, clean};
+use crate::ui::{Accept, Cx, Effect, Reader, Screen, Slot, clean, intro};
 
 /// The smallest terminal that everything fits in (UI-08).
 const SMALLEST: (u16, u16) = (80, 24);
@@ -42,6 +42,8 @@ pub struct App {
     health: Slot<Health>,
     /// `None` inside when the server does not know who this is.
     me: Slot<Option<Identity>>,
+    /// For what they are called.
+    rules: Slot<Vec<RuleSummary>>,
     seconds: u32,
     user: String,
 }
@@ -57,12 +59,19 @@ impl App {
             stack: Vec::new(),
             health: Slot::default(),
             me: Slot::default(),
+            rules: Slot::default(),
             seconds: 0,
             user: user.find(|name| !name.is_empty()).unwrap_or("local".into()),
         };
         app.check_health();
-        app.go(0, 0);
+        app.learn_names();
+        app.go(HOME);
         app
+    }
+
+    fn learn_names(&mut self) {
+        self.rules
+            .load(&self.cx, async |client| client.rules().await);
     }
 
     fn check_health(&mut self) {
@@ -91,9 +100,9 @@ impl App {
         }
     }
 
-    fn go(&mut self, index: usize, tab: usize) {
-        self.section = index;
-        self.stack = vec![section(index, tab)];
+    fn go(&mut self, place: Place) {
+        self.section = place.0;
+        self.stack = vec![section(place)];
         self.load();
         self.settle();
     }
@@ -121,8 +130,14 @@ impl App {
             if self.health.error.is_some() {
                 self.health.value = None;
             } else if lost {
+                self.learn_names();
                 self.load();
             }
+        }
+        if self.rules.poll()
+            && let Some(rules) = &self.rules.value
+        {
+            self.cx.titles.learn(rules);
         }
         if self.me.poll() {
             self.ask_to_log_in();
@@ -181,9 +196,9 @@ impl App {
         match key.code {
             KeyCode::Esc if self.stack.len() > 1 => drop(self.stack.pop()),
             _ if overlay => {}
-            KeyCode::Char(digit @ '1'..='7') => {
+            KeyCode::Char(digit @ '1'..='6') => {
                 let index = usize::try_from(u32::from(digit) - u32::from('1'));
-                self.cx.effects.push(Effect::Go(index.unwrap_or(0), 0));
+                self.cx.effects.push(Effect::Go((index.unwrap_or(0), 0)));
             }
             KeyCode::Char('q') => self.outside.push(Outside::Quit),
             KeyCode::Char('?') => self.help(),
@@ -224,21 +239,29 @@ impl App {
         };
         let title = self.top().map(|screen| screen.title()).unwrap_or_default();
         let keys = self.top().map(|screen| screen.keys()).unwrap_or_default();
-        let mut lines = vec![theme.span("This screen", Tone::Muted).into()];
+        let about = self.top().map_or("", |screen| screen.about());
+        let mut lines = Vec::new();
+        if !about.is_empty() {
+            lines.extend([Line::from(about), Line::default()]);
+        }
+        lines.push(theme.span("This screen", Tone::Muted).into());
         lines.extend(keys.into_iter().map(row));
         lines.push(Line::default());
         lines.push(theme.span("Everywhere", Tone::Muted).into());
         let everywhere = [
             (
-                "1-7",
-                "Home, Applications, Activity, Protection, API, Server, Settings",
+                "1-6",
+                "Home, Applications, Activity, Protection, Server, Settings",
             ),
             ("↑↓ / j k", "move between rows"),
             ("Enter", "open"),
             ("Esc", "back"),
             ("Tab", "switch tab"),
             ("/", "search the list"),
-            (":", "command palette, e.g. app shop mode detect"),
+            (
+                ":",
+                "go somewhere or do something, e.g. app shop mode detect",
+            ),
             ("S", "switch server"),
             ("q", "quit"),
         ];
@@ -290,9 +313,10 @@ impl App {
                         while self.stack.len() > 1 && self.top().is_some_and(|top| top.overlay()) {
                             self.stack.pop();
                         }
+                        self.learn_names();
                         self.load();
                     }
-                    Effect::Go(section, tab) => self.go(section, tab),
+                    Effect::Go(place) => self.go(place),
                     Effect::Edit {
                         suffix,
                         text,
@@ -312,13 +336,15 @@ impl App {
                         self.health = Slot::default();
                         self.me = Slot::default();
                         self.check_health();
-                        self.go(0, 0);
+                        self.learn_names();
+                        self.go(HOME);
                     }
                     Effect::LoggedIn(target) => {
                         self.cx.target = target.into();
                         self.me = Slot::default();
                         self.check_health();
                         self.stack.retain(|screen| !screen.is_login());
+                        self.learn_names();
                         self.load();
                     }
                     Effect::Quit => self.outside.push(Outside::Quit),
@@ -339,7 +365,8 @@ impl App {
             frame.render_widget(Line::from(text), area);
             return;
         }
-        let [header, title, content, message, keys] = Layout::vertical([
+        let [header, menu, title, content, message, keys] = Layout::vertical([
+            Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Fill(1),
@@ -348,6 +375,7 @@ impl App {
         ])
         .areas(area);
         self.draw_header(frame, header);
+        self.draw_menu(frame, menu);
         let full = self.stack.iter().filter(|screen| !screen.overlay()).count();
         let titles = self
             .stack
@@ -384,10 +412,14 @@ impl App {
                 .borders(Borders::LEFT)
                 .border_style(theme.border());
             frame.render_widget(border, line);
-            self.stack[full - 2].draw(frame, left, theme);
-            self.stack[full - 1].draw(frame, right, theme);
+            for (screen, area) in self.stack[full - 2..].iter_mut().zip([left, right]) {
+                let area = intro(frame, area, theme, screen.about());
+                screen.draw(frame, area, theme);
+            }
         } else if full > 0 {
-            self.stack[full - 1].draw(frame, content, theme);
+            let screen = &mut self.stack[full - 1];
+            let area = intro(frame, content, theme, screen.about());
+            screen.draw(frame, area, theme);
         }
         for screen in &mut self.stack[full..] {
             screen.draw(frame, content, theme);
@@ -400,43 +432,45 @@ impl App {
         crate::ui::harmless(frame);
     }
 
-    fn draw_header(&self, frame: &mut Frame, area: Rect) {
+    /// `[1 Home]  2 Applications`
+    fn draw_menu(&self, frame: &mut Frame, area: Rect) {
         let theme = self.cx.theme;
-        let mut spans = vec![
-            Span::raw(" RAKITRA ").patch_style(Modifier::BOLD),
-            Span::styled("WAF", theme.heading()),
-            Span::raw(" "),
-        ];
-        let names = area.width >= 110;
+        let mut spans = vec![Span::raw(" ")];
         for (index, name) in SECTIONS.iter().enumerate() {
             let number = index + 1;
-            if index == self.section {
-                let text = format!(" [{number}]{name}");
-                spans.push(Span::styled(text, theme.heading()));
-            } else if names {
-                spans.push(theme.span(format!(" {number} {name}"), Tone::Muted));
+            spans.push(if index == self.section {
+                Span::styled(format!("[{number} {name}]"), theme.heading())
             } else {
-                spans.push(theme.span(format!(" {number}"), Tone::Muted));
-            }
+                theme.span(format!(" {number} {name} "), Tone::Muted)
+            });
         }
         frame.render_widget(Line::from(spans), area);
+    }
+
+    fn draw_header(&self, frame: &mut Frame, area: Rect) {
+        let theme = self.cx.theme;
+        let name = vec![
+            Span::raw(" RAKITRA ").patch_style(Modifier::BOLD),
+            Span::styled("WAF", theme.heading()),
+        ];
+        frame.render_widget(Line::from(name), area);
         let state = match (&self.health.value, &self.health.error) {
             (Some(_), _) => theme.span("● Online", Tone::Good),
             (None, Some(_)) => theme.span("✕ Disconnected", Tone::Bad),
             (None, None) => theme.span("… Connecting", Tone::Muted),
         };
         let user = match (self.cx.target.remote(), &self.me.value) {
-            (None, _) => format!("  {}(admin) ", clean(&self.user)),
+            (None, _) => format!("  {} (admin) ", clean(&self.user)),
             (Some(_), Some(Some(me))) => {
-                let role = me.role.as_ref().map(|role| format!("({role})"));
+                let role = me.role.as_ref().map(|role| format!(" ({role})"));
                 format!("  {}{} ", clean(&me.name), role.unwrap_or_default())
             }
             (Some(remote), _) => format!("  {} ", remote.url),
         };
         let right = Line::from(vec![state, theme.span(user, Tone::Muted)]);
         let width = u16::try_from(right.width()).unwrap_or(area.width);
-        // A long name must not cover the menu.
-        let width = width.min(area.width.saturating_sub(40));
+        // A long name must not cover the name of the program.
+        let width = width.min(area.width.saturating_sub(14));
         let place = Rect {
             x: area.right() - width,
             width,
@@ -571,9 +605,9 @@ mod tests {
     #[test]
     fn every_screen_fits_a_small_terminal_without_colors() {
         with_app(Theme::without_colors(), async |app| {
-            for section in "1234567".chars() {
+            for section in "123456".chars() {
                 press(app, &section.to_string());
-                for _ in 0..5 {
+                for _ in 0..7 {
                     let terminal = draw(app, 80, 24);
                     let buffer = terminal.backend().buffer();
                     let colored = buffer
@@ -583,7 +617,7 @@ mod tests {
                     assert_eq!(colored, None);
                     let text = terminal.backend().to_string();
                     let name = SECTIONS[app.section];
-                    assert!(text.contains(&format!("[{section}]{name}")), "{text}");
+                    assert!(text.contains(&format!("[{section} {name}]")), "{text}");
                     assert!(text.contains("✕ Disconnected"), "{text}");
                     assert!(text.contains("[?] help"), "{text}");
                     press(app, "\t");
@@ -629,7 +663,7 @@ mod tests {
             app.event(&Event::Paste("doctor\n".into()));
             assert!(text(app, 80, 24).contains(": doctor"));
             press(app, "\n");
-            assert_eq!(app.section, 5);
+            assert_eq!(app.section, 4);
         });
     }
 

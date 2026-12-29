@@ -1,11 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- W20 and W23: rule sets such as CRS, virtual patches and threat feeds. -->
 <script lang="ts">
+  import Bandage from '@lucide/svelte/icons/bandage';
+  import Package from '@lucide/svelte/icons/package';
+  import Rss from '@lucide/svelte/icons/rss';
   import { api, ask, message } from '$lib/api/client';
+  import Snippet from '$lib/components/snippet.svelte';
   import Button from '$lib/components/ui/button.svelte';
-  import Card from '$lib/components/ui/card.svelte';
   import Load from '$lib/components/ui/load.svelte';
+  import Notice from '$lib/components/ui/notice.svelte';
+  import Section from '$lib/components/ui/section.svelte';
+  import Title from '$lib/components/ui/title.svelte';
+  import { formatAway, formatExact, formatNumber } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
+  import { ruleModes } from '$lib/rules';
   import { session } from '$lib/session.svelte';
 
   const sets = new Resource(() => ask(api.GET('/api/v1/rule-sets')));
@@ -30,86 +38,186 @@
     change(() =>
       ask(api.POST('/api/v1/feeds/patches/{id}', { params: { path: { id } }, body: { mode } })),
     );
+  const modeText = (mode: string) => ruleModes[mode as keyof typeof ruleModes] ?? mode;
+  const examples = {
+    patches: `feeds:
+  patches:
+    url: "https://feeds.example.com/patch.json"
+    public_key: /etc/rakitra-waf/patch.pem`,
+    threat: `feeds:
+  threat:
+    - { name: botnet, url: "https://feeds.example.com/ip.txt", mode: detect }`,
+    sets: `rule_sets:
+  - { id: crs, path: /etc/rakitra-waf/crs, mode: detect, paranoia: 1 }`,
+  };
 </script>
 
-{#if error}<p role="alert" class="mb-4">{error}</p>{/if}
+{#snippet pill(mode: string)}
+  <span
+    class={[
+      'rounded-full border px-2 text-xs/5 whitespace-nowrap',
+      mode === 'block' ? 'text-success' : 'text-warning',
+    ]}>{modeText(mode)}</span
+  >
+{/snippet}
+{#snippet setup(text: string, example: string)}
+  <p class="mb-3 text-muted-foreground">{text}</p>
+  <Snippet text={example} />
+{/snippet}
 
-<Card class="mb-4">
-  <h2 class="text-section-title font-semibold">Rule sets</h2>
-  <p class="mb-3 text-muted-foreground">
-    OWASP CRS and ModSecurity rules. Added through <code>rule_sets</code> in the configuration.
-  </p>
-  <Load resource={sets}>
-    {#each sets.data ?? [] as item (item.id)}
-      <p class="font-semibold">
-        {item.id}: {item.rules} rules, paranoia {item.paranoia}, mode {item.mode}
-      </p>
-      {#if item.error}<p role="alert">{item.error}</p>{/if}
-      {#if item.skipped.length}
-        <details class="mb-2">
-          <summary>Unused lines: {item.skipped.length}</summary>
-          <ul>
-            {#each item.skipped as line, index (index)}
-              <li>{line.file}:{line.line}: {line.reason}</li>
+<Title
+  text="Rule packages"
+  about="Rules and lists that others keep up to date. All of them are optional, and nothing installs itself."
+/>
+{#if error}<Notice kind="danger" class="mb-4">{error}</Notice>{/if}
+<div class="space-y-4">
+  <Load resource={feeds}>
+    {#snippet children(data)}
+      <Section
+        icon={Bandage}
+        title="Fixes for known holes"
+        about="Close a known hole in software you use, until you can update it. They are also called virtual patches."
+      >
+        {#snippet action()}
+          {#if mayWrite && (data.patch_version || data.patches.length)}
+            <Button variant="outline" disabled={busy} onclick={check}>Check for new fixes</Button>
+          {/if}
+        {/snippet}
+        {#if data.patches.length}
+          <ul class="divide-y">
+            {#each data.patches as patch (patch.id)}
+              <li class="flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
+                <div class="min-w-0 flex-1 basis-64">
+                  <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <strong class="wrap-anywhere">{patch.name}</strong>
+                    {#if patch.applied}{@render pill(patch.applied)}{/if}
+                    {#if patch.changed}<span class="text-info">New version</span>{/if}
+                  </p>
+                  {#if patch.note}<p class="wrap-anywhere text-muted-foreground">{patch.note}</p>{/if}
+                  <p class="font-mono text-xs/5 text-muted-foreground">{patch.id}</p>
+                </div>
+                {#if mayWrite}
+                  {const applied = $derived(patch.applied)}
+                  <div class="flex flex-wrap gap-2">
+                    {#if applied}
+                      <Button variant="ghost" disabled={busy} onclick={() => set(patch.id, null)}>
+                        Remove
+                      </Button>
+                      {#if patch.changed}
+                        <Button variant="outline" disabled={busy} onclick={() => set(patch.id, applied)}>
+                          Update
+                        </Button>
+                      {/if}
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onclick={() => set(patch.id, applied === 'block' ? 'detect' : 'block')}
+                      >
+                        {applied === 'block' ? 'Only record' : 'Start to block'}
+                      </Button>
+                    {:else}
+                      <Button disabled={busy} onclick={() => set(patch.id, 'detect')}>Install</Button>
+                    {/if}
+                  </div>
+                {/if}
+              </li>
             {/each}
           </ul>
-        </details>
-      {/if}
-    {:else}
-      <p class="text-muted-foreground">None yet.</p>
-    {/each}
-  </Load>
-</Card>
-
-<Load resource={feeds}>
-  <Card class="mb-4">
-    <div class="mb-3 flex items-start justify-between gap-4">
-      <div>
-        <h2 class="text-section-title font-semibold">Virtual patch</h2>
-        <p class="text-muted-foreground">
-          Signed package version {feeds.data?.patch_version ?? 0}. Nothing is installed
-          automatically.
-        </p>
-      </div>
-      {#if mayWrite}
-        <Button variant="outline" disabled={busy} onclick={check}>Check packages</Button>
-      {/if}
-    </div>
-    <table class="table">
-      <thead><tr><th>Patch</th><th>State</th><th>Manage</th></tr></thead>
-      <tbody>
-        {#each feeds.data?.patches ?? [] as patch (patch.id)}
-          <tr>
-            <td>{patch.name}<br /><span class="text-muted-foreground">{patch.id}</span></td>
-            <td>{patch.applied ?? 'not installed'}{patch.changed ? ', new version available' : ''}</td>
-            <td class="space-x-2">
-              {#if mayWrite}
-                <Button variant="outline" disabled={busy} onclick={() => set(patch.id, 'detect')}>
-                  Detect
-                </Button>
-                <Button variant="outline" disabled={busy} onclick={() => set(patch.id, 'block')}>
-                  Block
-                </Button>
-                {#if patch.applied}
-                  <Button variant="outline" disabled={busy} onclick={() => set(patch.id, null)}>
-                    Lepas
-                  </Button>
-                {/if}
-              {/if}
-            </td>
-          </tr>
+          <p class="text-muted-foreground">
+            A new fix only records at first. Package version {data.patch_version}, with a checked
+            signature.
+          </p>
         {:else}
-          <tr><td colspan="3">No patches yet.</td></tr>
-        {/each}
-      </tbody>
-    </table>
-  </Card>
-  <Card>
-    <h2 class="mb-3 text-section-title font-semibold">Threat feeds</h2>
-    {#each feeds.data?.threat ?? [] as feed (feed.name)}
-      <p>{feed.name}: {feed.addresses} addresses, mode {feed.mode}</p>
-    {:else}
-      <p class="text-muted-foreground">None yet. Added through <code>feeds.threat</code>.</p>
-    {/each}
-  </Card>
-</Load>
+          <div>
+            {@render setup(
+              'Not used yet. Add the address and the public key of a source you trust to the configuration, and then check for fixes.',
+              examples.patches,
+            )}
+            {#if mayWrite}
+              <Button variant="outline" class="mt-3" disabled={busy} onclick={check}>
+                Check for new fixes
+              </Button>
+            {/if}
+          </div>
+        {/if}
+      </Section>
+      <Section
+        icon={Rss}
+        title="Lists of dangerous IPs"
+        about="IPs that attacked others. They are downloaded again by themselves."
+      >
+        {#if data.threat.length}
+          <ul class="divide-y">
+            {#each data.threat as feed (feed.name)}
+              <li class="flex flex-wrap items-center gap-x-6 gap-y-1 py-3">
+                <p class="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-2">
+                  <strong class="wrap-anywhere">{feed.name}</strong>
+                  {@render pill(feed.mode)}
+                </p>
+                <p>{formatNumber(feed.addresses)} {feed.addresses === 1 ? 'address' : 'addresses'}</p>
+                <p
+                  class="text-muted-foreground"
+                  title={feed.updated ? formatExact(feed.updated * 1000) : undefined}
+                >
+                  {feed.updated ? `Updated ${formatAway(feed.updated * 1000)}` : 'Not downloaded yet'}
+                </p>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <div>
+            {@render setup('Not used yet. Add a list to the configuration.', examples.threat)}
+          </div>
+        {/if}
+      </Section>
+    {/snippet}
+  </Load>
+  <Load resource={sets}>
+    {#snippet children(list)}
+      <Section
+        icon={Package}
+        title="OWASP CRS and ModSecurity rules"
+        about="A large set of public rules. It finds more, but also makes more mistakes, so let it record first."
+      >
+        {#if list.length}
+          <ul class="divide-y">
+            {#each list as item (item.id)}
+              <li class="py-3">
+                <p class="flex flex-wrap items-center gap-2">
+                  <strong class="wrap-anywhere">{item.id}</strong>
+                  {@render pill(item.mode)}
+                </p>
+                <p class="text-muted-foreground">
+                  {formatNumber(item.rules)} rules, strictness (paranoia level) {item.paranoia} of 4
+                </p>
+                {#if item.error}<Notice kind="danger" class="mt-2">{item.error}</Notice>{/if}
+                {#if item.skipped.length}
+                  <details class="mt-2">
+                    <summary class="cursor-pointer">
+                      {formatNumber(item.skipped.length)} lines are not supported and not used
+                    </summary>
+                    <ul class="mt-2 max-h-60 space-y-1 overflow-y-auto">
+                      {#each item.skipped as line, index (index)}
+                        <li class="wrap-anywhere">
+                          <span class="font-mono text-xs/4">{line.file}:{line.line}</span>
+                          {line.reason}
+                        </li>
+                      {/each}
+                    </ul>
+                  </details>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <div>
+            {@render setup(
+              'Not used yet. Download the rules, for example OWASP CRS, and add their folder to the configuration.',
+              examples.sets,
+            )}
+          </div>
+        {/if}
+      </Section>
+    {/snippet}
+  </Load>
+</div>

@@ -1,10 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- The quick test of W19. Nothing is sent to the application. -->
 <script lang="ts">
+  import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import { api, ask, message, type Schemas } from '$lib/api/client';
   import Button from '$lib/components/ui/button.svelte';
-  import Card from '$lib/components/ui/card.svelte';
   import Field from '$lib/components/ui/field.svelte';
+  import Section from '$lib/components/ui/section.svelte';
+  import { placeText } from '$lib/events';
 
   type Props = {
     /** Throws when the rule cannot be read. */
@@ -50,11 +52,11 @@
   };
 </script>
 
-<Card>
-  <h2 class="text-section-title font-semibold">Quick test</h2>
-  <p class="mb-3 text-muted-foreground">
-    Write one request to see whether this rule matches. Nothing is sent to the application.
-  </p>
+<Section
+  icon={FlaskConical}
+  title="Try it on one request"
+  about="Write a request and see whether this rule matches it. Nothing is sent to your application."
+>
   <div class="grid gap-4 sm:grid-cols-[8rem_1fr_12rem]" role="presentation" onkeydown={enter}>
     <Field label="Method">
       {#snippet control(id)}
@@ -65,11 +67,11 @@
         </select>
       {/snippet}
     </Field>
-    <Field label="Path and query" placeholder="/search?q=a" bind:value={target} />
-    <Field label="Client IP" placeholder="optional" bind:value={client} />
+    <Field label="Page address" placeholder="/search?q=a" bind:value={target} />
+    <Field label="IP of the visitor" placeholder="optional" bind:value={client} />
   </div>
   <div class="mt-4 grid gap-4 sm:grid-cols-2">
-    <Field label="Header" hint="One per line, e.g. Content-Type: application/json">
+    <Field label="Headers" hint="One per line, such as Content-Type: application/json">
       {#snippet control(id)}
         <textarea {id} class="field py-2 font-mono text-xs/5" rows="3" bind:value={headers}></textarea>
       {/snippet}
@@ -81,15 +83,15 @@
     </Field>
   </div>
   <div class="mt-4 flex flex-wrap items-center gap-4">
-    <Button variant="outline" disabled={busy} onclick={run}>Run</Button>
+    <Button variant="outline" disabled={busy} onclick={run}>Try it</Button>
     <div role="status" class="min-w-0 flex-1 wrap-anywhere">
       {#if result?.matched}
-        <span class="font-semibold text-success">✓ Matches</span>
-        {#if result.location}in <span class="font-mono text-xs/4">{result.location}</span>{/if}
+        <span class="font-semibold text-success">✓ This rule matches</span>
+        {#if result.location}in {placeText(result.location)}{/if}
       {:else if result}
-        <span class="font-semibold">✕ No match</span>
+        <span class="font-semibold">✕ This rule does not match</span>
       {/if}
       {#if error}<span class="whitespace-pre-wrap text-danger">✕ {error}</span>{/if}
     </div>
   </div>
-</Card>
+</Section>

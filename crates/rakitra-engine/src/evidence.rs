@@ -57,7 +57,7 @@ impl Policy {
         // `<script>` rather than `</script>`.
         let mut step = value.len() / 2;
         while step > 0 {
-            while end - step > start && matches(&value[start..end - step]) {
+            while start + step < end && matches(&value[start..end - step]) {
                 end -= step;
             }
             step /= 2;

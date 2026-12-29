@@ -11,25 +11,40 @@
   const { entries, impact, warnings } = $derived(plan);
 </script>
 
-<ul class="space-y-1">
+<ul class="max-h-48 space-y-1 overflow-y-auto">
   {#each entries.slice(0, SHOWN) as entry, index (index)}
     <li class="wrap-anywhere">
-      {lists[entry.list]?.text} <strong>{valueText(entry)}</strong> in {entry.app ?? 'all applications'}
-      <span class="text-muted-foreground">({entry.reason})</span>
+      <span class={lists[entry.list]?.color}>
+        <span aria-hidden="true">{lists[entry.list]?.symbol}</span>
+        {lists[entry.list]?.text}:</span
+      >
+      <strong>{valueText(entry)}</strong>, for {entry.app ?? 'all applications'}
+      {#if entry.reason}<span class="text-muted-foreground">({entry.reason})</span>{/if}
     </li>
   {/each}
 </ul>
 {#if entries.length > SHOWN}<p>and {formatNumber(entries.length - SHOWN)} more.</p>{/if}
-{#each warnings as warning (warning)}<Notice kind="warning">{warning}.</Notice>{/each}
+{#each warnings as warning (warning)}<Notice kind="warning">{warning.charAt(0).toUpperCase() + warning.slice(1)}.</Notice>{/each}
 {#if impact}
-  <p class="rounded-card border p-3">
+  <div class="rounded-card border bg-background p-4">
     {#if impact.examined === 0}
-      No requests were recorded in the last 7 days, so the impact cannot be estimated.
+      No requests were recorded in the last 7 days, so the effect is not known.
     {:else}
-      Out of {formatNumber(impact.examined)} requests recorded in the last 7 days:
-      {formatNumber(impact.newly_blocked)} would be refused,
-      {formatNumber(impact.newly_allowed)} would get through,
-      {formatNumber(impact.newly_flagged)} would only be flagged.
+      <p class="font-semibold">
+        {#if impact.newly_blocked}
+          {formatNumber(impact.newly_blocked)} more
+          {impact.newly_blocked === 1 ? 'request' : 'requests'} would be blocked
+        {:else if impact.newly_allowed}
+          {formatNumber(impact.newly_allowed)} more
+          {impact.newly_allowed === 1 ? 'request' : 'requests'} would get through
+        {:else}Nothing changes for the requests so far{/if}
+      </p>
+      <p class="text-muted-foreground">
+        Out of {formatNumber(impact.examined)} recorded in the last 7 days.
+        {#if impact.newly_blocked && impact.newly_allowed}
+          {formatNumber(impact.newly_allowed)} would get through that were blocked.
+        {/if}
+      </p>
     {/if}
-  </p>
+  </div>
 {/if}

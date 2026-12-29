@@ -22,4 +22,4 @@ rpassword.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 similar.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["signal"] }

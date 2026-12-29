@@ -10,7 +10,7 @@
 # 3. There is an automated test or a measurement report, listed in evidence.
 # 4. It is documented for users.
 # 5. It meets BR-01 through BR-05.
-# Release 1.0.0 requires every item to be "done".
+# Release 1.0.0 requires every item to be "done", except EZ-13 (AI Advisor).
 
 [items.G1]
 title = "Quick to install: from install to the first protected application in under 15 minutes"
@@ -346,10 +346,20 @@ status = "in_progress"
 evidence = []
 
 [items.EZ-13]
-title = "AI rule suggestions"
+title = "AI Advisor: explains what was found and what to do next"
 milestone = "M7"
 status = "in_progress"
-evidence = []
+evidence = [
+    "tests/integration/advisor.rs#shows_the_facts_without_what_is_sensitive",
+    "tests/integration/advisor.rs#answers_on_the_command_line",
+    "tests/integration/advisor.rs#answers_in_the_tui",
+    "tests/integration/advisor.rs#says_what_to_do_first_on_the_command_line",
+    "tests/integration/advisor.rs#says_what_to_do_first_in_the_tui",
+    "tests/integration/advisor.rs#says_whether_a_rule_can_start_to_block",
+    "crates/rakitra-control/src/advisor/servers.rs#what_is_urgent_stays_first",
+    "crates/rakitra-control/src/advisor/trials.rs#a_model_cannot_start_what_is_not_ready",
+    "crates/rakitra-control/src/advisor/ask_tests.rs#answers_with_what_was_looked_up",
+]
 
 [items.OP-01]
 title = "One command install (binary or Docker Compose)"
@@ -545,7 +555,10 @@ evidence = []
 title = "Role-based access control"
 milestone = "M4"
 status = "in_progress"
-evidence = ["crates/rakitra-control/src/accounts/tests.rs#roles_limit_what_people_can_do"]
+evidence = [
+    "crates/rakitra-control/src/accounts/tests.rs#roles_limit_what_people_can_do",
+    "crates/rakitra-control/src/accounts/tests.rs#people_only_see_the_applications_they_may_use",
+]
 
 [items.UI-01]
 title = "Colors, typography, spacing, and radius follow the Rakitra design foundation"

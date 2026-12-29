@@ -11,6 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use utoipa::ToSchema;
 
 use crate::ConfigError;
+use crate::advisor::AdvisorConfig;
 use crate::api::{ApiConfig, FeedsConfig, RuleSetConfig};
 use crate::block_page::BlockPageConfig;
 use crate::bot::{
@@ -20,9 +21,7 @@ use crate::bot::{
 use crate::custom::{ConditionConfig, parse_network};
 use crate::day::Day;
 use crate::integrations::{Integrations, MetricsConfig, NotificationsConfig, SyslogConfig};
-use crate::standard::{
-    AiConfig, ClusterConfig, EbpfConfig, KubernetesConfig, PluginConfig, SharedConfig,
-};
+use crate::standard::{ClusterConfig, EbpfConfig, KubernetesConfig, PluginConfig, SharedConfig};
 
 /// Content of `rakitra-waf.yaml`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -49,6 +48,8 @@ pub struct Config {
     #[serde(default)]
     pub update: UpdateConfig,
     #[serde(default)]
+    pub advisor: AdvisorConfig,
+    #[serde(default)]
     pub apps: Vec<AppConfig>,
     #[serde(default)]
     pub rules: Vec<RuleConfig>,
@@ -64,8 +65,6 @@ pub struct Config {
     pub shared_limits: Option<SharedConfig>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plugins: Vec<PluginConfig>,
-    #[serde(default)]
-    pub ai: AiConfig,
     #[serde(default)]
     pub ebpf: EbpfConfig,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -13,7 +13,8 @@ use ratatui::layout::{Constraint, Rect};
 use super::{Everything, export_all, moment};
 use crate::form::{Form, FormWindow};
 use crate::theme::Theme;
-use crate::ui::{Cx, Keys, List, Reader, Screen, Slot, pair, span};
+use crate::ui::{Cx, Keys, List, Reader, Screen, Slot, clean, pair, span};
+use crate::words::{AREAS, did, interface};
 
 const PAGE: u32 = 200;
 
@@ -38,6 +39,10 @@ fn result(entry: &AuditEntry) -> &str {
 impl Screen for Audit {
     fn title(&self) -> String {
         "Audit log".into()
+    }
+
+    fn about(&self) -> &'static str {
+        "Who did what, and when. Nobody can change it, not even an admin."
     }
 
     fn keys(&self) -> Keys {
@@ -87,21 +92,28 @@ impl Screen for Audit {
                 let now = filter.borrow().clone();
                 let since = now.since_hours.map(|hours| format!("{hours}h"));
                 let form = Form::default()
-                    .text("By", "", now.actor.as_deref().unwrap_or(""))
                     .text(
-                        "Action",
-                        "Start of the action name, e.g. config or user.",
-                        now.action.as_deref().unwrap_or(""),
+                        "Who",
+                        "Their email, or the name of a token.",
+                        now.actor.as_deref().unwrap_or(""),
                     )
-                    .text("Range", "E.g. 24h or 7d.", &since.unwrap_or_default());
+                    .choice("About", "", AREAS, now.action.as_deref().unwrap_or(""))
+                    .text(
+                        "From the last",
+                        "E.g. 24h or 7d. Empty means everything.",
+                        &since.unwrap_or_default(),
+                    );
                 cx.push(FormWindow::new(
                     "Filter audit log",
                     form,
                     move |form, cx| {
-                        let since = form.some("Period").map(|text| hours(&text)).transpose()?;
+                        let since = form
+                            .some("From the last")
+                            .map(|text| hours(&text))
+                            .transpose()?;
                         *filter.borrow_mut() = AuditQuery {
-                            actor: form.some("By"),
-                            action: form.some("Action"),
+                            actor: form.some("Who"),
+                            action: form.some("About"),
                             since_hours: since,
                             ..AuditQuery::default()
                         };
@@ -129,17 +141,19 @@ impl Screen for Audit {
                     return false;
                 };
                 let theme = cx.theme;
-                let place = format!("{} from {}", entry.interface, entry.address);
+                let place = format!("{}, from {}", interface(&entry.interface), entry.address);
+                let what = format!("{} {}", entry.actor, did(&entry.action, &entry.result));
                 let lines = vec![
+                    span(clean(&what)).into(),
+                    Default::default(),
                     pair(theme, "Result", theme.badge(result(entry))),
                     pair(theme, "Time", date(entry.time)),
                     pair(theme, "Action", entry.action.clone()),
-                    pair(theme, "Object", entry.object.clone()),
-                    pair(theme, "By", entry.actor.clone()),
-                    pair(theme, "Via", place),
+                    pair(theme, "What", entry.object.clone()),
+                    pair(theme, "How", place),
                     pair(theme, "Details", entry.detail.clone()),
                 ];
-                cx.push(Reader::new("Audit entry", lines).window());
+                cx.push(Reader::new("What happened", lines).window());
             }
             _ => return false,
         }
@@ -153,23 +167,59 @@ impl Screen for Audit {
         }
         let columns = [
             ("TIME UTC", Constraint::Length(11)),
+            ("WHO", Constraint::Fill(4)),
+            ("DID WHAT", Constraint::Fill(8)),
+            ("ABOUT", Constraint::Fill(4)),
             ("RESULT", Constraint::Length(11)),
-            ("ACTION", Constraint::Fill(2)),
-            ("OBJECT", Constraint::Fill(2)),
-            ("BY", Constraint::Fill(2)),
-            ("VIA", Constraint::Length(6)),
         ];
         let rows = self.entries.iter().map(|entry| {
             vec![
                 span(moment(entry.time)),
-                theme.badge(result(entry)),
-                span(entry.action.clone()),
+                // The details also show the number of a system user.
+                span(
+                    entry
+                        .actor
+                        .split(" (uid ")
+                        .next()
+                        .unwrap_or_default()
+                        .to_owned(),
+                ),
+                span(did(&entry.action, &entry.result)),
                 span(entry.object.clone()),
-                span(entry.actor.clone()),
-                span(entry.interface.clone()),
+                theme.badge(result(entry)),
             ]
         });
-        self.list
-            .draw(frame, area, theme, &columns, rows.collect(), "No entries.");
+        self.list.draw(
+            frame,
+            area,
+            theme,
+            &columns,
+            rows.collect(),
+            "Nothing fits. Press f to change the filter.",
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_filter_has_a_period() {
+        let mut cx = Cx::nowhere();
+        let mut audit = Audit::default();
+        audit.key(KeyCode::Char('f').into(), &mut cx);
+        let keys = [
+            KeyCode::Down,
+            KeyCode::Right,
+            KeyCode::Down,
+            KeyCode::Char('7'),
+            KeyCode::Char('d'),
+            KeyCode::Enter,
+        ];
+        cx.type_in(&keys);
+        let filter = audit.filter.borrow();
+        assert_eq!(filter.since_hours, Some(7 * 24));
+        assert_eq!(filter.action.as_deref(), Some("login"));
     }
 }

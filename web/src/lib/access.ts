@@ -4,16 +4,28 @@ import type { Schemas } from './api/client';
 export type Entry = Schemas['AccessEntry'];
 export type Kind = 'ip' | 'country' | 'asn';
 
-export const kinds: Record<Kind, { label: string; add: string }> = {
-  ip: { label: 'IP list', add: '+ IP/CIDR' },
-  country: { label: 'Countries', add: '+ Country' },
-  asn: { label: 'ASN', add: '+ ASN' },
+export const kinds: Record<Kind, { label: string; add: string; about: string }> = {
+  ip: {
+    label: 'IP addresses',
+    add: 'Add IPs',
+    about: 'Block an attacker, or always let in your office or a payment service.',
+  },
+  country: {
+    label: 'Countries',
+    add: 'Add countries',
+    about: 'Block some countries, or let in only the ones you serve.',
+  },
+  asn: {
+    label: 'Networks (ASN)',
+    add: 'Add networks',
+    about: 'Block everything from one hosting or internet provider, by its ASN number.',
+  },
 };
 
 export const lists: Record<string, { symbol: string; text: string; color: string }> = {
-  deny: { symbol: '⊘', text: 'Deny', color: 'text-danger' },
-  allow: { symbol: '✓', text: 'Allow', color: 'text-success' },
-  only: { symbol: '◉', text: 'Allow only', color: 'text-info' },
+  deny: { symbol: '⊘', text: 'Blocked', color: 'text-danger' },
+  allow: { symbol: '✓', text: 'Always let in', color: 'text-success' },
+  only: { symbol: '◉', text: 'Only these get in', color: 'text-info' },
 };
 
 /** ISO 3166-1. */
@@ -40,3 +52,18 @@ export function valueText({ kind, value }: Pick<Entry, 'kind' | 'value'>): strin
   if (kind !== 'country') return value;
   return `${countries.find(({ code }) => code === value)?.name ?? value} (${value})`;
 }
+
+const disjoined = new Intl.ListFormat('en', { type: 'disjunction' });
+
+/** `Only visitors from Indonesia can open shop.`, for every application with such a list. */
+export function onlyTexts(entries: Entry[]): string[] {
+  const only = entries.filter((entry) => entry.kind === 'country' && entry.list === 'only');
+  return [...new Set(only.map((entry) => entry.app ?? ''))].map((app) => {
+    const chosen = only.filter((entry) => (entry.app ?? '') === app);
+    const from = disjoined.format(chosen.map(({ value }) => countryName(value)));
+    return `Only visitors from ${from} can open ${app || 'your applications'}.`;
+  });
+}
+
+export const countryName = (code: string) =>
+  countries.find((country) => country.code === code)?.name ?? code;

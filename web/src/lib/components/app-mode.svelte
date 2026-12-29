@@ -1,23 +1,28 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Changes the mode of an application (W06). -->
 <script lang="ts">
+  import Eye from '@lucide/svelte/icons/eye';
+  import Octagon from '@lucide/svelte/icons/octagon';
+  import Shield from '@lucide/svelte/icons/shield';
   import { api, ask, message, type Schemas } from '$lib/api/client';
   import { modeNames, type Mode } from '$lib/apps';
   import Review, { type Send } from '$lib/components/review.svelte';
   import Button from '$lib/components/ui/button.svelte';
-  import Card from '$lib/components/ui/card.svelte';
   import Field from '$lib/components/ui/field.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
+  import Option from '$lib/components/ui/option.svelte';
+  import Section from '$lib/components/ui/section.svelte';
   import { formatTime } from '$lib/format';
   import { session } from '$lib/session.svelte';
 
   type Props = { app: Schemas['App']; ondone: (text: string) => void | Promise<void> };
   let { app, ondone }: Props = $props();
   const about: Record<Mode, string> = {
-    block: 'Attacks are blocked.',
-    detect: 'Attacks are recorded but still passed to the application.',
-    off: 'Requests are not inspected. Use this only temporarily.',
+    block: 'Attacks are stopped before they reach your application.',
+    detect: 'Attacks are only recorded. They still reach your application.',
+    off: 'Nothing is inspected. Only for a short time, to find a problem.',
   };
+  const icons = { block: Shield, detect: Eye, off: Octagon };
   const modes: Mode[] = ['block', 'detect', 'off'];
   // The page shows this component again after a change.
   // svelte-ignore state_referenced_locally
@@ -49,19 +54,24 @@
   }
 </script>
 
-<Card>
+<Section
+  icon={Shield}
+  title="Protection mode"
+  about="What happens when a request looks like an attack. A change takes effect right away."
+>
   <form onsubmit={preview} class="space-y-4">
     <fieldset disabled={!allowed}>
-      <legend class="mb-3 text-section-title font-semibold">Mode</legend>
+      <legend class="sr-only">Mode</legend>
       <div class="grid gap-3 md:grid-cols-3">
         {#each modes as option (option)}
-          <label class="flex gap-2 rounded-control border p-3 has-checked:border-brand">
-            <input type="radio" name="mode" value={option} bind:group={mode} class="mt-1 self-start" />
-            <span>
-              <strong>{modeNames[option]}</strong><br />
-              <span class="text-muted-foreground">{about[option]}</span>
-            </span>
-          </label>
+          <Option
+            icon={icons[option]}
+            name="mode"
+            title={modeNames[option]}
+            text={about[option]}
+            checked={mode === option}
+            onselect={() => (mode = option)}
+          />
         {/each}
       </div>
     </fieldset>
@@ -97,7 +107,7 @@
       <Button type="submit" disabled={busy}>Review changes</Button>
     {/if}
   </form>
-</Card>
+</Section>
 
 {#if plan}
   <Review

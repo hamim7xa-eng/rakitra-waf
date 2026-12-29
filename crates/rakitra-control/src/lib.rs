@@ -15,6 +15,7 @@ pub use update::{
 };
 mod account_api;
 mod accounts;
+mod advisor;
 mod alerts;
 mod api;
 mod doctor;
@@ -63,10 +64,6 @@ pub use store::{Recorder, Store, StoreError};
     paths(
         api::health,
         api::cluster,
-        api::suggestions,
-        api::suggest,
-        api::approve_suggestion,
-        api::remove_suggestion,
         api::version,
         api::locks,
         api::unlock,
@@ -75,6 +72,7 @@ pub use store::{Recorder, Store, StoreError};
         api::set_patch,
         api::rule_sets,
         api::schema,
+        api::approved_schema,
         api::save_schema,
         account_api::setup,
         account_api::open_invitation,
@@ -119,12 +117,24 @@ pub use store::{Recorder, Store, StoreError};
         api::events,
         api::event,
         api::judge,
+        advisor::state,
+        advisor::set_state,
+        advisor::test,
+        advisor::facts,
+        advisor::ask,
+        advisor::about,
+        advisor::next,
+        advisor::ready,
+        advisor::answer,
+        advisor::stop,
+        advisor::rate,
         api::false_positives,
         api::exceptions,
         api::add_exception,
         api::extend_exception,
         api::revoke_exception,
         live::statistics,
+        live::audience,
         live::live,
         api::replay_recordings,
         api::replay_progress,
@@ -170,6 +180,7 @@ struct Status {
     /// Places for live statistics.
     streams: Arc<Semaphore>,
     exports: Arc<Semaphore>,
+    advisor: advisor::Advisor,
 }
 
 impl Status {
@@ -253,6 +264,7 @@ impl Api {
                 manager,
                 streams: Arc::new(Semaphore::new(live::STREAMS)),
                 exports: Arc::new(Semaphore::new(export::EXPORTS)),
+                advisor: advisor::Advisor::default(),
             }),
         }
     }
@@ -358,6 +370,10 @@ impl Api {
                 only(Scope::AppsRead, get(api::schema)),
             )
             .route(
+                "/apps/{name}/schema/approved",
+                only(Scope::ConfigRead, get(api::approved_schema)),
+            )
+            .route(
                 "/apps/{name}/schema/approve",
                 write_config(post(api::save_schema)),
             )
@@ -369,18 +385,6 @@ impl Api {
             .route("/feeds/patches/{id}", write_config(post(api::set_patch)))
             .route("/rule-sets", read_config(get(api::rule_sets)))
             .route("/cluster", read_config(get(api::cluster)))
-            .route(
-                "/suggestions",
-                read_config(get(api::suggestions)).merge(write_config(post(api::suggest))),
-            )
-            .route(
-                "/suggestions/{id}/approve",
-                write_config(post(api::approve_suggestion)),
-            )
-            .route(
-                "/suggestions/{id}/remove",
-                write_config(post(api::remove_suggestion)),
-            )
             .route("/app-options", read_config(get(api::app_options)))
             .route("/upstream-test", write_config(post(api::test_upstream)))
             .route("/apps/{name}/check", write_config(post(api::check_app)))
@@ -400,10 +404,46 @@ impl Api {
                 "/statistics",
                 only(Scope::EventsRead, get(live::statistics)),
             )
+            .route(
+                "/statistics/audience",
+                only(Scope::EventsRead, get(live::audience)),
+            )
             .route("/statistics/live", only(Scope::EventsRead, get(live::live)))
             .route(
                 "/false-positives",
                 only(Scope::EventsRead, get(api::false_positives)),
+            )
+            .route(
+                "/advisor/facts",
+                only(Scope::EventsRead, post(advisor::facts)),
+            )
+            .route(
+                "/advisor",
+                only(Scope::EventsRead, get(advisor::state))
+                    .merge(write_config(post(advisor::set_state))),
+            )
+            .route("/advisor/test", write_config(post(advisor::test)))
+            .route("/advisor/ask", only(Scope::EventsRead, post(advisor::ask)))
+            .route(
+                "/advisor/events/{id}",
+                only(Scope::EventsRead, get(advisor::about)),
+            )
+            .route("/advisor/next", only(Scope::EventsRead, get(advisor::next)))
+            .route(
+                "/advisor/ready",
+                only(Scope::EventsRead, get(advisor::ready)),
+            )
+            .route(
+                "/advisor/answers/{id}",
+                only(Scope::EventsRead, get(advisor::answer)),
+            )
+            .route(
+                "/advisor/answers/{id}/stop",
+                only(Scope::EventsRead, post(advisor::stop)),
+            )
+            .route(
+                "/advisor/answers/{id}/feedback",
+                only(Scope::EventsRead, post(advisor::rate)),
             )
             .route("/exceptions", exceptions)
             .route(

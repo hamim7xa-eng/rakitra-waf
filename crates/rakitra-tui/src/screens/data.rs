@@ -10,6 +10,7 @@ use crate::form::{Form, FormWindow};
 use crate::review::{Review, Step};
 use crate::theme::{Theme, Tone};
 use crate::ui::{Cx, Keys, Screen, Slot, Text, clean, number, pair};
+use crate::words::count;
 
 #[derive(Default)]
 pub struct Data {
@@ -33,27 +34,39 @@ fn change(settings: DataSettings) -> Review {
 
 fn settings_form(now: &DataSettings) -> FormWindow {
     let form = Form::default()
-        .text("Events (days)", "", &now.event_days.to_string())
-        .yes_no("Record requests", "Used for replay.", now.recording)
-        .text("Recordings (days)", "", &now.recording_days.to_string())
         .text(
-            "Sampling (%)",
-            "Share of normal requests to record. Requests that match a rule are always recorded.",
+            "Events (days)",
+            "What was blocked or found suspicious.",
+            &now.event_days.to_string(),
+        )
+        .yes_no(
+            "Record requests",
+            "With recorded requests you can see what a new rule would have done.",
+            now.recording,
+        )
+        .text(
+            "Requests (days)",
+            "How long recorded requests are kept.",
+            &now.recording_days.to_string(),
+        )
+        .text(
+            "Normal requests (%)",
+            "The share of them to record. What a rule finds is always recorded.",
             &now.sample_percent.to_string(),
         )
         .text(
             "Audit log (days)",
-            "At least 30.",
+            "Who did what. At least 30 days.",
             &now.audit_days.to_string(),
         )
         .text(
             "Disk limit (MB)",
-            "The oldest data is deleted when the database grows larger.",
+            "When it is reached, the oldest data is deleted first, even if it is not that old yet.",
             &now.max_mb.to_string(),
         )
         .text(
-            "Also mask",
-            "Extra names, separated by commas. Passwords, tokens, and the like are already included.",
+            "Hide these too",
+            "Names of fields in your forms or addresses, e.g. national_id. Passwords, tokens, and cookies are always hidden.",
             &now.mask.join(", "),
         );
     FormWindow::new("Data and privacy", form, |form, cx| {
@@ -66,12 +79,12 @@ fn settings_form(now: &DataSettings) -> FormWindow {
         cx.push(change(DataSettings {
             event_days: number("Events (days)")?,
             recording: form.is("Record requests"),
-            recording_days: number("Recordings (days)")?,
-            sample_percent: number("Sampling (%)")?,
+            recording_days: number("Requests (days)")?,
+            sample_percent: number("Normal requests (%)")?,
             audit_days: number("Audit log (days)")?,
             max_mb: number("Disk limit (MB)")?,
             mask: form
-                .get("Also mask")
+                .get("Hide these too")
                 .split(',')
                 .map(|name| name.trim().to_owned())
                 .filter(|name| !name.is_empty())
@@ -86,8 +99,13 @@ impl Screen for Data {
         "Data and privacy".into()
     }
 
+    fn about(&self) -> &'static str {
+        "What this server remembers about visitors, how long, and what it hides. Nothing is sent to \
+         the makers of Rakitra WAF."
+    }
+
     fn keys(&self) -> Keys {
-        vec![("e", "set up")]
+        vec![("e", "change")]
     }
 
     fn load(&mut self, cx: &mut Cx) {
@@ -121,35 +139,40 @@ impl Screen for Data {
             return;
         };
         let now = &found.settings;
-        let kept = |days: u32, count: u64| format!("{days} days, {} stored", number(count));
+        let kept = |days: u32, stored: u64| {
+            let days = count(u64::from(days), "day", "days");
+            format!("kept {days}, {} now", number(stored))
+        };
         let recording = if now.recording {
             format!(
-                "{}, {}% of normal requests",
+                "{}, with {}% of the normal ones",
                 kept(now.recording_days, found.recordings),
                 now.sample_percent
             )
         } else {
-            format!("off, {} stored", number(found.recordings))
+            format!("not recorded, {} now", number(found.recordings))
         };
         let used = found.bytes.div_ceil(1024 * 1024);
         let mask = if now.mask.is_empty() {
-            "none".into()
+            "nothing extra".into()
         } else {
             clean(&now.mask.join(", "))
         };
-        let note = "Passwords, tokens, cookies, and authorization headers are always masked.";
+        let note = "Passwords, tokens, cookies, and authorization headers are always hidden, before anything is stored. Older data is deleted by itself.";
         let lines = vec![
-            Default::default(),
             pair(theme, "Events", kept(now.event_days, found.events)),
-            pair(theme, "Recordings", recording),
+            pair(theme, "Requests", recording),
             pair(
                 theme,
                 "Audit log",
                 kept(now.audit_days, found.audit_entries),
             ),
-            pair(theme, "Database", format!("{used} MB of {} MB", now.max_mb)),
-            pair(theme, "Also mask", mask),
-            pair(theme, "Telemetry", "none"),
+            pair(
+                theme,
+                "Disk space",
+                format!("{used} MB of at most {} MB", now.max_mb),
+            ),
+            pair(theme, "Hidden too", mask),
             Default::default(),
             theme.span(note, Tone::Muted).into(),
         ];

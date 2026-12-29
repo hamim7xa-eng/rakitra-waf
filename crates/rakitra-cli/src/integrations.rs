@@ -299,7 +299,7 @@ pub fn metrics(command: &MetricsCommand) -> Result<bool> {
 
 /// The content of a file, or of standard input. Not an argument, because other people on this
 /// computer can see those.
-fn secret(path: &Path) -> Result<String> {
+pub(crate) fn secret(path: &Path) -> Result<String> {
     if path == Path::new("-") {
         let mut text = String::new();
         io::stdin().read_to_string(&mut text)?;

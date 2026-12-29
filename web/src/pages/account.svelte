@@ -1,33 +1,37 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+  import KeyRound from '@lucide/svelte/icons/key-round';
+  import LifeBuoy from '@lucide/svelte/icons/life-buoy';
   import { api, ask, message } from '$lib/api/client';
+  import Avatar from '$lib/components/avatar.svelte';
+  import NewSecret from '$lib/components/new-secret.svelte';
   import Button from '$lib/components/ui/button.svelte';
   import Card from '$lib/components/ui/card.svelte';
   import Field from '$lib/components/ui/field.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
+  import Section from '$lib/components/ui/section.svelte';
   import Title from '$lib/components/ui/title.svelte';
-  import { roleNames, session } from '$lib/session.svelte';
+  import { isRole, roles } from '$lib/roles';
+  import { session } from '$lib/session.svelte';
 
   let current = $state('');
   let password = $state('');
-  let repeated = $state('');
+  let ok = $state(false);
   let error = $state('');
   let done = $state('');
   let busy = $state(false);
-  const codes = $derived(session.me?.recovery_codes ?? 0);
+  const me = $derived(session.me);
+  const role = $derived(isRole(me?.role) ? roles[me.role] : undefined);
+  const codes = $derived(me?.recovery_codes ?? 0);
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     error = done = '';
-    if (password !== repeated) {
-      error = 'The two new passwords do not match.';
-      return;
-    }
     busy = true;
     try {
       const body = { current, password };
       done = (await ask(api.POST('/api/v1/auth/password', { body }))).message;
-      current = password = repeated = '';
+      current = password = '';
     } catch (problem) {
       error = message(problem);
     } finally {
@@ -36,58 +40,64 @@
   }
 </script>
 
-<Title text="My account" />
+<Title text="My account" about="How you sign in, and what you may do here." />
 <div class="space-y-4">
   <Card>
-    <dl class="grid gap-5 sm:grid-cols-3">
-      <div>
-        <dt class="text-muted-foreground">Email</dt>
-        <dd class="mt-1 font-semibold wrap-anywhere">{session.me?.name}</dd>
+    <div class="flex flex-wrap items-center gap-4">
+      <Avatar name={me?.name ?? ''} />
+      <div class="min-w-0 flex-1 basis-56">
+        <h2 class="text-base/6 font-semibold wrap-anywhere">{me?.name}</h2>
+        <p class="text-muted-foreground">
+          <strong class="text-foreground">{role?.title ?? me?.role}</strong>{role ? `. ${role.text}` : ''}
+        </p>
+        {#if me?.apps.length}
+          <p class="text-muted-foreground wrap-anywhere">Only for {me.apps.join(', ')}.</p>
+        {/if}
       </div>
-      <div>
-        <dt class="text-muted-foreground">Role</dt>
-        <dd class="mt-1 font-semibold">{roleNames[session.me?.role ?? '']}</dd>
-      </div>
-      <div>
-        <dt class="text-muted-foreground">Recovery codes left</dt>
-        <dd class="mt-1 font-semibold">{codes}</dd>
-      </div>
-    </dl>
+    </div>
+  </Card>
+  <Section
+    icon={LifeBuoy}
+    title="Recovery codes"
+    about="Did you lose the phone with your authenticator app? Each code lets you sign in once without it. You saved them when you made your account."
+  >
+    <p class={['text-base/6 font-semibold', codes < 3 ? 'text-warning' : '']}>
+      {codes === 1 ? '1 code left' : `${codes} codes left`}
+    </p>
     {#if codes < 3}
-      <Notice kind="warning" class="mt-4">
-        You are running out of recovery codes. Ask another admin to reset your account to get new ones.
+      <Notice kind="warning">
+        {codes ? 'Your codes are almost used up.' : 'You have no codes left.'} Ask another admin to
+        reset your sign-in. You then choose a new password and get new codes.
       </Notice>
     {/if}
-  </Card>
-  <Card>
-    <h2 class="text-section-title font-semibold">Change password</h2>
-    <form onsubmit={submit} class="mt-4 max-w-md space-y-4">
+  </Section>
+  <form onsubmit={submit}>
+    <!-- Tells password managers which account it is. -->
+    <input type="text" autocomplete="username" value={me?.name} readonly hidden />
+    <Section
+      icon={KeyRound}
+      title="Password"
+      about="After a change you stay signed in here, and are signed out everywhere else."
+    >
       <Field
         label="Current password"
         type="password"
         autocomplete="current-password"
         required
+        class="max-w-md"
         bind:value={current}
       />
-      <Field
-        label="New password"
-        hint="At least 12 characters."
-        type="password"
-        autocomplete="new-password"
-        minlength={12}
-        required
+      <NewSecret
+        kind="password"
+        hint="A few random words are strong and easy to remember."
         bind:value={password}
-      />
-      <Field
-        label="Repeat new password"
-        type="password"
-        autocomplete="new-password"
-        required
-        bind:value={repeated}
+        bind:ok
       />
       {#if error}<Notice kind="danger">{error}</Notice>{/if}
       {#if done}<Notice kind="success">{done}</Notice>{/if}
-      <Button type="submit" disabled={busy}>Change</Button>
-    </form>
-  </Card>
+      <Button type="submit" disabled={busy || !current || !ok}>
+        {busy ? 'Changing…' : 'Change password'}
+      </Button>
+    </Section>
+  </form>
 </div>

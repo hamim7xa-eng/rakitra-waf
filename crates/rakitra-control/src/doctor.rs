@@ -176,7 +176,7 @@ async fn client_address(app: &AppConfig, store: Option<&Store>) -> Vec<Finding> 
         Some(store) => {
             let since = now() - DAY;
             store
-                .recordings(Some(&app.name), since, i64::MAX, SAMPLE)
+                .recordings(std::slice::from_ref(&app.name), since, i64::MAX, SAMPLE)
                 .await
                 .unwrap_or_default()
         }
@@ -279,7 +279,7 @@ fn expired(level: &str, evidence: &str) -> Finding {
         level,
         "Certificate",
         format!("Certificate {evidence}"),
-        "Browsers refuse to open the site.",
+        "Browsers refuse to open a site when its certificate has ended or is missing.",
         "See `rakitra-waf app list` for the ACME error, or install a new certificate.",
     )
 }

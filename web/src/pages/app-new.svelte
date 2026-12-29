@@ -6,11 +6,16 @@
   import Load from '$lib/components/ui/load.svelte';
   import Title from '$lib/components/ui/title.svelte';
   import { Resource } from '$lib/resource.svelte';
+  import { router } from '$lib/router.svelte';
 
   const options = new Resource(() => ask(api.GET('/api/v1/app-options')));
 </script>
 
-<Title text="Add application" />
+<a href="/apps" class="link mb-2 inline-block" onclick={router.follow}>All applications</a>
+<Title
+  text="Add application"
+  about="Four short questions. Nothing changes on your server until you confirm at the end."
+/>
 <Load resource={options}>
   {#snippet children(data)}<AppWizard options={data} />{/snippet}
 </Load>

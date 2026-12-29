@@ -150,7 +150,9 @@ impl Form {
 
     /// The value of the field with this label.
     pub fn get(&self, label: &str) -> &str {
-        match self.fields.iter().find(|field| field.label == label) {
+        let field = self.fields.iter().find(|field| field.label == label);
+        debug_assert!(field.is_some(), "there is no field \"{label}\"");
+        match field {
             Some(Field { kind, .. }) => match kind {
                 Kind::Text(input) => input.text.trim(),
                 Kind::Secret(input) => &input.text,

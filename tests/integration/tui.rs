@@ -8,9 +8,9 @@ use std::sync::{Arc, Mutex};
 
 use crate::harness::{BINARY, TRAVERSAL_RULE, Waf, eventually, free_addresses};
 
-const DOWN: &str = "\u{1b}[B";
+pub const DOWN: &str = "\u{1b}[B";
 const RIGHT: &str = "\u{1b}[C";
-const ESC: &str = "\u{1b}";
+pub const ESC: &str = "\u{1b}";
 
 /// A person at a terminal.
 pub struct Tty {
@@ -117,10 +117,10 @@ fn follows_events_and_blocks_an_address() {
     let mut tty = Tty::open(&waf, 80, "");
     tty.sees("● Online")
         .sees("The web panel has no account yet");
-    tty.press("3", "No events.");
+    tty.press("3", "Nothing yet");
     waf.get("shop.test", "/download?file=../../etc/passwd", "");
     // Arrives without a key.
-    tty.sees("⊘ Blocked").sees("traversal-001");
+    tty.sees("⊘ Blocked").sees("Path traversal");
     tty.press("\r", "with status 403")
         .sees("»../«../etc/passwd");
     tty.press("\t", "GET /download?file=../../etc/passwd");
@@ -130,15 +130,15 @@ fn follows_events_and_blocks_an_address() {
     );
     tty.press(ESC, "[b] block IP");
     // From the event: only the period is missing.
-    tty.press("b", "Add to IP and region lists")
-        .sees("127.0.0.1");
+    tty.press("b", "Add to the lists").sees("127.0.0.1");
     tty.press("\r", "[Enter] apply")
-        .sees("⊘ Deny  127.0.0.1  shop");
+        .sees("⊘ Blocked  127.0.0.1  shop");
     tty.press("\r", "✓ Entries changed: 1.");
     assert!(waf.get("shop.test", "/", "").starts_with("HTTP/1.1 403"));
-    tty.press("4\t", "[IP/Regions]").sees("127.0.0.1");
-    tty.press("d", "Delete from list").sees("[Enter] apply");
-    tty.press("\r", "Nothing is specifically denied");
+    tty.press("4\t", "[IPs and countries]").sees("127.0.0.1");
+    tty.press("d", "Remove from the lists")
+        .sees("[Enter] apply");
+    tty.press("\r", "Everyone may come in");
     assert!(waf.get("shop.test", "/", "").starts_with("HTTP/1.1 200"));
 
     let log = waf.ask(&["audit", "--action", "access"]);
@@ -169,9 +169,9 @@ fn loosening_needs_the_name() {
         "detect"
     );
     // And back, from the history.
-    tty.press("7", "Configuration history");
-    tty.press(&format!("{DOWN}{DOWN}\r"), "2 ● active");
-    tty.press(&format!("{DOWN}b"), "Restore version 1")
+    tty.press("6\t\t\t\t\t", "[Configuration]")
+        .sees("2 ● in use");
+    tty.press(&format!("{DOWN}b"), "Go back to version 1")
         .sees("+++ new");
     tty.press("\r", "✓ Applied as version 3.");
     assert_eq!(
@@ -188,8 +188,9 @@ fn changes_an_application_as_a_draft() {
     tty.sees("● Online");
     tty.press("2", "shop.test")
         .press("\r", "[Overview]")
-        .sees("● Healthy");
-    tty.press("\t\t\t", "[Detection]").sees("Score threshold");
+        .sees("● Answers");
+    tty.press("\t\t\t", "[Detection]")
+        .sees("Points needed to block");
     tty.press(&format!("{DOWN}\r"), "[Esc] cancel");
     tty.press("\u{15}seven\r", "not a whole number");
     tty.press("\u{15}7\r", "(not saved yet)");
@@ -206,17 +207,17 @@ fn changes_an_application_as_a_draft() {
         4
     );
     // Leaving asks first.
-    tty.press("\u{1b}[A", "> Mode")
+    tty.press("\u{1b}[A", "> Protection")
         .press(&format!("{RIGHT}{RIGHT}"), "(not saved yet)");
     // Someone else is faster, and their change is not overwritten.
     let done = waf.cli(&["app", "set", "shop", "threshold=3", "--yes"]);
     assert!(done.status.success(), "{done:?}");
     tty.press("s", "✕ Refused, nothing changed")
-        .press(ESC, "> Mode")
+        .press(ESC, "> Protection")
         // Two Esc keys that arrive together are read as one key, so the first has to be done.
         .no_longer_sees("✕ Refused");
     tty.press(ESC, "Discard changes")
-        .press(&format!("{RIGHT}\r"), "UPSTREAM");
+        .press(&format!("{RIGHT}\r"), "SERVERS");
     assert_eq!(
         waf.ask(&["app", "show", "shop"])["settings"]["mode"],
         "block"
@@ -234,11 +235,11 @@ fn adds_an_application_and_rules() {
     let mut tty = Tty::open(&waf, 80, &editor);
     tty.sees("Add your first application");
     tty.press("\r", "1 Address");
-    tty.press("\r", "Name is required");
+    tty.press("\r", "Domain is required");
     let upstream = waf.upstream_address();
     // The wizard may still be asking the server what can be chosen, and then says to try again.
     tty.keys
-        .write_all(format!("fresh\tfresh.test\t{upstream}\r").as_bytes())
+        .write_all(format!("fresh.test\t{upstream}\tfresh\r").as_bytes())
         .unwrap();
     assert!(eventually(|| {
         let loading = tty.text().contains("the choices are not loaded yet");
@@ -248,11 +249,11 @@ fn adds_an_application_and_rules() {
         }
         !loading
     }));
-    tty.sees("Rules that are added").sees("connected");
-    tty.press("\r", "Source").press("\r", "Starting mode");
+    tty.sees("Also watched for").sees("connected");
+    tty.press("\r", "Certificate").press("\r", "Attacks");
     tty.press("\r", "[Enter] apply")
-        .press("\r", "Point your DNS");
-    tty.press(ESC, "Visit").press(ESC, "fresh.test");
+        .press("\r", "Point your domain to this server");
+    tty.press(ESC, "Front page").press(ESC, "fresh.test");
     assert!(waf.get("fresh.test", "/", "").starts_with("HTTP/1.1 200"));
 
     tty.press("4", "traversal-001");
@@ -286,7 +287,7 @@ fn duplicates_an_application_and_writes_what_it_shows_to_files() {
 
     // The block page of a draft that is not saved.
     let page = waf.path("block.html").display().to_string();
-    tty.press(&"\t".repeat(7), "[Block]");
+    tty.press(&"\t".repeat(8), "[Block page]");
     tty.press(&format!("{DOWN}\r"), "[Esc] cancel");
     tty.press("Shop is closed\r", "(not saved yet)");
     tty.press("p", "Block page preview");
@@ -310,10 +311,10 @@ fn chooses_own_dates_for_the_statistics_and_exports_them() {
     let mut tty = Tty::open(&waf, 80, "");
     tty.sees("● Online");
     tty.press("3\t\t\t", "< 24 hours >");
-    tty.press("d", "Date range");
+    tty.press("d", "Choose dates");
     tty.press(&format!("2000-02-30{DOWN}2000-03-01\r"), "not a date");
     tty.press(ESC, "[p] period");
-    tty.press("d", "Date range");
+    tty.press("d", "Choose dates");
     tty.press(
         &format!("{day}{DOWN}{day}\r"),
         &format!("< {day} to {day} >"),
@@ -335,8 +336,8 @@ fn shows_a_token_until_it_is_saved() {
     let waf = Waf::start("detect");
     let mut tty = Tty::open(&waf, 80, "");
     tty.sees("● Online");
-    tty.press(&format!("7{DOWN}\r"), "No tokens.");
-    tty.press("nmonitor\r", "events:read for all applications, 90 days");
+    tty.press("6\t", "[API tokens]");
+    tty.press("nmonitor\r", "Events (view) for all applications, 90 days");
     tty.press("\r", "not be shown again");
     // Neither of them may close it.
     tty.press(ESC, "[Enter] saved, close");
@@ -351,28 +352,30 @@ fn sets_metrics_and_syslog() {
     let [metrics, siem] = free_addresses();
     let mut tty = Tty::open(&waf, 80, "");
     tty.sees("● Online");
-    tty.press("6\t\t", "○ Off");
-    tty.press("e", "Prometheus metrics");
+    tty.press("5\t\t", "This is off");
+    tty.press("e", "Share the numbers");
     tty.press(&format!("\u{15}{metrics}{DOWN}{RIGHT}\r"), "+  token_file:");
     tty.press("\r", "not be shown again").sees("rwm_");
-    tty.press("\r", "● Ready to read").sees("required");
-    tty.press(&format!("7{DOWN}{DOWN}{DOWN}{DOWN}\r"), "○ not set");
-    tty.press(&format!("{DOWN}{DOWN}{DOWN}\r"), "SIEM over syslog");
+    tty.press("\r", "Ready to be read").sees("required");
+    tty.press("6\t\t", "[Notifications]");
+    tty.press(&format!("{DOWN}{DOWN}{DOWN}\r"), "Log server (SIEM)");
     tty.press(&format!("{siem}{DOWN}{RIGHT}\r"), "+  protocol: tcp");
     // Nobody listens there.
     tty.press("\r", "✕ cannot connect");
-    tty.press("w", "When to send notifications");
+    tty.press("w", "When do you want a message?");
     tty.press(&format!("{RIGHT}\r"), "+  block_spikes: false");
-    tty.press("\r", "Notifications: upstream down, certificate.");
+    tty.press(
+        "\r",
+        "You get a message when: an application is down, a certificate",
+    );
 }
 
 #[test]
-fn shows_the_cluster_and_suggestions() {
+fn shows_the_cluster() {
     let waf = Waf::start("detect");
     let mut tty = Tty::open(&waf, 80, "");
     tty.sees("● Online");
-    tty.press("6\t\t\t", "Single server");
-    tty.press("\t", "AI suggestions are not enabled");
+    tty.press("5\t", "This server works on its own");
 }
 
 #[test]
@@ -381,15 +384,15 @@ fn sets_retention_and_exports() {
     waf.get("shop.test", "/a?f=../../etc/passwd", "");
     let mut tty = Tty::open(&waf, 80, "");
     tty.sees("● Online");
-    tty.press(&format!("7{DOWN}{DOWN}{DOWN}{DOWN}{DOWN}\r"), "1024 MB");
+    tty.press("6\t\t\t\t", "at most 1024 MB");
     tty.press("e", "Events (days)");
     // Deleting earlier has to be typed out.
     tty.press("\u{15}7\r", "event_days: 7")
         .sees("Type data to approve");
     tty.press("data\r", "Applied as version");
-    tty.press("\r", "7 days,");
+    tty.press("\r", "kept 7 days,");
 
-    tty.press("3", "traversal-001");
+    tty.press("3", "Path traversal");
     tty.press("x", "A new file on this server");
     let file = waf.path("all.jsonl");
     let path = file.to_str().unwrap();
@@ -404,7 +407,7 @@ fn makes_and_restores_a_backup() {
     let waf = Waf::start("block");
     let mut tty = Tty::open(&waf, 80, "");
     tty.sees("● Online");
-    tty.press(&format!("7{}\r", DOWN.repeat(6)), "No backups yet.");
+    tty.press("5\t\t\t", "[Backup]");
     tty.press("s", "Repeat");
     let passphrase = "passphrase used for tests";
     let typed = format!("{DOWN}{DOWN}{passphrase}{DOWN}{passphrase}\r");
@@ -427,7 +430,7 @@ fn works_without_colors_and_gives_the_terminal_back() {
     let waf = Waf::start("detect");
     let mut tty = Tty::open(&waf, 80, "NO_COLOR=1");
     tty.sees("● Online")
-        .sees("◐ Applications in detect only: 2");
+        .sees("◐ 2 applications only record, without blocking");
     {
         let screen = tty.screen.lock().unwrap();
         let screen = screen.screen();

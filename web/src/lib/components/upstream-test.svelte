@@ -4,8 +4,14 @@
   import { api, ask, message, type Schemas } from '$lib/api/client';
   import Button from '$lib/components/ui/button.svelte';
 
-  type Props = { settings: Schemas['AppConfig']; address: string; label: string };
-  let { settings, address, label }: Props = $props();
+  type Props = {
+    settings: Schemas['AppConfig'];
+    address: string;
+    label: string;
+    text?: string;
+    onanswer?: (address: string, answer: Schemas['UpstreamAnswer']) => void;
+  };
+  let { settings, address, label, text = 'Test', onanswer }: Props = $props();
   let busy = $state(false);
   /** Only shown as long as it is about what is written. */
   let result = $state.raw<{ about: string; answer: Schemas['UpstreamAnswer'] }>();
@@ -16,10 +22,12 @@
 
   async function test() {
     const asked = about;
+    const place = address.trim();
     busy = true;
     try {
       const body = { settings: $state.snapshot(settings) as Schemas['AppConfig'], address };
       result = { about: asked, answer: await ask(api.POST('/api/v1/upstream-test', { body })) };
+      onanswer?.(place, result.answer);
     } catch (problem) {
       result = { about: asked, answer: { problem: message(problem) } };
     } finally {
@@ -29,7 +37,7 @@
 </script>
 
 <Button variant="outline" aria-label={label} disabled={busy || !address.trim()} onclick={test}>
-  {busy ? 'Testing…' : 'Test connection'}
+  {busy ? 'Testing…' : text}
 </Button>
 <span role="status" class="min-w-0 wrap-anywhere empty:hidden">
   {#if answer?.problem}

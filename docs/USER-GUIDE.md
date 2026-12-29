@@ -24,7 +24,7 @@ This guide takes you from an empty server to a protected application, then cover
 16. [Backup and restore](#16-backup-and-restore)
 17. [Updates](#17-updates)
 18. [Several servers](#18-several-servers)
-19. [Plugins, AI suggestions, and eBPF](#19-plugins-ai-suggestions-and-ebpf)
+19. [Plugins and eBPF](#19-plugins-and-ebpf)
 20. [Troubleshooting](#20-troubleshooting)
 
 ## 1. How it works
@@ -127,7 +127,7 @@ After installing from a package, commands on the server need `sudo`. The example
 
 Suppose your application runs on the same server at port 3000 and is served as `shop.example.com`.
 
-**In the panel:** open **Applications**, choose **Add application**, and follow the five steps: address, type, certificate, protection, and test.
+**In the panel:** open **Applications**, choose **Add application**, and follow the five steps: address, built with, HTTPS, protection, and go live.
 
 **On the command line:**
 
@@ -137,7 +137,34 @@ rakitra-waf app add shop --domain shop.example.com --upstream 127.0.0.1:3000 --p
 rakitra-waf app check shop                  # DNS, a normal visit, and a harmless sample attack
 ```
 
-Profiles are `wordpress`, `laravel`, `api`, and `general`. A new application starts in `detect` mode, so nothing is blocked yet.
+**What is it built with? (optional)** Every application that visitors reach over HTTP or HTTPS can be protected, in any language or framework. The core protection (SQL injection, XSS, and so on) is the same for all. If you tell what yours is built with, Rakitra WAF also watches files and pages that attackers look for there. Those rules only record at first.
+
+In the panel you can search for the name, and **Test** or **Find out** may recognize it. That is a guess from the answer of your application (headers, cookies, and the start of the page), so it is only a suggestion. On the command line, `app probe` shows the guess, and `--profile` takes one of these:
+
+| Your application | Profile | Extra rules |
+|---|---|---|
+| WordPress, WooCommerce | `wordpress` | XML-RPC, username lookup, PHP in the upload folder, `wp-config.php`, installer |
+| Laravel, Filament, Livewire | `laravel` | Laravel logs, internal folders, Ignition and Telescope |
+| Symfony | `symfony` | Profiler, internal folders |
+| CodeIgniter | `codeigniter` | Internal folders, debug toolbar |
+| PrestaShop, Moodle, Nextcloud, CakePHP, Yii, plain PHP | `php` | Composer files, `phpinfo`, Adminer, PHPUnit |
+| Joomla | `joomla` | `configuration.php`, settings through the web API, installer, PHP in the image folder |
+| Drupal | `drupal` | `settings.php`, private files, installer, PHP in the upload folder, code in form names |
+| Magento, Adobe Commerce | `magento` | `env.php`, logs, setup pages, PHP in the media folder |
+| Next.js | `nextjs` | Project files, `.next` folder, development server, skipping the middleware |
+| React, Vue, Nuxt, Angular, Svelte, Astro, Express, NestJS | `node` | Project files, Vite development server |
+| Django, Flask, FastAPI, Odoo | `python` | Source and SQLite files, debug toolbar, Werkzeug debugger |
+| Ruby on Rails | `rails` | Keys, settings, logs, debug pages |
+| Spring Boot | `spring` | Actuator, H2 console, Jolokia |
+| ASP.NET | `aspnet` | `web.config`, internal folders, `elmah.axd`, `trace.axd` |
+| Only an API: REST, GraphQL, gRPC | `api` | Debug and monitoring endpoints, unusual methods |
+| Go, Rust, other Java, plain HTML, and everything that is not listed | `general` | None of its own |
+
+Every profile also has a rule for secret and backup files. The Actuator rule (`spring`, `api`) also matches health checks of a monitoring service, so allow that service before you let the rule block.
+
+Not sure? Choose `general`, or nothing in the panel. For a website with its own API, choose what the pages are built with. Databases, email, SSH, FTP, and other services that do not speak HTTP cannot be protected.
+
+An application added with this command starts in `detect` mode, so nothing is blocked yet. The panel asks what you want.
 
 `app check` works before you change DNS. You can also test with curl:
 
@@ -235,6 +262,8 @@ rakitra-waf config diff --help
 rakitra-waf config rollback 3
 ```
 
+In the panel this is **Settings, Configuration**: **What changed?** compares a version with the one before, and **Go back to this** restores it after showing the effect.
+
 Any change that weakens protection is pointed out and needs your approval. In scripts, add `--yes`, and also `--accept-loosening` for changes that weaken protection. Every command accepts `--json`.
 
 ## 7. Events and false positives
@@ -247,7 +276,14 @@ rakitra-waf events export --since 7d --output events.jsonl
 
 A visitor who is blocked sees a block ID. Ask them for it, then run `events show`.
 
-If the request was legitimate, create a narrow exception. It must have a reason and an expiry:
+In the panel, **Activity** has a page **Blocked by mistake?**. It lists requests that may come from real visitors (false positives), shows what they sent, and asks one question: is this a real visitor?
+
+- **Yes, let it through** makes an exception, after showing its effect.
+- **No, an attack** keeps it blocked and takes it off the list.
+
+Nothing changes until you answer. **Exceptions** shows what you let through, until when, and how often it was needed.
+
+On the command line: if the request was legitimate, create a narrow exception. It must have a reason and an expiry:
 
 ```sh
 rakitra-waf exception add --event RKT-7F3A-91C2 --expires 7d --reason "address field contains ../" --dry-run
@@ -264,6 +300,58 @@ If the flagged request really was an attack, mark it so it leaves the false posi
 ```sh
 rakitra-waf false-positive dismiss RKT-7F3A-91C2
 ```
+
+### Ask the AI Advisor
+
+A language model can look at an event and say whether it was probably an attack or a real visitor, why, and what to do next. It only gives advice: it cannot change anything, and you decide. It is off until an administrator turns it on.
+
+**Turn it on** under Settings, **AI Advisor**:
+
+1. Choose a company: OpenAI, Anthropic, Google Cloud (Gemini in Vertex AI), or DeepSeek. The page says what each does with the data it receives. DeepSeek does not rule out training with it, stores it in China, and gives no end date, so check first whether your rules about personal data allow that.
+2. Make a separate API key there, with a **spending limit**, and enter it. For Google Cloud this is the JSON file of a service account with the role Vertex AI User, and a region.
+3. Choose **Test the connection**, then **Review and save**, and agree that the data goes to this company.
+
+There is no way to use another address, a router, or a model of your own.
+
+**Ask** "Was this a real visitor?" on an event, or on a card in "Blocked by mistake?". On Home and on the security check you can ask **What should I do first?**: you get at most five tasks in order, each with a reason and a button. The tasks come from Rakitra WAF. The model only orders and explains them. A task that you finished gets the word "Done".
+
+On **Ready to block?** you can ask whether a rule can start to block. The model reads what the rule found so far, and says whether real visitors would be stopped. It can only be more careful than the page itself: when the page says that it is too early, so does the Advisor. For a rule that found nothing yet, nothing is sent.
+
+The answer names its facts, and **See what was sent** shows everything the company received. The buttons next to a step only open a form or page. Nothing changes until you send it.
+
+- It can be wrong. `deepseek-flash` of DeepSeek passed our tests with made-up cases ([results](AI-ADVISOR.md#results)). All other models say "not tested".
+- You only get answers from facts that your account may see. An operator or admin can ask. Viewers can read answers, and ask when an administrator allows it. An API token needs `advisor:ask` next to the rights for the data.
+- Everyone together can ask 100 questions a day. An administrator can change that.
+- The audit log says who asked, and what the model looked at.
+
+**What is sent** is masked first: values of parameters, bodies, headers, IPs, domains, and names. Masking works by rules and can miss something, such as the name of a person in a comment. To see the facts without sending anything:
+
+```sh
+rakitra-waf advisor event RKT-7F3A-91C2 --show-facts   # was this a real visitor?
+rakitra-waf advisor next --show-facts                  # what should I do first?
+rakitra-waf advisor ready words-001 --show-facts       # can this rule start to block?
+```
+
+The list at the end says who "visitor 1" is, and only you see it. This also helps without a model.
+
+**On the command line:**
+
+```sh
+rakitra-waf advisor status --companies                 # is it on, and what does each company do with data?
+rakitra-waf advisor set --provider openai --model MODEL --key-file KEY
+rakitra-waf advisor test                               # sends one fixed sentence
+rakitra-waf advisor event RKT-7F3A-91C2                # ask, and wait for the answer
+rakitra-waf advisor event RKT-7F3A-91C2 --sent         # also show everything that was sent
+rakitra-waf advisor next                               # what should I do first?
+rakitra-waf advisor ready words-001                    # can this rule start to block?
+rakitra-waf advisor ready --app blog                   # an application that only records
+rakitra-waf advisor helped RKT-7F3A-91C2 yes           # did this help? Also: next, a rule, or app:blog
+rakitra-waf advisor off
+```
+
+`--key-file -` reads the key from standard input. For Google Cloud, also give `--region`. An earlier answer about the same facts is shown again, unless you add `--again`. Ctrl+C stops the question on the server too. Below each step is the command for it, which asks before it changes something.
+
+**In the TUI**, press `i` on an event, in "Blocked by mistake?", on Home, on the security check, or on "Ready to block?". That opens the Advisor and sends nothing: press `i` again to ask, or `s` to see first what is sent. The keys `1` to `5` open a task. For a rule, `b` starts to block, `m` opens the possible mistakes, and `t` tries it. The settings are under Settings, **AI Advisor**.
 
 ## 8. Rules and virtual patches
 
@@ -303,6 +391,18 @@ endpoints:
     rules: { xss-001: detect }
 ```
 
+In the panel, all of this is under **Protection**:
+
+| Page | What it is for |
+|---|---|
+| **Rules** | What is looked for. Each rule blocks, only records, or is off. **Add rule** has examples to start from, and **Close a known hole** makes a virtual patch |
+| **API protection** | For an application that is only an API: a list of what it is used for, so that everything else stands out. See [section 11](#11-api-protection-crs-and-feeds) |
+| **Ready to block?** | Which rules that only record can start to block, and which may have found real visitors |
+| **Try a change** | Who would be blocked, tried on recorded requests. This is `replay` |
+| **Rule packages** | Fixes for known holes, lists of dangerous IPs, and OWASP CRS |
+
+A flag such as "2 possible mistakes to check" at a rule means that it may have matched real visitors (false positives). Check those before the rule blocks.
+
 ## 9. IP, country, and network lists
 
 Denying an address takes effect right away:
@@ -323,9 +423,33 @@ rakitra-waf access geoip asn asn.mmdb
 rakitra-waf access add XX --kind country --app shop --reason "not serving this country"
 ```
 
+There are two kinds of country lists, for all applications or for one:
+
+| You want | In the panel (**Protection**, **IPs and countries**, **Countries**, **Add countries**) | Command |
+|---|---|---|
+| Everyone gets in, except some countries | Block these countries | `access add XX YY --kind country --reason "..."` |
+| Only some countries get in | Let in only these countries | `access add ID --kind country --list only --reason "..."` |
+
+Visitors whose country is unknown get in with the first kind, and are refused with the second. An IP on the allow list always gets in, which is useful for a payment service or monitoring abroad. An entry never ends without `--expires`; in the panel, choose **Never**.
+
+To see the attacks from a country first, select it on the map of the home page, or use the **Country** filter under **Activity** (`rakitra-waf events list --country XX`). **Block this country** there shows how many recorded requests it would refuse.
+
+To limit only a part of an application, use a rule:
+
+```yaml
+id: admin-country
+name: Admin pages only from Indonesia
+action: block
+apps: [shop]
+when:
+  all:
+    - { field: path, starts_with: /admin }
+    - { not: { field: country, in: [ID] } }
+```
+
 ## 10. Bots, login protection, and access gates
 
-These are set per application, in the panel (the **Limits**, **Bot**, and **Access** tabs), in the TUI, or in the configuration file. The example configuration shows every option.
+These are set per application, in the panel (the **Limits and logins**, **Bots**, and **Sign-in gate** sections), in the TUI, or in the configuration file. The example configuration shows every option.
 
 | Feature | Setting | What it does |
 |---|---|---|
@@ -357,7 +481,17 @@ api:
   schema: { learn: true, mode: detect }
 ```
 
-After learning from real traffic, review the schema and approve it:
+**A list of what your API is used for** (the schema) suits an application that is only an API, for example the server behind a mobile app. Rakitra WAF learns which addresses and fields are used, you approve the list, and everything else is recorded or blocked. Do not use it for a website with normal pages: the list counts for the whole application, so a page that is missing from it would be blocked too.
+
+In the panel, open **Protection**, **API protection**:
+
+1. Choose **Start learning**, and let the application be used normally, usually for a few days. Only names and types are remembered, never values. What was learned so far is lost when the service restarts.
+2. Choose **Check the list**. Untick what does not belong, then approve it. You can also upload your own OpenAPI file (JSON).
+3. Requests that are not on the list are now recorded. When there are no real visitors among them, choose **Start to block**. This only blocks while the application itself is in Protect mode.
+
+After a new version of your application with new addresses, choose **Learn again**. Until you approve the new list, nothing is compared.
+
+With the command line:
 
 ```sh
 rakitra-waf schema show shop > openapi.json
@@ -391,8 +525,13 @@ rakitra-waf feed apply ID            # records only; add --block to block
 | `operator` | Also change application modes, judge events, manage exceptions and access lists, run replay and doctor, and read the configuration |
 | `admin` | Everything, including rules, configuration, GeoIP databases, accounts, and the audit log |
 
+A viewer or operator can use all applications, or only some that you choose. With only some, they do not see that the others exist: not in lists, events, statistics, or exports. They also cannot open what is about the whole server, such as the configuration and the security check, and they block an IP for one application at a time. An admin always has all applications.
+
 ```sh
 rakitra-waf user invite alex@example.com --role operator    # prints a one-time token
+rakitra-waf user invite sam@example.com --role viewer --app shop --app blog
+rakitra-waf user role sam@example.com viewer --app shop     # from now on only this one
+rakitra-waf user role sam@example.com viewer --all-apps
 rakitra-waf init --token TOKEN                              # the invited person finishes here
 rakitra-waf user list
 rakitra-waf user reset --help                               # lost password or MFA device
@@ -400,7 +539,9 @@ rakitra-waf token add ci --scope events:read --expires 90d
 rakitra-waf audit --since 7d
 ```
 
-The invited person can also enter the token in the web panel.
+The invited person can also enter the token in the web panel, at `/setup`. A change of access works right away, also for someone who is signed in. If you rename an application, choose it again for the people who may only use some.
+
+In the panel, people are managed under **Settings, Users**, programs under **API tokens**, and **Audit log** says who did what.
 
 The CLI on the server itself connects through a Unix socket that only its owner and root can open, and has full rights. That is how an administrator who lost their MFA device gets back in.
 
@@ -410,7 +551,9 @@ The CLI on the server itself connects through a Unix socket that only its owner 
 rakitra-waf tui
 ```
 
-Keys: `1` to `7` switch screens, `Tab` switches sections, `:` opens the command palette, `?` shows help, `q` quits. The terminal needs at least 80x24. `NO_COLOR=1` turns colors off. Every change is shown before it is applied, and changes that weaken protection ask you to type the object's name.
+The menu, the names, and the texts are the same as in the web panel.
+
+Keys: `1` to `6` open Home, Applications, Activity, Protection, Server, and Settings. `Tab` goes to the next page of a menu, `:` goes to a page by its name (for example `:backup`), `?` shows help, and `q` quits. The last line shows the most important keys of the page. The terminal needs at least 80x24. `NO_COLOR=1` turns colors off. Every change is shown before it is applied, and changes that weaken protection ask you to type the object's name.
 
 ### Remote access
 
@@ -439,7 +582,7 @@ For scripts, put a token in `RAKITRA_WAF_TOKEN`, and set `RAKITRA_WAF_FINGERPRIN
 
 ## 14. Metrics, notifications, and SIEM
 
-All of these are off until you turn them on.
+All of these are off until you turn them on. In the panel they are **Server, Monitoring** and **Settings, Notifications**.
 
 ```sh
 rakitra-waf metrics set                                    # http://127.0.0.1:9100/metrics
@@ -456,6 +599,8 @@ Secrets are read from a file, or from standard input with `-`, so they do not sh
 
 ## 15. Data retention and export
 
+In the panel: **Settings, Data and privacy**.
+
 ```sh
 rakitra-waf data status
 rakitra-waf data set --event-days 14 --sample 5 --mask national_id,tax_id
@@ -466,6 +611,8 @@ rakitra-waf audit --export audit.jsonl
 Passwords, tokens, and cookies are masked before anything is stored. `--mask` adds your own field names. Lowering retention or the disk limit deletes data permanently, so the amount is shown first and needs approval. Exports contain visitor IP addresses.
 
 ## 16. Backup and restore
+
+In the panel: **Server, Backup**. Choose a passphrase there first.
 
 ```sh
 rakitra-waf backup settings --passphrase --schedule daily --keep 7
@@ -514,15 +661,18 @@ Copy each node's certificate files to the node, then set the `cluster`, `storage
 rakitra-waf cluster status
 ```
 
+In the panel, **Server, Servers** shows which servers are up to date.
+
 Nodes keep serving with the last configuration when the controller or database is down. PostgreSQL is not included in the built-in backup, so back it up with `pg_dump`. Redis connections do not use TLS, so keep them on a private network.
 
-## 19. Plugins, AI suggestions, and eBPF
+## 19. Plugins and eBPF
 
 - **WebAssembly plugins** add your own checks with memory and instruction limits. Set them under `plugins`; see [examples/plugins](../examples/plugins/). The shipped systemd unit sets `MemoryDenyWriteExecute=true`, which plugins cannot run under, so change it if you use them.
-- **AI rule suggestions** are off by default. Set up `ai` with a local model or the Claude API, then run `rakitra-waf suggest ask`, `suggest list`, and `suggest approve`. A suggestion is tried by replay first and installed in detect mode. With the `claude` provider, masked data is sent to Anthropic.
 - **eBPF** adds TCP counters to the metrics on Linux. See [ebpf/README.md](../ebpf/README.md).
 
 ## 20. Troubleshooting
+
+`rakitra-waf doctor`, or **Server, Security check** in the panel, looks for ways around the protection and says what to do.
 
 | Problem | What to do |
 |---|---|

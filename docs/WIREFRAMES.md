@@ -119,9 +119,9 @@ Use the original vector files from the design team. Do not redraw the logo in co
 │ ▣ Applications   │   Page title                           [Main action]  │
 │ ≋ Activity   (4) │   One line description                                │
 │ ⛨ Protection     │                                                       │
-│ {} API           │   ┌─────────────────────────────────────────────┐     │
-│ ▤ Server         │   │ Content                                     │     │
-│ ⚙ Settings       │   └─────────────────────────────────────────────┘     │
+│ ▤ Server         │   ┌─────────────────────────────────────────────┐     │
+│ ⚙ Settings       │   │ Content                                     │     │
+│                  │   └─────────────────────────────────────────────┘     │
 │                  │                                                       │
 │ « Collapse       │                                                       │
 └──────────────────┴───────────────────────────────────────────────────────┘
@@ -134,29 +134,32 @@ Use the original vector files from the design team. Do not redraw the logo in co
 | Bell | Notices: attack spike, node down, certificate, update |
 | User menu | Name, role, theme, language, sign out |
 
-Submenus: **Activity** (Events, False positives, Exceptions, Statistics). **Protection** (Rules, IPs and regions, Replay, CRS, patches, and feeds, Plugins, AI suggestions). **API** (Schemas, Protocols). **Server** (Cluster, Doctor, Metrics, Backup, Updates). On phones the sidebar becomes a slide-out menu.
+Submenus: **Activity** (Events, False positives, Exceptions, Statistics). **Protection** (Rules, IPs and countries, API protection, Ready to block?, Try a change, Rule packages). **Server** (Security check, Servers, Monitoring, Backup, Updates). **Settings** (My account, Users, API tokens, Notifications, Data and privacy, Configuration, Audit log). On phones the sidebar becomes a slide-out menu.
 
 ### W01. First setup
 Features: SC-01, SC-02, SC-03 · Access: holder of the setup token
 
 ```
-┌──────────────── [Rakitra WAF logo] ────────────────┐
-│  Step  ① Account ─ ② MFA ─ ③ Backup codes ─ ④      │
-│                                                    │
-│  Setup token  [______________]  (from terminal)    │
-│  Name         [______________]                     │
-│  Email        [______________]                     │
-│  Password     [______________]  Strength: ███░     │
-│                                        [Next]      │
-└────────────────────────────────────────────────────┘
+┌──── 1/2, always dark ──────┬─────────── 1/2 ───────────┐
+│ [Logo]                     │  Tell us who you are      │
+│ Your firewall is ready.    │  Name       [__________]  │
+│ Now make it yours.         │  Email      [__________]  │
+│ ✓ Setup token              │  Password   [________ 👁] │
+│ ② Your details             │  Repeat     [________ 👁] │
+│ ③ Authenticator app        │  ✓ 12 characters or more  │
+│ ④ Recovery codes           │  [      Continue →      ] │
+│ Keep your phone nearby     │           Back            │
+└────────────────────────────┴───────────────────────────┘
 ```
+
+Same layout as W02. Below 1024 px the steps become a "Step 2 of 4" line with a bar in the dark header.
 
 | Step | Shows |
 |---|---|
-| Account | One-time setup token, name, email, password, password rules |
-| MFA | TOTP QR code, manual key, 6-digit code field |
-| Backup codes | One-time codes, download button, "I saved them" checkbox |
-| Done | Panel address, "panel is local only" status, "Add your first application" button |
+| Token | The command that makes a token, with a copy button. People who were invited see their own text |
+| Details | Name, email, password, and password rules that are ticked off while typing |
+| Authenticator | TOTP QR code, manual key, 6-digit code field. On phones also a link that opens the app |
+| Recovery codes | One-time codes, copy and download buttons, "I have saved them" checkbox. The browser warns before leaving without saving |
 
 Rule: there is no default account. The setup token expires once used.
 
@@ -164,12 +167,16 @@ Rule: there is no default account. The setup token expires once used.
 Features: SC-02 · Access: public (panel)
 
 ```
-┌──────── [Logo] ────────┐      ┌─── Verification ───┐
-│ Email      [________]  │      │ 6-digit code       │
-│ Password   [______] 👁 │  →   │ [_ _ _ _ _ _]      │
-│           [Sign in]    │      │ Use a backup code  │
-└────────────────────────┘      └────────────────────┘
+┌──── 1/2, always dark ──────┬─────────── 1/2 ───────────┐      ┌── One more step ───┐
+│ [Logo]                     │  Welcome back             │      │ 6-digit code       │
+│ Good traffic in.           │  Work email [✉ ________]  │  →   │ [______]           │
+│ Attacks out.               │  Password   [🔒 ______ 👁] │      │ [Verify →]         │
+│ (request) →  ⛨  → ✓ (app)  │  [       Sign in →      ] │      │ Use a recovery code│
+│ Three short benefits       │  Invited?     Set up      │      └────────────────────┘
+└────────────────────────────┴───────────────────────────┘
 ```
+
+Below 1024 px the left panel is gone: a dark header sits above a sheet with the form. The illustration shows example requests moving to the shield: visitors pass to the application, attacks stop, show their name, and fade. It always starts by itself and has a Pause button that is remembered. It animates only `transform` and `opacity`, without timers. When the system asks for reduced motion, the glow and the entrance effects are off, but the requests still move. The headline is 40/48. On this screen only, secondary text is `#5A6070` / `#A9AFBC` and lines are `#D5D9E2` / `#34363D`.
 
 | Element | Notes |
 |---|---|
@@ -181,30 +188,39 @@ Features: SC-02 · Access: public (panel)
 Features: OP-04, OP-11, EZ-09 · Access: Viewer
 
 ```
- Home                                   [1 hour|24 hours|7 days] [+ Application]
- ┌ Everything protected ●  3 applications · 2 nodes · 1 thing needs attention ─┐
- └─────────────────────────────────────────────────────────────────────────────┘
- ┌ Requests ─────┐ ┌ Blocked ──────┐ ┌ Flagged ──────┐ ┌ p99 latency ──┐
- │ 1.2M   ▲4%    │ │ 3,421  ▲12%   │ │ 210           │ │ 3.1 ms        │
- └───────────────┘ └───────────────┘ └───────────────┘ └───────────────┘
- ┌ Traffic and blocks (line chart) ─────────────────────────────────────────┐
- └──────────────────────────────────────────────────────────────────────────┘
- ┌ To do ──────────────────────────┐ ┌ Top attacks ───────────────────────┐
- │ ⚑ 4 false positives   [Review]  │ │ SQL injection        1,890  ███    │
- │ ◐ "blog" ready to block [View]  │ │ XSS                    702  ██     │
- │ ⚠ Certificate 12 days [Renew]   │ │ Path traversal         311  █      │
- └─────────────────────────────────┘ └────────────────────────────────────┘
- ┌ Applications: name · status · RPS · blocks · upstream ───────────────────┐
- └──────────────────────────────────────────────────────────────────────────┘
+ Home                                      [24 hours|7 days|30 days] [+ Application]
+ ┌ ✓ Everything is protected ──── Applications: 3 · Needs attention: 1 · Uptime ──┐
+ └────────────────────────────────────────────────────────────────────────────────┘
+ ┌ What should I do first? ───────────── See what is sent  [Ask the Advisor] ─────┐
+ └────────────────────────────────────────────────────────────────────────────────┘
+ ┌ Traffic ───────────────┐ ┌ Protection ────────────┐ ┌ Health ────────────────┐
+ │ Requests Visitors IPs  │ │ Blocked Flagged IPs    │ │ 4xx    5xx    Delay    │
+ └────────────────────────┘ └────────────────────────┘ └────────────────────────┘
+ ┌ Where traffic comes from ────── [Access|Blocked] ┐ ┌ Right now ──────── Live ┐
+ │                                                  │ │ 43 requests/s  ▂▅▃▆▄▅   │
+ │   World map of dots, one shade per country       │ └─────────────────────────┘
+ │                                                  │ ┌ Latest attacks ─────────┐
+ │ Indonesia 34%  United States 23%  Singapore 6%   │ │ ⊘ GET /login   China    │
+ └──────────────────────────────────────────────────┘ └─────────────────────────┘
+ ┌ Requests and blocks (line charts) ───────────────┐ ┌ To do ──────────────────┐
+ └──────────────────────────────────────────────────┘ └─────────────────────────┘
+ ┌ Top attacks ───────────┐ ┌ Response status ───────┐ ┌ Popular pages ─────────┐
+ ┌ Referring sites ───────┐ ┌ Browsers and clients ──┐ ┌ Operating systems ─────┐
+ ┌ Applications: name · status · RPS · blocks · upstream ─────────────────────────┐
 ```
 
 | Block | Contents |
 |---|---|
-| Overall status | Health, number of applications, nodes, problems |
-| Number cards | Total requests, blocked, flagged, p99 latency, change from the previous period |
+| Overall status | One thin line: health on the left, number of applications and problems on the right |
+| What should I do first? | The AI Advisor (W25). Only when it is turned on |
+| Number cards | Requests, visitors, unique IPs · blocked, flagged, attacking IPs · 4xx, 5xx, delay added by the WAF (p99). Visitors and unique IPs are estimates |
+| Map | Shade by number of requests or blocked requests. Pointing at a country shows its name and number. The five busiest pulse, and a new attack flashes on its country within 3 seconds. Only `transform` and `opacity` move. The list below has the same numbers. Without a country database it says where to install one |
+| Right now | Requests in each of the last 60 seconds. Pauses while the page is hidden |
+| Latest attacks | The last 6 events |
 | Chart | Requests and blocks over time |
 | To do | At most 5 tasks by priority, each with a button |
 | Top attacks | Category and count. Clicking opens Activity with a filter |
+| Other lists | The five most common of each |
 | Empty | "No applications yet" and a wizard button |
 
 ### W04. Application list
@@ -212,54 +228,61 @@ Features: PX-02 · Access: Viewer, changes: Admin
 
 ```
  Applications                                              [+ Add application]
- 🔍 Search   [Status ▾] [Profile ▾]
- ┌──────────┬──────────────────┬──────────────┬─────────┬──────┬────────┬────┐
- │ Name     │ Domain           │ Status       │Upstream │ RPS  │Blocked │    │
- │ shop     │ shop.example.com │ ● Protect    │ 2/2 ✓   │ 310  │ 1,204  │ ⋯  │
- │ blog     │ blog.example.com │ ◐ Detect     │ 1/1 ✓   │  12  │     0  │ ⋯  │
- │ api      │ api.example.com  │ ✕ Offline    │ 0/2     │   0  │     0  │ ⋯  │
- └──────────┴──────────────────┴──────────────┴─────────┴──────┴────────┴────┘
+ [🔍 Search by name or domain     ]  [All | Protect | Detect | Needs attention]
+ ┌ S  shop                ● Protect ┐ ┌ B  blog                 ◐ Detect ┐
+ │    shop.example.com              │ │    blog.example.com              │
+ │ Requests  Blocked  Servers  Cert │ │ Requests  Blocked  Servers  Cert │
+ │ 310/s     1,204    2 of 2   64 d │ │ 12/s      0        1 of 1   64 d │
+ └──────────────────────────────────┘ └──────────────────────────────────┘
 ```
 
-The `⋯` menu: Open, Change mode, Duplicate settings, Turn off, Delete (type the name).
+A card names each server that does not respond. "Needs attention" shows applications that are off, miss a server, or have a certificate problem. Without applications, the page explains what can be protected and how to start.
 
 ### W05. Add application wizard
 Features: EZ-08, PX-01, PX-03, PX-05 · Access: Admin
 
 ```
- ① Address ─── ② Type ─── ③ Certificate ─── ④ Protection ─── ⑤ Test
- ┌──────────────────────────────────────────────────────────────┐
- │ Name            [shop__________]                             │
- │ Domain          [shop.example.com___] [+ domain]             │
- │ Upstream        [http://127.0.0.1:3000] [Test] ✓ 12ms        │
- │ Is there a CDN or proxy in front?  (•) No ( ) Yes [IP...]    │
- │                                        [Cancel]  [Next]      │
- └──────────────────────────────────────────────────────────────┘
+ ━━━━━━━━━━ ────────── ────────── ────────── ──────────
+ 1. Address  2. Built with 3. HTTPS  4. Protection  5. Go live
+ Where is your application?                      ┌ How it will work ──┐
+ ┌────────────────────────────────────────────┐  │ ◯ Visitor          │
+ │ Domain                 [shop.example.com ×]│  │ │ https://shop...  │
+ │ Address of application [127.0.0.1:3000] [Test] ✓ 12 ms │ ● Rakitra WAF      │
+ │ Name in this panel     [shop]              │  │ │ Blocks attacks   │
+ └────────────────────────────────────────────┘  │ ◯ Your application │
+ (•) No, directly   ( ) Yes, through a CDN       │   127.0.0.1:3000   │
+ [Cancel]                          [Continue]    └────────────────────┘
 ```
 
 | Step | Choices and information |
 |---|---|
-| Address | Name, domain, upstream (HTTP, HTTPS, gRPC), test result, trusted proxies |
-| Type | Cards: WordPress, Laravel, API, General site. Each card explains which rules are on |
-| Certificate | Let's Encrypt, your own upload, or no TLS (with a warning) |
-| Protection | "Recommended": base rules block, profile rules detect. Summary in plain language |
-| Test | How to point DNS, DNS check, test request, result |
+| Address | Domains (a pasted address is cleaned), where the application runs with a test, the name (follows the domain), CDN or proxy addresses, and what can and cannot be protected |
+| Built with (optional) | Search and often used technologies, or "Not listed, or I do not know" (chosen at first). A suggestion when the test recognized the application, which people accept or ignore. A result that says that protection is full, and which rules are added |
+| HTTPS | Let's Encrypt, your own upload, or no HTTPS (with a warning) |
+| Protection | "Block attacks now" (recommended) or "Only record at first". The extra rules only record at first |
+| Go live | The DNS record to make, DNS check, test request, result |
 
 ### W06. Application detail: Overview
 Features: EZ-02, EZ-09 · Access: Viewer, mode changes: Operator
 
 ```
- ‹ Applications   shop  shop.example.com   ● Protect               [Mode ▾]
- [Overview] [Proxy] [TLS] [Detection] [Limits] [Bot] [Access] [Block page]
- ┌ Mode ─────────────────────────────────────────────────────────────────┐
- │ (•) Protect      ( ) Detect      ( ) Disabled                         │
- └───────────────────────────────────────────────────────────────────────┘
- ┌ Per endpoint ─────────────────────────────────────────────────────────┐
- │ /checkout     ◐ Detect     Ready to block? Yes, 0 FP in 12,400 req    │
- │ /login        ● Protect                                   [Change]    │
- └───────────────────────────────────────────────────────────────────────┘
- [number cards]  [chart]  [last 10 events]
+ S  shop  ● Protect                                       [Duplicate] [Delete]
+    shop.example.com ↗
+ Overview         ┌ Requests now │ Blocked, 24 h │ Servers online │ Certificate ┐
+ Setup            └──────────────┴───────────────┴────────────────┴─────────────┘
+  Connection      ┌ Protection mode ────────────────────────────────────────────┐
+  HTTPS           │ (•) Protect          ( ) Detect          ( ) Off            │
+ Protection       └─────────────────────────────────────────────────────────────┘
+  Detection       ┌ Is it working? ─────────────────────────────────[Test now]──┐
+  Limits, logins  └─────────────────────────────────────────────────────────────┘
+  Bots            ┌ The way of a request ───┐ ┌ Ready to block? ────────────────┐
+  API protection  └─────────────────────────┘ └─────────────────────────────────┘
+ Visitors         ┌ Latest events ──────────────────────────────────────────────┐
+  Sign-in gate    └─────────────────────────────────────────────────────────────┘
+  Block page
 ```
+
+The sections are above the page on smaller screens. Every group of settings starts with a sentence that says what it is for. Durations and sizes are shown in minutes, hours, KB, or MB. Changes stay a draft, also in other sections, until they are reviewed and applied.
 
 | "Ready to block" information | Notes |
 |---|---|
@@ -404,167 +427,177 @@ The block ID is always there. Rule details cannot be inserted into the page.
 Features: OP-06, OP-04, EZ-05 · Access: Viewer
 
 ```
- Activity                                           [● Live] [Export JSON]
- 🔍 Block ID, IP, path...  [Time ▾] [Application ▾] [Action ▾] [Category ▾] [Country ▾]
- ┌ bar chart of event counts, drag to select a range ───────────────────────┐
+ Events                                                          [Export JSON]
+ 🔍 Block ID, IP address, or rule   [1 hour|24 hours|7 days|30 days] [All|Blocked|Let through]
+ [Kind of attack ▾] [Country ▾] [Application ▾] [Clear filters]    Update live ( )
+ With a country chosen: Too many attacks from there?        [Block this country]
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ ⊘ SQL injection · Blocked                 Indonesia       5 minutes ago  │
+ │   GET /products · shop, in the “id” parameter  203.0.113.9               │
  └──────────────────────────────────────────────────────────────────────────┘
- ┌──────────┬───────────┬──────┬─────────────────┬──────────────┬───────────┐
- │ Time     │ Action    │ App  │ Threat          │ Request      │ IP        │
- │ 02:14:09 │ ⊘ Blocked │ shop │ SQL injection   │ GET /products  │ 203.0.113.9│
- │ 02:13:51 │ ⚑ Flagged │ api  │ Rate limit      │ POST /login  │ 198.51.100.4│
- └──────────┴───────────┴──────┴─────────────────┴──────────────┴───────────┘
- With selected: [Allow] [Block IP] [Mark as false positive]
 ```
 
-Live mode holds updates while the user scrolls, with a "12 new events" button.
+Titles are words, and not rule IDs. The whole row opens W15. Live mode waits while the user reads further down.
 
 ### W15. Event detail (drawer)
 Features: EZ-04, EZ-05, SC-04 · Access: Viewer, actions: Operator
 
 ```
- ⊘ SQL injection attempt blocked                                 [×]
- RKT-7F3A-91C2 · Dec 27 02:14:09 · shop
- ┌ Why it was blocked ────────────────────────────────────────┐
- │ Parameter "id" contains a database command.                │
- │ Value:  1' OR '1'='1        ← matching part highlighted    │
- │ Rule: sqli-014 · score 8 with a threshold of 5             │
+ SQL injection                                                   [×]
+ ⊘ Blocked  5 minutes ago   27 Dec 2026, 02:14:09
+ This request was stopped and never reached shop.
+ Block ID RKT-7F3A-91C2                                       [Copy]
+ Why it was blocked
+   Parameter "id" contains a database command.
+   1' OR '1'='1                 ← matching part marked
+   Rule SQL injection (sqli-001) · Score 8. shop blocks from 5.
+ ┌ Was this a real visitor? ──────────────────────────────────┐
+ │ [Yes, let it through] [No, an attack]  Not sure, decide later │
  └────────────────────────────────────────────────────────────┘
- [Overview] [Request] [Response] [Rules] [IP history]
- Client: IP, country, ASN, user agent      Processing time: 0.4 ms
- [This is a false positive]   [Block IP]   [Copy as curl]
+ Who sent it    [Everything from this IP] [Block IP] [Block country]
+ What was sent  method, path, headers, body, without secrets
 ```
 
-| Tab | Contents |
-|---|---|
-| Request | Method, path, query, headers, body. Passwords, tokens, and cookies are masked |
-| Response | Status, size, upstream time |
-| Rules | Every matching rule with its score |
-| IP history | Other events from the same IP |
+Limits, bots, and lists are settings and not rules, so the question is replaced by a link to that setting.
 
-"Copy as curl" uses the masked values and warns that the contents may be harmful.
-
-### W16. False positives
+### W16. Blocked by mistake? (false positives)
 Features: EZ-06 · Access: Operator
 
 ```
- False positives   Similar blocks that may be wrong                (4 waiting)
+ Blocked by mistake?   ① Look at what was sent ② Let it through ③ Or say it is an attack
+ 4 questions waiting. Nothing changes until you answer.      [All|blog|shop]
  ┌──────────────────────────────────────────────────────────────────────────┐
- │ POST /checkout · parameter "note" · rule xss-007                         │
- │ 38 times · 31 users · first Dec 25 · last 10 minutes ago                 │
- │ Why suspected: many different IPs, normal sessions                       │
- │ Example: "Deliver <before> 5 pm"                                         │
- │            [View examples] [It is an attack] [Create exception]          │
+ │ Looked like XSS, in the “comment” field           42 visitors 57 requests│
+ │ POST /comments · blog                                                    │
+ │ What a visitor sent              Why it may be a mistake                 │
+ │ I had to put <script src=...     41 of 42 IPs never triggered another rule│
+ │ Is this a real visitor?   See the whole request [No, an attack] [Yes, let it through]│
  └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-Groups can come from user reports (block ID) or from automatic patterns. The system never creates an exception on its own.
+Groups can come from user reports or from automatic patterns. The system never creates an exception on its own. "No, an attack" can be undone.
 
 ### W17. Exceptions
 Features: EZ-06, DT-07 · Access: Operator
 
 ```
- Create exception
- ① Scope     Application [shop] Path [/checkout] Method [POST]
-             Parameter [note] Rule [xss-007]
- ② Valid for [7 days | 30 days | 90 days | date]
- ③ Reason    [______________________________]  (required)
- ④ Effect    38 real requests will pass · 0 known attacks pass with them
-             ⚠ A wide scope is shown here
-                                           [Cancel] [Apply]
+ Let this through
+ No longer checks  the “comment” field      (a choice when several values matched)
+ For               XSS
+ Only on           POST /comments of blog
+ Why is this safe? [______________________________]  (required)
+ For how long?     [7 days | 30 days | 90 days]
+                                                [Cancel] [See the effect]
+ Then: 57 of 900 recorded requests would now get through, none marked as an attack
+                                                [Back] [Let it through]
 ```
 
-Exception list: scope, owner, reason, created, expires, times used, [Extend] [Revoke]. An exception for "every rule on every path" is rejected.
+The list has a card for each exception: what is not checked and where, the reason, who made it, when it ends, and how often it was needed. "Ends soon", "Not used", and "Broad" point out what needs a look. Actions: [More time] [End now]. An exception for "every rule on every path" is rejected.
 
 ### W18. Rules
 Features: DT-05, DT-06, DT-07, EZ-02 · Access: Viewer, changes: Admin
 
 ```
- Rules                                    [Import ▾] [+ Rule] [+ Virtual patch]
- [Built-in] [Custom] [OWASP CRS] [Packages]   🔍  [Category ▾] [Status ▾]
- ┌────┬───────────┬──────────────────────┬─────────┬──────────────┬─────────┐
- │ On │ ID        │ Name                 │ Score   │ Mode         │ Hits 7d │
- │ ●  │ sqli-014  │ SQL tautology        │ 8       │ ● Protect    │ 1,204   │
- │ ●  │ cust-002  │ Close /wp-config     │ block   │ ◐ Detect     │ 3       │
- └────┴───────────┴──────────────────────┴─────────┴──────────────┴─────────┘
+ Rules                                        [Close a known hole] [Add rule]
+ [All 17|Block 12|Only record 4|Off 1]  🔍 name, ID, or CVE
+ 4 rules only record, so what they find still gets through. See which can start
+ Your own rules
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ ≡  No links in comments                          28        [Only record ▾]│
+ │    Against advertising in comments               matches in 7 days        │
+ │    cust-002 · blog · Adds 5 to the score                                  │
+ │    ⚑ 1 possible mistake to check                                          │
+ └──────────────────────────────────────────────────────────────────────────┘
+ Built-in protection
+ ┌ ⛁  SQL and NoSQL injection. Stops commands that would read or change ... ┐
 ```
+
+Every rule says in one sentence what it stops. Possible mistakes (false positives) lead to W16. A change of what a rule does is shown first, and can be tried on recorded requests.
 
 ### W19. Rule editor
 Features: DT-05, DT-07, EZ-03 · Access: Admin
 
 ```
- [Visual | YAML | SecLang]
- Name [______]  Application [▾]  Mode [Detect ▾]  Score [5]
- IF     [Path ▾] [starts with ▾] [/admin]                 [×]
- AND    [IP ▾]   [is not in ▾]   [list:office]            [×]  [+ condition]
- THEN   [Block ▾]   Note [CVE/ticket ____]  Expires [optional]
- ┌ Quick test: method, path, headers, body ─ [Run] → matches condition 1 ───┐
- └─────────────────────────────────────────────────────────────────────────┘
-                              [Save draft] [Replay] [Turn on]
+ Start from an example: (Close a page) (Admin pages only from the office) ...
+ Which requests?
+   When  [Page address ▾] [starts with ▾]   [/admin]          [×]
+   and   [IP of the visitor ▾] [is not one of ▾] [203.0.113.0/24] [×]
+   [Add a condition]
+   In words: when the page address starts with "/admin", and the IP ...
+ What does this rule do now?      (•) Block ( ) Only record ( ) Off
+ What should happen on a match?   ( ) Add to the score (•) Block right away ( ) Let it through
+ Name and place                   name, ID, reason, last day, applications
+ Try it on one request            method, address, IP, headers, body  [Try it]
+ Edit as [Form | YAML]            [Save, but keep it off] [Start recording]
 ```
 
-Syntax errors point to the line. New rules start in detect mode.
+Syntax errors point to the line. New rules only record at first.
 
-### W20. OWASP CRS and ModSecurity import
-Features: DT-13, DT-16 · Access: Admin
+### W20. Rule packages: OWASP CRS and ModSecurity
+Features: DT-13, DT-16 · Access: Viewer
 
-```
- Installed CRS: version x.y · [Check for updates] · paranoia [1 ▾]
- Rule groups: REQUEST-942 SQLi [●] ... rule count, hits in 7 days
- ┌ Import SecRule ─ [Choose file] ─────────────────────────────┐
- │ Imported 212 · Warnings 6 · Not supported 2                 │
- │ line 48: operator not supported   [View]                    │
- │                        [Cancel] [Import in detect mode]     │
- └─────────────────────────────────────────────────────────────┘
-```
+The last section of W23. Shows each set with its number of rules, strictness, and what it does. Lines that are not supported are listed with the reason. Without a set, it shows what to add to the configuration.
 
-No rule is skipped silently.
-
-### W21. Replay
+### W21. Try a change (replay)
 Features: EZ-03, SC-04 · Access: Operator
 
 ```
- Try a change  [Rule draft ▾]  against  [last 24 hours ▾]  [shop ▾]
- Sample: 48,000 recorded requests                              [Run]
- ████████████░░░░ 72%   [Cancel]
- ┌ Result ──────────────────────────────────────────────────────┐
- │ Newly blocked 41   Now let through 0   Unchanged 47,959      │
- │ [Tab: Newly blocked | Now let through]  list of requests     │
- └──────────────────────────────────────────────────────────────┘
- [Turn on in detect mode]   [Turn on and block]
+ 1 What do you want to try?
+   (•) Block with everything  ( ) Block with one rule  ( ) Use another configuration
+ 2 On which requests?  [1 hour|24 hours|7 days|30 days]  [All applications ▾]
+                                                             [Show the effect]
+ ┌ 41 more requests would be blocked ───────────────────────────────────────┐
+ │ 41 Would be blocked      0 Would get through      47,959 No difference   │
+ │ Newest examples: GET /report · shop: ...            [See the request]    │
+ │ ▸ How sure is this?                                                      │
+ └──────────────────────────────────────────────────────────────────────────┘
+ Nothing changed yet.                                       [Start to block]
 ```
 
-Shows what the sample covers and its limits. Replay sends no requests to the application.
+"How sure is this?" says what the recordings cover. Nothing is sent to the application.
 
-### W22. IPs and regions
+### W21b. Ready to block? (readiness)
+Features: EZ-09 · Access: Viewer, changes: Admin
+
+```
+ 1 Record first   2 Check for mistakes   3 Start to block
+ ┌ No links in comments ─────────────────────── ⚑ Check the mistakes first ┐
+ │ blog   It may have found real visitors in 1 place. Check now             │
+ │ Blocking now could turn away real visitors.                              │
+ │                              [See who would be blocked] [Start to block] │
+ └──────────────────────────────────────────────────────────────────────────┘
+```
+
+States: Safe to start, Check the mistakes first, Still collecting (with progress in days and requests). An application that only records is shown apart, because its rules cannot block whatever they are set to. When the AI Advisor is on, a card that found something also has "A second opinion" (W25).
+
+### W22. IPs and countries
 Features: DT-08, DT-12 · Access: Operator
 
 ```
- [IP lists] [Countries] [ASN]
- [+ IP/CIDR] [Import CSV]   🔍
- IP/CIDR          List     Reason       By     Expires     Hits
- 203.0.113.0/24   Deny     scanning     SP     Jan 3       812
- 10.0.0.0/8       Allow    office       SP     never       -
- Country: search + pick · mode (•) Deny selected ( ) Allow only selected
- GeoIP database: version, date, [Upload]
+ [IP addresses 6|Countries 2|Networks (ASN)]  🔍        [Import CSV] [Add IPs]
+ ⚠ Only visitors from Indonesia can open shop. Everyone else is blocked ...
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ ☐ 203.0.113.0/24  ⊘ Blocked                       Ends in 6 days [Remove]│
+ │   Scans for backup files                          Blocked 812 requests   │
+ │   All applications · SP, 3 Jan                                           │
+ └──────────────────────────────────────────────────────────────────────────┘
+ Location databases: country and network, with their age     [Replace] [Upload]
 ```
 
-A warning appears if a rule would block the IP the administrator is using.
+Adding asks what should happen, for whom, why, and for how long. The effect on recorded requests is shown before it is used, with a warning when the administrator's own IP would be blocked.
 
-### W23. Virtual patches and threat feeds
-Features: DT-14, DT-15, SC-06 · Access: Admin
+### W23. Rule packages: fixes and lists of dangerous IPs
+Features: DT-14, DT-15, SC-06 · Access: Viewer, changes: Admin
 
 ```
- ┌ Available virtual patches ───────────────────────────────────────┐
- │ CVE-XXXX-NNNN · Critical · example plugin  ✓ valid signature     │
- │ Affected: blog             [Details] [Test by replay] [Install]  │
- └──────────────────────────────────────────────────────────────────┘
- ┌ Threat feeds ────────────────────────────────────────────────────┐
- │ Name · source · IP count · updated · action [Detect ▾] [●]       │
- │ [+ Feed]                                                         │
- └──────────────────────────────────────────────────────────────────┘
+ Fixes for known holes                                [Check for new fixes]
+   Example plugin: upload without sign-in  (Block)     [Remove] [Only record]
+   Example module: price can be changed                             [Install]
+ Lists of dangerous IPs
+   botnet  (Only record)            1,232 addresses   Updated 2 minutes ago
 ```
 
-A package with an invalid signature cannot be installed.
+A package with an invalid signature is refused. A new fix only records at first. What is not used yet shows what to add to the configuration.
 
 ### W24. WASM plugins
 Features: DT-17 · Access: Admin
@@ -578,50 +611,43 @@ Features: DT-17 · Access: Admin
 
 Permissions are shown before a plugin is turned on. A plugin that goes over its limits is stopped and logged.
 
-### W25. AI rule suggestions
-Features: EZ-13 · Access: Admin
+### W25. AI Advisor
+Features: EZ-13 · Access: Operator, reading: Viewer, settings: Admin
+
+On an event (W15), on a card in "Blocked by mistake?" (W16), on Home (W03), on "Ready to block?" (W21b), on the security check (W30), and a page under Settings. The screens and all states are in the [plan](AI-ADVISOR.md#6-screens). The TUI has the same in T12 and T10.
+
+### W26. Protection: API protection
+Features: EZ-10, EZ-11 · Access: Viewer, changes: Admin
 
 ```
- AI suggestions  [○ Off]  Provider: not set   [Set up in Settings]
- ┌ Suggestion #12 ───────────────────────────────────────────┐
- │ "Block the scanning pattern on /backup*"                  │
- │ Based on: 214 events · Rule: (YAML)                       │
- │ Replay: 214 blocked, 0 real requests                      │
- │              [Reject] [Edit] [Approve in detect mode]     │
- └───────────────────────────────────────────────────────────┘
+ API protection
+ The rules stop what looks dangerous. This also stops what is unknown.
+ ┌ (i) Do you need this? Only for an application that is only an API ───────┐
+ (1) Learn               (2) Check the list          (3) Guard
+ ┌ shop ───────────────────────────── ✓ Learn  (2) Check the list  (3) Guard ┐
+ │ Found 9 addresses in 1,240 requests                     [Check the list] │
+ │ GraphQL, gRPC, and WebSocket: not used                                   │
+ │                              Upload an OpenAPI file  Turn off  All settings
+ ┌ blog ────────────────────────────────────────────────────────────────────┐
+ │ Not used. Fine for a normal website.                    [Start learning] │
+ ┌ api ─────────────────────────────── ✓ Learn  ✓ Check the list  (3) Guard ┐
+ │ ◐ Only records what is not on the list    [See the list] [Start to block]│
+ │ 12 requests did not fit in the last 24 hours. Look at them               │
+ └──────────────────────────────────────────────────────────────────────────┘
+
+ Drawer: Addresses of shop
+ [✓] GET  /products/{id1}   ▸ 1 field                          420 requests
+ [✓] POST /api/cart         ▸ 2 fields                          96 requests
+ [ ] GET  /old-page                                      ⚠ only 1 request
+                                                      [Approve 2 addresses]
 ```
 
-The approve button is enabled only after the replay finishes. The data sent to the provider is shown.
-
-### W26. API schemas
-Features: EZ-10, EZ-11 · Access: Admin
-
-```
- Application [api ▾]  Learning [● on, 6 days]   [Import OpenAPI] [Export]
- Endpoint              Requests  Parameters  Schema status       Violations
- GET  /users/{id}      12,040    2           ✓ Approved          3
- POST /orders           1,220    9           ◐ Proposed          -
- ── Detail POST /orders ──────────────────────────────────────────
- Parameter   Location  Type     Required  Limits       Example (masked)
- qty         body      integer  yes       1..100       2
- On violation [Detect ▾]           [Reject] [Edit] [Approve]
-```
-
-Endpoints that are not known yet are listed on the "Unlisted" tab.
+Every change is reviewed before it is applied. An approved list only records until someone chooses "Start to block". What is being learned is lost when the service restarts, and the page says so.
 
 ### W27. Protocols: GraphQL, gRPC, WebSocket
 Features: EZ-12, PX-08, PX-09 · Access: Admin
 
-```
- [GraphQL] [gRPC] [WebSocket]
- GraphQL:   endpoint [/graphql] depth [8] complexity [1000]
-            aliases [15] batch [5] introspection [○]
- gRPC:      [Upload .protoset descriptor] · services and methods · action per method
-            max message size [4 MB]
- WebSocket: path [/ws] inspect messages [●] max size [64 KB]
-            messages/second [20] allowed origins [+]
- Statistics: inspected · rejected · top reasons
-```
+A section of the application, "API protection", with one switch for each: the list of allowed addresses, GraphQL limits, the methods of gRPC, and WebSocket messages.
 
 ### W28. Statistics
 Features: OP-11 · Access: Viewer
@@ -636,115 +662,147 @@ Features: OP-11 · Access: Viewer
 
 There is no world map, to keep the page light.
 
-### W29. Nodes and cluster
-Features: OP-13, OP-18, OP-19, NF-01 · Access: Admin
+### W29. Servers
+Features: OP-13, OP-18, OP-19, NF-01 · Access: Operator
 
 ```
- Cluster                                                     [+ Join node]
- Name     Role         Status     Version Config      CPU  RAM    RPS
- waf-1    control+data ● Online   1.0.0   #128 ✓      21%  310MB  420
- waf-2    data         ✕ Offline  1.0.0   #126 old    -    -      -
- Join: one-time token, expiry, command ready to copy
- Details: logs, [Sync] [Remove]
- Kubernetes (if present): Ingress/Gateway detected, sync status
- Shared rate limits: Redis/Valkey [address] ● connected
+ Servers   Use several servers together: you change settings on one.
+ ┌ ✓ All 2 servers are up to date ─────────────────────────────┐
+ │ Settings in use 3f2a…                                       │
+ └─────────────────────────────────────────────────────────────┘
+ [web1 ● Up to date · 5 seconds ago] [web2 ◐ Uses older settings]
+ Add a server: [rakitra-waf cluster add-node web1]        [Copy]
 ```
 
-### W30. Doctor
+A server alone says that this is enough, and shows three steps for adding others. Servers are added with the command line, not here.
+
+### W30. Security check (doctor)
 Features: EZ-01 · Access: Operator
 
 ```
- Doctor   Last run: 10 minutes ago                              [Check now]
- ✕ Critical  The shop upstream is reachable from the internet   [How to fix]
- ⚠ Medium    The client IP header can be faked                  [How to fix]
- ✓ Passed    TLS · panel not public · MFA · server time
+ ┌ ⚠ 2 things to improve ───────────────────── [Check again] ──┐
+ └ Last checked … It only sees what this server can see ───────┘
+ [ What should I do first? (W25) ]
+ ✕ Fix now 0 · ⚠ Better to fix 2 · ℹ Good to know 1
+ ┌ The connection is not encrypted ────────────────────────────┐
+ │ What happens · What to do                                   │
+ │ shop  …                                       [Open HTTPS]  │
+ │ blog  …                                       [Open HTTPS]  │
+ └─────────────────────────────────────────────────────────────┘
+ ▸ Already fine (4)
 ```
 
-Each finding has the impact, the evidence, the fix, and a button to check again. Nothing changes on its own.
+The same problem in several applications is one card. A button leads to the setting. Nothing changes on its own.
 
-### W31. Metrics and eBPF
+### W31. Monitoring (metrics)
 Features: OP-09, OP-14 · Access: Admin
 
 ```
- Prometheus [●] endpoint [127.0.0.1:9100/metrics] token [••••] [Copy]
- eBPF [○]  Kernel support: ✓/✕ · privileges: ✓/✕
-   Connections per IP · retransmits · network latency to upstream · drops
+ ✓ Ready to be read: http://127.0.0.1:9100/metrics
+ Share the numbers [●]
+   Where does your monitoring program run?
+   (●) On this server   ( ) On another computer (needs a token)
+   Port [9100]   Ask for a token [○]
+ Connect Prometheus: example for prometheus.yml           [Copy]
 ```
 
-If it is not supported, the reason is shown. Other features keep working.
+eBPF counters are part of the numbers, and are switched on in the configuration.
 
 ### W32. Users and roles
 Features: SC-07, SC-02 · Access: Admin
 
 ```
- [+ Invite]   Name · email · role · MFA ✓/✕ · last sign-in · [⋯]
- ⋯ : change role, reset MFA, end sessions, disable
+ [Invite someone]
+ (BS) Budi · email   Operator ● Can sign in   Signed in yesterday
+                     Only shop, blog
+                                   Turn off  Reset  [Change access]
+ What each role may do: Viewer · Operator · Admin
+
+ Invite, or change access: role · applications [All of them | Only some]
+   [✓] shop  [✓] blog  [ ] api
 ```
 
-The last administrator cannot be deleted.
+A role is chosen from cards that say what it may do. "Only some" needs at least one application, and is not asked for an admin, who always has all. An invitation shows the code and the address to open. Nobody can change their own role, and the last administrator cannot be removed.
 
 ### W33. API tokens
 Features: OP-05 · Access: Admin
 
 ```
- [+ Token]  name · rights (read/write per area) · applications · expiry · IP
- New token: rkt_••••  "Shown only once" [Copy]
- List: name · rights · last used · [Revoke]         API documentation ↗
+ Office report  [Applications (view)] [Events (view)]
+   All applications · made by …     Stops working in 89 days  [Withdraw]
+ ▸ Tokens that no longer work (1)
+ How a program uses it: curl example                      [Copy]
+
+ Create a token: program · applications (all / some)
+   Events  [No | View | Change]   … · how long [1 month | 3 months | …]
 ```
 
-### W34. Notifications and SIEM
+A token for some applications gets nothing of the whole server. The token is shown only once.
+
+### W34. Notifications and log server
 Features: OP-10, OP-12 · Access: Admin
 
 ```
- Channels: [Telegram] [Discord] [Webhook]  → credentials [Send test]
- When:     [●] block spike  [●] node down  [●] certificate  [○] every block
- Pause between notices [15 min]
- SIEM:     syslog [host:port] [TLS ▾] format [JSON ▾] status, queue [Test]
+ Where should messages go?
+   Telegram [○]  Discord [○]  Another program [●] → address
+     ✓ Works. Last message 5 minutes ago    [Send a test message]
+ When do you want a message?
+   An attack seems to be going on [●] · An application stops answering [●]
+   A certificate needs attention [●] · Every blocked request [○]
+   Wait between messages about the same thing [15 minutes]
+ Log server (SIEM) [●] address · connection · format · ✓ Connected
 ```
 
 ### W35. Data and privacy
 Features: OP-07, SC-04, BR-04 · Access: Admin
 
 ```
- Retention: events [30 days] replay recordings [7 days] audit [365 days]
- Recording sample [10%]   Disk limit [10 GB]   Used: ███░ 3.2 GB
- Masked: password, token, cookie, authorization, [+ field name]
- AI provider: [None ▾]      Telemetry: [○] off
- ClickHouse (optional): address [___] [Test]
+ How long to keep things: Events [30 days] Recorded requests [7 days] Audit log [365 days]
+ Record requests [●]  Share of normal requests [10 %]
+ Disk space  78 MB of 1 GB used ███░░░  Limit [1024 MB]
+ Hide personal data: always passwords, tokens, cookies · also [national_id ×]
 ```
 
-Lowering retention shows how much data will be deleted.
+Keeping less shows how much is deleted, and asks for agreement.
 
-### W36. Configuration history
+### W36. Configuration
 Features: EZ-07, OP-02 · Access: Operator
 
 ```
- #128  Dec 27 02:00  SP   "add checkout exception"       [Diff] [Restore]
- #127  Dec 26 21:10  CLI  "shop: mode protect"           [Diff] [Restore]
- [Export YAML]  [Apply YAML] → validate → diff → confirm
+                                     [Download]  [Edit as text]
+ History
+ ┃ Raise the login limit  (In use)                [What changed?]
+   Added application shop      Go back to this    [What changed?]
+ What changed: + and - lines compared with the version before | Whole file
 ```
 
-A rollback creates a new version. If it loosens protection, the effect is shown.
+Going back makes a new version. If it weakens protection, the effect is shown first.
 
 ### W37. Audit log
 Features: SC-05 · Access: Admin
 
 ```
- Time · actor · interface (Web/CLI/TUI/API) · action · object · IP · result
- [Filter] [Export]
+ What [Everything ▾]  Who [______]  [24 hours | 7 days | 30 days | All]   [Export JSON]
+ Today
+ (BS) budi@… changed the role of a person: ana@…            14:05
+      In the panel, from 192.0.2.1
 ```
 
-It cannot be changed or deleted from any interface.
+Every line is a sentence. It cannot be changed from any interface.
 
-### W38. System: updates and backup
+### W38. Backup and updates
 Features: OP-23, SC-06, OP-20 · Access: Admin
 
 ```
- Version 1.0.0 · Lite mode · [Check for updates] · [Upload offline package]
- Package: version, release notes, ✓ signature         [Install]
- Backup: [Create now] schedule [daily ▾] encrypted [●]
- List: date · size · [Download] [Restore]
+ Backup   ✓ The newest backup is from yesterday      [Back up now]
+   Your backups: date · size · Delete [Restore] [Download]
+   Passphrase ✓ set [Change]   Automatic [Every day | Every week | Never] keep [7]
+ Updates  You run version 0.1.0                [Check for updates]
+   Version 0.2.0 is available · what is new   [Download and prepare]
+   Install from a file                             [Choose a file]
 ```
+
+Without a passphrase, the backup page starts with three steps. Restores and updates start at the next restart of the service, and the page shows the command for it.
 
 ---
 
@@ -787,13 +845,15 @@ P03 Queue (AB-06)                P04 App sign-in (AB-07, AB-08)
 | Status | Always a symbol and text |
 | Logo | The text `RAKITRA WAF`, with "WAF" in orange |
 | Confirmation | Risky actions ask you to type the object's name |
+| Names and texts | The same as in the web panel |
+| First line of a page | Says what the page is for, or gives its answer, e.g. `⚠ 2 things to improve` |
 | Long forms | Can be opened in `$EDITOR` as YAML, validated before saving |
 
 Global keys:
 
 | Key | Action |
 |---|---|
-| `1`..`7` | Home, Applications, Activity, Protection, API, Server, Settings |
+| `1`..`6` | Home, Applications, Activity, Protection, Server, Settings |
 | `↑↓` / `j k` | Move between rows |
 | `Enter` | Open |
 | `Esc` | Back |
@@ -821,131 +881,167 @@ First setup (`rakitra-waf init`): account, MFA QR code drawn with block characte
 ### T01. Home
 
 ```
- RAKITRA WAF  [1]Home 2 3 4 5 6 7                     waf-1 ● Online  SP(admin)
- Req 1.2M   Blocked 3,421   Flagged 210   p99 3.1ms       period: [24 hours]
- Blocks ▁▂▂▃▇▅▃▂▂▁▁▂
-─ To do ──────────────────────────────┬─ Top attacks ──────────────────────────
- > ⚑ 4 false positives              │ SQL injection   1,890 ███████
-   ◐ blog ready to block            │ XSS               702 ███
-   ⚠ shop certificate 12 days       │ Path traversal    311 █
- [Enter] open  [p] period  [?] help
+ RAKITRA WAF                                          ● Online  sari (admin)
+ [1 Home] 2 Applications  3 Activity  4 Protection  5 Server  6 Settings
+─ Home ───────────────────────────────────────────────────────────────────────
+ ● Everything is protected  310 requests/s
+ Requests       Blocked        Flagged        Added delay  From the last
+ 1,204,310 ▲4%  3,421 ▲12%     210 ▼3%        3.100 ms     24 hours
+ Requests  ▄▅▅▆▆▇▇▆▅▅▄▃
+ Blocked   ▁▂▂▃▇▅▃▂▂▁▁▂
+─ To do ───────────────────────────────  ─ Top attacks ─────────────────────
+ > ⚑ Blocked by mistake? 4 to check      SQL injection       1,890 ███████
+   ✓ 2 rules can start to block          XSS                   702 ███
+ [Enter] open  [i] what first?  [p] period  [s] statistics  [?] help
 ```
+
+A high terminal also shows the latest attacks, and a wide one where attacks come from.
 
 ### T02. Applications
 
 ```
- Applications                               [n] new  [m] mode  [/] search
-   NAME    DOMAIN              STATUS         UPSTREAM  RPS  BLOCKED
- > shop    shop.example.com    ● Protect      2/2       310  1204
-   blog    blog.example.com    ◐ Detect       1/1        12     0
+   NAME    DOMAIN              PROTECTION  SERVERS     REQ/S  BLOCKED 24H
+ > shop    shop.example.com    ● Protect   ● 2 up        310        1,204
+   blog    blog.example.com    ◐ Detect    ✕ 0 of 1       12            0
+ [Enter] open  [n] add  [m] protection  [t] is it working?  [?] help
 ```
 
-`n` opens a 5-step wizard with the same content as W05.
+`n` opens a 5-step wizard with the same questions as W05.
 
 ### T03. Application detail
 
 ```
- shop ● Protect   [Overview] Proxy  TLS  Detection  Limits  Bot  Access  Block
- Mode        < Protect >
- Endpoint    /checkout  ◐ Detect      ready to block: yes (12,400 req, 0 FP)
-─ Detection ────────────────────────────────────────────
- SQL injection        < Block >        1890
- XSS                  < Block >         702
- [←→] change value  [e] edit YAML  [v] preview effect  [s] save
+ [Overview]  Connection   HTTPS   Detection   Limits and logins   Bots  ›
+ > Domains                      shop.example.com
+   Application address          10.0.0.5:3000  ● Answers, weight 1
+   How to divide the work       < In turns >
+ The names visitors use. Requests for any other name are refused.
+ [←→] change  [Enter] edit  [n] add address  [t] test  [s] save  [?] help
 ```
 
-Each tab shows the same information as W06 to W13. Proxy, rate limits, and upstreams are tables (`n` add, `e` edit, `d` delete).
+More tabs: API protection, Sign-in gate, Block page. The line below the list explains the selected setting.
 
 ### T04. Events
 
 ```
- Activity ● live       [f] filter  [space] pause  [x] export
-   TIME      ACTION      APP   THREAT          REQUEST        IP
- > 02:14:09  ⊘ Blocked   shop  SQL injection   GET /products    203.0.113.9
-   02:13:51  ⚑ Flagged   api   Rate limit      POST /login    198.51.100.4
+ ● Live
+   TIME UTC  ACTION     WHAT WAS FOUND   REQUEST         IP            FROM
+ > 02:14:09  ⊘ Blocked  SQL injection    GET /products   203.0.113.9   ID
+   02:13:51  ⚑ Flagged  Rate limit       POST /login     198.51.100.4  SG
+ [Enter] open  [f] filter  [space] pause  [x] export  [/] search  [?] help
 ```
 
 ### T05. Event detail
 
 ```
- ⊘ SQL injection blocked · RKT-7F3A-91C2
- Parameter "id" contains a database command
- Value   1' OR '1'='1          Rule sqli-014 · score 8/5
- Client  203.0.113.9 · ID · AS64500
- [Tab] Overview | Request | Response | Rules | IP history
- [F] false positive  [b] block IP  [c] copy curl  [Esc] back
+ [Overview]  What was sent   Rules   Same visitor
+ ⊘ Blocked with status 403
+ Looked like SQL injection, in the "id" parameter
+ Sent          1' »OR '1'='1«
+ Rule          sqli-001  SQL and NoSQL injection
+ Was this a real visitor? Press e to let it through, or a when it was an attack.
+ [e] let through  [a] an attack  [b] block IP  [i] AI Advisor  [?] help
 ```
 
-### T06. False positives and exceptions
+When a setting blocked the request, such as a list of countries, `e` opens that setting.
+
+### T06. Blocked by mistake? and exceptions
 
 ```
- > POST /checkout  note     xss-007   38x  31 users
-   GET  /search    q        sqli-021   6x   5 users
- [Enter] examples  [a] it is an attack  [e] create exception  [Tab] active list
-─ New exception ─────────────────────────────
- Scope     shop /checkout POST note xss-007
- Valid for < 7 days >    Reason > ________
- Effect    38 real requests pass · 0 known attacks
+   LOOKED LIKE     IN                 REQUEST          VISITORS  TIMES
+ > XSS             the "note" field   POST /checkout         31     38
+ Is this a real visitor? e: Yes, let it through. a: No, an attack.
+ [e] yes, let it through  [a] no, an attack  [i] AI Advisor  [?] help
 ```
+
+Exceptions is the next tab: what each one lets through, on which page, until when, and how often it was used.
 
 ### T07. Protection
 
 ```
- [Rules] CRS  IPs/Regions  Replay  Patches/Feeds  Plugins  AI suggestions
-   ON ID        NAME              SCORE  MODE          HITS
- > ●  sqli-014  SQL tautology     8      ● Protect     1204
- [n] new  [e] edit in $EDITOR  [i] import  [r] replay  [space] on/off
+ [Rules]  IPs and countries   API protection   Ready to block?  ›
+   RULE                       WHEN IT MATCHES  FOUND 7D  ID
+ > SQL and NoSQL injection    ● Block             1,204  sqli-001
+   Secret and backup files    ◐ Only record          12  secret-files
+ [Enter] open  [n] new  [i] import  [m] block or record  [d] delete
 ```
 
 | Tab | Purpose |
 |---|---|
-| CRS | Version, groups, paranoia, SecRule import with an error report |
-| IPs/Regions | Add, delete, and import IPs; countries; ASNs; GeoIP database |
-| Replay | Pick a draft and range, progress bar, list of differences, turn on |
-| Patches/Feeds | Install signed patches, manage feeds |
-| Plugins | Upload from a path, permissions, limits, on/off, logs |
-| AI suggestions | Read suggestions, replay, approve or reject |
+| Rules | What is looked for, and whether a match is blocked or only recorded |
+| IPs and countries | Who is blocked, always let in, or the only one to get in; location database |
+| API protection | See T08 |
+| Ready to block? | Which recording rules can start to block. `i` asks the AI Advisor (T12) |
+| Try a change | Try a change on recorded requests |
+| Rule packages | Fixes for known holes, and lists of dangerous IPs |
 
-### T08. API
+### T08. API protection
 
 ```
- [Schemas] GraphQL  gRPC  WebSocket          application < api >
-   METHOD PATH            REQ     STATUS        VIOLATIONS
- > GET    /users/{id}     12040   ✓ Approved    3
- [Enter] parameters  [a] approve  [x] reject  [i] import  [o] export
+   APPLICATION   WHAT IS NOT ON THE LIST
+ > shop          ◐ Learning: 9 addresses in 2,832 requests
+   api           ◐ Is only recorded
+ [Enter] check the list  [d] turn off  [o] use an OpenAPI file  [?] help
 ```
+
+`Enter` opens the learned addresses as a list to tick. Nothing counts until the list is approved.
 
 ### T09. Server
 
 ```
- [Cluster] Doctor  Metrics/eBPF
-   NAME   ROLE           STATUS     CONFIG    CPU  RAM
- > waf-1  control+data   ● Online   #128 ✓    21%  310MB
-   waf-2  data           ✕ Offline  #126      -    -
- [j] join token  [s] sync  [d] remove  [R] run doctor
+ [Security check]  Servers   Monitoring   Backup   Updates
+ ⚠ 2 things to improve
+   HOW URGENT       WHAT                                  WHERE
+ > ⚠ Better to fix  The connection is not encrypted       3 places
+   ✓ Good           Attacks are blocked                   3 places
+ [Enter] what to do  [i] what first?  [a] open application  [R] check again  [?] help
 ```
 
 ### T10. Settings
 
-```
- > Users and roles         | Invite, change role, reset MFA
-   API tokens              | Create (shown once), revoke
-   Notifications and SIEM  | Set up, send test
-   Data and privacy        | Retention, masking, AI, ClickHouse
-   Configuration history   | Diff, rollback, export/apply YAML
-   Audit log               | Search, export
-   System                  | Updates, offline package, backup, restore
-   Appearance              | Theme, language, web UI on/off
-```
+| Tab | Purpose |
+|---|---|
+| Users | Invite, change access (role and applications), reset sign-in, turn off |
+| API tokens | Create (shown once), withdraw |
+| Notifications | Telegram, Discord, another program, log server; send a test |
+| AI Advisor | Which company is asked, what it does with data, limits; test, turn off |
+| Data and privacy | How long data is kept, and what is hidden |
+| Configuration | What changed, go back to a version, edit as text |
+| Audit log | Search, export |
 
 ### T11. Statistics
 
+A tab of Activity.
+
 ```
- Statistics  < 24 hours >  < all applications >             ● live
- Requests ▂▃▅▇▆▅   Blocks ▁▁▂▇▃▁   p50 0.9  p95 2.0  p99 3.1 ms
- Top countries   Top IPs   Attacked paths   Rule performance
- [Tab] panel  [x] export
+ < 24 hours >  < all applications >
+ Requests  ▂▃▅▇▆▅    Blocked  ▁▁▂▇▃▁    Added delay p50 0.9, p95 2.0, p99 3.1 ms
+ [Kinds of attacks]  Countries   Attackers   Pages   Rules
+ [←→] show  [p] period  [d] dates  [a] application  [l] live  [?] help
 ```
+
+### T12. AI Advisor
+
+Opened with `i` on an event, a group in "Blocked by mistake?", Home, or the security check. On the last two it answers "What should I do first?", and `1` to `5` open a task. On "Ready to block?" it answers "Can this rule start to block?", with `b` to start, `m` for the possible mistakes, and `t` to try it. Nothing is sent before `i` is pressed there.
+
+```
+ ✓ Probably a real visitor
+ Many customers write the word "select" in this comment field.
+
+ Why
+ · 31 visitors sent something similar in 6 days  fact 2
+
+ What to do
+ 1. Let this value through on this page  [e] open the form
+    They write ordinary sentences.
+    ⚠ This makes protection weaker for the "note" field of /checkout
+
+ Written by a language model. It can be wrong. OpenAI, MODEL (not tested), asked by Ana.
+ Did this help? y: yes, n: no.
+ [i] ask again  [s] see what was sent  [e] let through  [?] help
+```
+
+While it waits, `x` stops the question. Keys for steps only work when the answer names that step.
 
 ### 5.2 Command palette
 
@@ -953,8 +1049,10 @@ Each tab shows the same information as W06 to W13. Proxy, rate limits, and upstr
 : app shop mode detect
 : ip block 203.0.113.9 --expires 24h
 : event RKT-7F3A-91C2
-: doctor
+: security check
 ```
+
+Every page can be opened by its name in the menu. The old names, such as `doctor` and `cluster`, still work.
 
 ---
 
@@ -984,7 +1082,7 @@ Each tab shows the same information as W06 to W13. Proxy, rate limits, and upstr
 | EZ-08 | W05 | T02 |
 | EZ-10, EZ-11 | W26 | T08 |
 | EZ-12 | W27 | T08 |
-| EZ-13 | W25 | T07 |
+| EZ-13 | W25 | T05, T06, T10, T12 |
 | OP-02, OP-07 | W35, W36 | T10 |
 | OP-03, OP-21 | - | CLI and the whole TUI |
 | OP-04, OP-06 | W03, W14 | T01, T04 |

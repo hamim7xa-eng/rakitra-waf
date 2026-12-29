@@ -27,7 +27,7 @@ const me = {
     name: 'a',
     role: 'admin',
     scopes: ['config:read', 'config:write', 'events:read'],
-    recovery_codes: 9,
+    apps: [], recovery_codes: 9,
   },
 };
 const settings = {
@@ -57,9 +57,9 @@ test('keeping less shows what is deleted and needs agreement', async () => {
   });
   router.go('/settings/data');
   render(App);
-  const days = await screen.findByLabelText('Events (days)');
+  const days = await screen.findByLabelText('Events');
   await fireEvent.input(days, { target: { value: '7' } });
-  await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Review and save' }));
   await screen.findByText(/deleted permanently: 5 events/);
   const apply = screen.getByRole('button', { name: 'Apply' });
   expect((apply as HTMLButtonElement).disabled).toBe(true);

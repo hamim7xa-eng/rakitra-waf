@@ -112,13 +112,23 @@
       </nav>
     {/if}
 
-    <main id="content" tabindex="-1" class="mx-auto max-w-6xl p-4 outline-none md:p-8">
+    <!-- The dashboard uses the whole width, for the map. -->
+    <main
+      id="content"
+      tabindex="-1"
+      class={cn('mx-auto max-w-6xl p-4 outline-none md:p-8', page?.path === '/' && 'max-w-[1600px]')}
+    >
       {#if error}<Notice kind="danger" class="mb-4">{error}</Notice>{/if}
       {#if !page}
         <Title text="Page not found" />
         <a href="/" class="text-brand underline" onclick={router.follow}>Back to Home</a>
       {:else if page.scope && !session.can(page.scope)}
-        <Title text={page.label} about="Your role does not have access to this page." />
+        <Title
+          text={page.label}
+          about={session.me?.apps.length
+            ? 'You do not have access to this page. Your account is only for some applications.'
+            : 'Your role does not have access to this page.'}
+        />
       {:else if !page.load}
         <Title text={page.label} about="Not available in this development version yet." />
       {:else}
