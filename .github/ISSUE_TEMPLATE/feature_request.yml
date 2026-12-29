@@ -1,0 +1,29 @@
+name: Feature request
+description: Something that Rakitra WAF should be able to do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Look at the [roadmap](https://github.com/rakitra-apps/rakitra-waf/blob/HEAD/ROADMAP.md) first. Is the idea not clear yet? Start in the [Discussions](https://github.com/rakitra-apps/rakitra-waf/discussions).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you have?
+      description: What you want to do, and why you cannot do it now.
+    validations: { required: true }
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would solve it?
+    validations: { required: true }
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do now instead?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I would like to work on this myself

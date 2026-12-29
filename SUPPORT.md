@@ -16,7 +16,7 @@ Rakitra WAF is made by a small team in the open. Help is free, and there is no g
 | You have | Go to |
 |---|---|
 | A question, or an idea to talk about | [Discussions](https://github.com/rakitra-apps/rakitra-waf/discussions) |
-| A bug, or a feature request that is clear | [Issues](https://github.com/rakitra-apps/rakitra-waf/issues). Search first, someone may have reported it |
+| A bug, a normal request that is blocked, or a clear feature request | [New issue](https://github.com/rakitra-apps/rakitra-waf/issues/new/choose), with a form for each. [Search](https://github.com/rakitra-apps/rakitra-waf/issues) first, someone may have reported it |
 | A security problem, or a way past the detection | [Report it in private](SECURITY.md). Never in public |
 
 ## What to include

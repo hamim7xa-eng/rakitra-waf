@@ -202,7 +202,7 @@ Ask questions and share ideas in [Discussions](https://github.com/rakitra-apps/r
 
 ## Contributing
 
-Bug reports, ideas, and pull requests are welcome. Start with an [issue](https://github.com/rakitra-apps/rakitra-waf/issues), and read [CONTRIBUTING.md](CONTRIBUTING.md) before you write code: it explains the branches, the commit messages, and how to run all checks on your own computer. [GOVERNANCE.md](GOVERNANCE.md) says who decides, and how to become a maintainer.
+Bug reports, ideas, and pull requests are welcome. Start with an [issue](https://github.com/rakitra-apps/rakitra-waf/issues/new/choose), and read [CONTRIBUTING.md](CONTRIBUTING.md) before you write code: it explains the branches, the commit messages, and how to run all checks on your own computer. [GOVERNANCE.md](GOVERNANCE.md) says who decides, and how to become a maintainer. Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Thank you to everyone who has contributed:
 
