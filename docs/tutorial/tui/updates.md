@@ -10,7 +10,7 @@ New versions repair mistakes and recognize new attacks. Press `5`, then Tab four
  New versions repair mistakes and recognize new attacks. Only versions with a valid signature can be
  installed, and nothing installs itself.
 
- ℹ You run version 0.1.0-alpha.0
+ ℹ You run version 1.0.0
  This program was built without a key to check releases, so it cannot update itself. Install a new version the way
  you installed this one.
 
@@ -23,7 +23,7 @@ New versions repair mistakes and recognize new attacks. Press `5`, then Tab four
 `Built for` is the kind of computer that this program was made for. `Updates from` is the address where it looks for new versions, from [`update.url`](../../configuration/server.md).
 
 > [!NOTE]
-> There is no official release yet. A program that you build yourself has no key to check releases, so it cannot update itself. The screen says so, as in this example. Update it the way you installed it, see [Upgrade and uninstall](../../installation/upgrade-and-uninstall.md).
+> A program that you build yourself has no key to check releases, so it cannot update itself. The screen says so, as in this example. Update it the way you installed it, see [Upgrade and uninstall](../../installation/upgrade-and-uninstall.md).
 
 | Key | What it does |
 |---|---|

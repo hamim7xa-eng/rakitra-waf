@@ -190,7 +190,7 @@ Example answer:
 {
   "name": "rakitra-waf-20261229-174054-auto.rkbak",
   "time": 1798566054983,
-  "version": "0.1.0-alpha.0",
+  "version": "1.0.0",
   "apps": 2,
   "missing": []
 }

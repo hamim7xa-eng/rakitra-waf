@@ -19,7 +19,7 @@ curl "$WAF/api/v1/health"
 Example answer:
 
 ```json
-{"status": "ok", "version": "0.1.0-alpha.0", "uptime_seconds": 500, "apps": 2}
+{"status": "ok", "version": "1.0.0", "uptime_seconds": 500, "apps": 2}
 ```
 
 | Field of the answer | Type | Meaning |
@@ -46,7 +46,7 @@ curl "$WAF/api/v1/version"
 Example answer:
 
 ```json
-{"name": "rakitra-waf", "version": "0.1.0-alpha.0"}
+{"name": "rakitra-waf", "version": "1.0.0"}
 ```
 
 | Field of the answer | Type | Meaning |
@@ -181,7 +181,7 @@ Example answer:
       "name": "node-1",
       "seen": 1798566600000,
       "current": true,
-      "version": "0.1.0-alpha.0",
+      "version": "1.0.0",
       "problem": ""
     }
   ]

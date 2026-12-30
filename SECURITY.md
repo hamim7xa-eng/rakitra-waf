@@ -32,11 +32,10 @@ We agree with you on a date to make it public, normally when a fixed version is 
 
 | Version | Security fixes |
 |---|---|
-| `develop`, until the first release | Yes |
-| The newest release, once there is one | Yes |
+| The newest release | Yes |
 | Older releases | No, please upgrade |
 
-Rakitra WAF is in pre-alpha. Do not use it to protect a production application yet.
+Version 1.0 is new. There has been no outside security audit.
 
 ## What counts
 

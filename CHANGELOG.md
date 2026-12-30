@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-30
+
+The first release. It is new, and has not run for a long time on real servers yet, so start in detect mode.
+
 ### Added
 
 - A smaller image: a download of 25 MB instead of 40 MB, without a C library.
