@@ -110,9 +110,11 @@ The image is smaller (December 30, 2026): a download of 25 MB instead of 40 MB. 
 
 CI builds the packages in two jobs at the same time, one for each C library (December 30, 2026). Before, one job did everything and took 30 to 40 minutes. The libraries and tools also stay in a cache, which GitHub deletes after 7 days without use. A release is still built from the start. When this was merged, the new package jobs had not finished in CI yet, so how much time they save is not known.
 
+The default branch on GitHub is `main` again (December 30, 2026). Pull requests go into `develop`, and `main` only gets code that is released. The check `gitflow` is now required for `main`, so other branches cannot be merged there. Until the first release, visitors see the first import there: an old README, no issue forms, and no settings for Dependabot. The weekly security checks do not run either.
+
 ## Next
 
-1. Require the CI checks for `main` on GitHub ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Both branches are already protected against direct pushes, force pushes, and deletion.
+1. Require the other CI checks for `main` on GitHub too, not only `gitflow` ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Both branches are already protected against direct pushes, force pushes, and deletion.
 2. Ask someone new to install it and protect a first website, and time it (target under 15 minutes).
 3. Try HTTPS certificates from Let's Encrypt, and notifications to a real Telegram, Discord, Prometheus, and SIEM.
 4. Review the status of every feature in `xtask/features.toml`. Only `G4`, `NF-08`, `OP-18`, and `OP-19` are `done`.

@@ -17,12 +17,12 @@ The second command turns on the hooks. Do it once per clone.
 
 ## Branches
 
-We use gitflow.
+We use gitflow. **Pull requests go into `develop`.** `main` is the last stop: code only gets there when it is released, from a `release/` or `hotfix/` branch. Because `main` is the default branch, GitHub suggests it as the target, so change that to `develop`. A pull request from another branch into `main` fails the check `gitflow` and cannot be merged.
 
 | Branch | Purpose | Starts from | Merges into |
 |---|---|---|---|
-| `main` | Released code. Every commit here is releasable | | |
-| `develop` | The next release | `main` | |
+| `main` | Released code only. The default branch | | |
+| `develop` | Work for the next release. The target of pull requests | `main` | |
 | `feature/<name>` | New work | `develop` | `develop` |
 | `bugfix/<name>` | A fix for something not yet released | `develop` | `develop` |
 | `release/<version>` | Preparing a release: version, changelog, last fixes | `develop` | `main`, then `main` back into `develop` |
@@ -73,7 +73,7 @@ Sign off every commit with `git commit --signoff` (or `-s`). By doing so you sta
 
 1. Branch from the right place (see the table), and keep the change focused on one thing.
 2. Run the checks below.
-3. Open a pull request into the right branch and fill in the template.
+3. Open a pull request into `develop` and fill in the template. Only `release/` and `hotfix/` branches go into `main`.
 4. At least one other person reviews it. For `develop`, the checks below must pass on your machine. For `main`, all CI checks must pass.
 
 ```sh
@@ -110,7 +110,7 @@ Git hooks can be skipped, so the rules are also enforced on GitHub. Set this up 
 - For `main` only, require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `ebpf`, `web`, `dependencies`, `packages`, `static`, `install`, and `release-check` (matrix jobs appear once per system). Do not require them for `develop`: CI does not run there, so its pull requests could never be merged.
 - Block force pushes and deletions.
 
-Under **Settings › General**, allow merge commits only, and set `develop` as the default branch. Dependabot opens security updates against the default branch, and reads its settings there.
+Under **Settings › General**, allow merge commits only, and set `main` as the default branch. GitHub shows it to visitors, reads the settings of Dependabot and the issue forms from it, and runs the weekly checks on it, so a change to those files works after it reaches `main`. Dependabot opens security updates against `main` too: change their target to `develop`.
 
 Under **Settings › General › Features**, keep Discussions on. Under **Social preview**, upload [`.github/social-preview.png`](.github/social-preview.png).
 
