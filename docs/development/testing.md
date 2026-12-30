@@ -33,6 +33,7 @@ Some checks need more than your computer has. The script says at the end what it
 | Pages of the panel | Install Chrome or Chromium. If it is not found, put its path in `CHROME` |
 | The image, and the service of systemd | `sh deploy/docker/test.sh docker` or `podman`, and `sh deploy/systemd/test.sh <folder>` on a test machine with Linux. CI runs both |
 | eBPF | Only on Linux. Start CI by hand: `gh workflow run ci.yml --ref <branch>` |
+| Signing a release | Only on GitHub, when CI is started by hand. The job `signing` signs the files and an image named `rakitra-waf-trial`, and checks that a wrong signer or a changed list is refused. Every signature stays in the public log of Sigstore |
 
 CI on GitHub only runs for releases and hotfixes. Two more workflows look at security, also once a week:
 

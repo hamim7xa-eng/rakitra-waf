@@ -216,6 +216,16 @@ jobs:
           path: files
           retention-days: 1
           if-no-files-found: error
+      - name: Keep the image for the job "signing"
+        if: github.event_name == 'workflow_dispatch'
+        run: docker save rakitra-waf | gzip -1 >image.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: image-${{ matrix.os }}
+          path: image.tar.gz
+          retention-days: 1
+          if-no-files-found: error
 
   # Like a person would, from a copy of the website.
   install:
@@ -240,6 +250,46 @@ jobs:
           sh deploy/site/test.sh files
       - name: Run it as a service of systemd
         run: sh deploy/systemd/test.sh files
+
+  # Signs the files and the image like the workflow "release", without making a release. Only when
+  # started by hand, because every signature stays in the public log of Sigstore.
+  signing:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [packages, static]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: artifacts }
+      - name: Sign an image, and check it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY-trial"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for pair in ubuntu-latest:amd64 ubuntu-24.04-arm:arm64; do
+            docker load --input "artifacts/image-${pair%:*}/image.tar.gz"
+            docker tag rakitra-waf "$image:trial-${pair#*:}"
+            docker push "$image:trial-${pair#*:}"
+          done
+          sh .github/scripts/sign.sh image "$image" trial
+      - name: Sign the files, and check them
+        run: |
+          mkdir files && cp artifacts/packages-*/* artifacts/static-*/* files/
+          sh .github/scripts/sign.sh files files
+      # For a person who tries to install it before the release.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial
+          path: files
+          retention-days: 14
+          if-no-files-found: error
 
   release-check:
     runs-on: ubuntu-latest

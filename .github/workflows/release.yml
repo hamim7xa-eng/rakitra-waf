@@ -84,26 +84,19 @@ jobs:
       packages: write
       id-token: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - name: Join the images of both processors, and sign the result
+      - name: Join the images of both processors, sign the result, and check it
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          repository="ghcr.io/$GITHUB_REPOSITORY"
-          version="${GITHUB_REF_NAME#v}"
           echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker buildx imagetools create --tag "$repository:$version" \
-            "$repository:$version-amd64" "$repository:$version-arm64"
-          digest=$(docker buildx imagetools inspect "$repository:$version" \
-            --format '{{.Manifest.Digest}}')
-          cosign sign --yes "$repository@$digest"
-      - name: Sign the checksums of all files
+          sh .github/scripts/sign.sh image "ghcr.io/$GITHUB_REPOSITORY" "${GITHUB_REF_NAME#v}"
+      - name: Sign the checksums of all files, and check them
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir dist
-          cd dist
-          sha256sum -- * >../SHA256SUMS
-          cosign sign-blob --yes --bundle ../SHA256SUMS.sigstore.json ../SHA256SUMS
-          gh release upload "$GITHUB_REF_NAME" ../SHA256SUMS ../SHA256SUMS.sigstore.json \
-            --repo "$GITHUB_REPOSITORY"
+          gh release download "$GITHUB_REF_NAME" --dir files
+          sh .github/scripts/sign.sh files files
+          gh release upload "$GITHUB_REF_NAME" files/SHA256SUMS files/SHA256SUMS.sigstore.json

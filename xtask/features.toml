@@ -852,8 +852,11 @@ evidence = [
 [items.UI-01]
 title = "Colors, typography, spacing, and radius follow the Rakitra design foundation"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "web/src/app.css#Derived tokens, approved by the owner of the design",
+  "docs/development/web-panel.md",
+]
 
 [items.UI-02]
 title = "Light, dark, and follow-system themes"

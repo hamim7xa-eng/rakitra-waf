@@ -116,16 +116,19 @@ Version 1.0 no longer waits for an outside security audit (December 30, 2026). I
 
 Every requirement in `features.toml` was checked against its proof (December 30, 2026). 104 of 109 are done now, and each names the tests or reports that prove it. The release check also looks whether a named test still exists. What was missing got built: tests for CAPTCHA, sign-in with OIDC and LDAP, the waiting room, dynamic pages, tokens that work once, gRPC, WebSocket, API schemas, threat feeds, signed patches, and turning the panel off. A new check opens every page of the panel in a real browser, on a phone and a computer, light and dark. It found one mistake: "Copy" buttons had no name for screen readers. That is repaired. CI now also runs the image with Compose and with Podman without root, and the package as a service of systemd. All of CI passed with this, on Intel and ARM. It showed that Podman without root loses visitors with IPv6 when the program only listens on `0.0.0.0`. The documentation now says to use `[::]` there.
 
-Still open for 1.0: `G1`, `SC-06`, and `UI-01`. The AI Advisor and chat (`EZ-13`, `EZ-15`) may stay open. CAPTCHA, OIDC, LDAP, Telegram, and Discord were tested with stand-in servers, not with the real services.
+The owner of the design approved the derived colors of the panel (December 30, 2026), so `UI-01` is done. The key for the `apt` and `dnf` repositories is made and stored on GitHub.
+
+CI can now sign without a release (December 30, 2026). When it is started by hand, the job `signing` signs the files and a trial image like the release workflow does, with the same script, and checks the signatures. It also checks that a wrong signer and a changed list are refused. So 1.0.0 needs no release candidate.
+
+Still open for 1.0: `G1` and `SC-06`. The AI Advisor and chat (`EZ-13`, `EZ-15`) may stay open. CAPTCHA, OIDC, LDAP, Telegram, and Discord were tested with stand-in servers, not with the real services.
 
 ## Next
 
-1. `UI-01`: the owner of the design has to approve the colors `card`, `border`, and `muted-foreground` in `web/src/app.css`.
-2. `SC-06`: publish a release candidate (`v1.0.0-rc.1`), and check the signatures of its files and image. The release workflow has never run.
-3. `G1`: ask someone new to install it from the website and protect a first application, and time it (target under 15 minutes). This needs the release candidate.
-4. Release `1.0.0` when `cargo xtask release-check --as-version 1.0.0` passes.
-5. Require the other CI checks for `main` on GitHub too, not only `gitflow` ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)).
-6. Try notifications to a real Telegram and Discord, and a real Prometheus and SIEM.
+1. `SC-06`: run CI by hand, and look at the result of the job `signing`.
+2. `G1`: a person installs the trial packages of that run on a Linux server, protects a first application with only the documentation, and times it (target under 15 minutes). The scripts in CI need seconds, but do not read.
+3. Release `1.0.0` when `cargo xtask release-check --as-version 1.0.0` passes. Then install from the real `https://waf.rakitra.app`, which stays empty until then.
+4. Require the other CI checks for `main` on GitHub too, not only `gitflow` ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)).
+5. Try notifications to a real Telegram and Discord, and a real Prometheus and SIEM.
 
 ## Where we are
 
