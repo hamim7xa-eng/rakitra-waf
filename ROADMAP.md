@@ -23,7 +23,6 @@ Rakitra WAF is in pre-alpha. The planned features work in tests on developer mac
 
 ## Version 1.0
 
-- An outside security audit, with the problems it finds repaired
 - Longer tests with random input
 - Every required feature is done. The release tool refuses version 1.0.0 before that
 - A promise that the configuration format and the API stay compatible
@@ -32,6 +31,7 @@ Rakitra WAF is in pre-alpha. The planned features work in tests on developer mac
 
 Not decided. Tell us in the [Discussions](https://github.com/rakitra-apps/rakitra-waf/discussions) what you need.
 
+- An outside security audit. It has not been done, and version 1.0 does not wait for it
 - Response rules of the OWASP Core Rule Set
 - Login locks, tokens, and the queue shared between servers, not only rate limits
 - Searching for accounts and limiting groups with LDAP

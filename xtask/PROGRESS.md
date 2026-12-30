@@ -104,7 +104,7 @@ People can now sponsor the project through [GitHub Sponsors](https://github.com/
 
 The repository now has a [Code of Conduct](../CODE_OF_CONDUCT.md), and forms for bugs, normal requests that are blocked, and feature requests (December 30, 2026). The form for a new issue sends security problems to the private report.
 
-Installing gets easier (December 30, 2026). `https://waf.rakitra.app` will have an install script and signed repositories for `apt`, `dnf`, and `apk`. There is a new package for Alpine, and the image and Helm chart go to `ghcr.io`. The panel can be opened on a domain with one command, `rakitra-waf panel open`, and gets its certificate from Let's Encrypt. For now this command is only in the CLI and the API, not in the panel and the TUI. GitHub Pages is on for this domain, but the DNS record, the keys, and the first release do not exist yet, so the install line only works after the first release. Until then, CI installs from a copy of the website on Debian, Ubuntu, Fedora, AlmaLinux, and Alpine.
+Installing gets easier (December 30, 2026). `https://waf.rakitra.app` will have an install script and signed repositories for `apt`, `dnf`, and `apk`. There is a new package for Alpine, and the image and Helm chart go to `ghcr.io`. The panel can be opened on a domain with one command, `rakitra-waf panel open`, and gets its certificate from Let's Encrypt. For now this command is only in the CLI and the API, not in the panel and the TUI. GitHub Pages is on for this domain, and the DNS record exists, but the first release does not yet, so the install line only works after the first release. Until then, CI installs from a copy of the website on Debian, Ubuntu, Fedora, AlmaLinux, and Alpine.
 
 The image is smaller (December 30, 2026): a download of 25 MB instead of 40 MB. It now has the static program. With the allocator of musl, the slowest 1% of 10 KB POST requests took 61 ms longer, so the static program uses `mimalloc`, which brings that to about 2 ms, as before. Memory in the same test stayed at about 51 MB. This was measured on a shared machine of GitHub with short runs, so only compare these numbers with each other.
 
@@ -112,13 +112,14 @@ CI builds the packages in two jobs at the same time, one for each C library (Dec
 
 The default branch on GitHub is `main` again (December 30, 2026). Pull requests go into `develop`, and `main` only gets code that is released. The check `gitflow` is now required for `main`, so other branches cannot be merged there. Until the first release, visitors see the first import there: an old README, no issue forms, and no settings for Dependabot. The weekly security checks do not run either.
 
+Version 1.0 no longer waits for an outside security audit (December 30, 2026). It is now an idea for later in the [roadmap](../ROADMAP.md). The rule that every feature has to be done stays.
+
 ## Next
 
 1. Require the other CI checks for `main` on GitHub too, not only `gitflow` ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Both branches are already protected against direct pushes, force pushes, and deletion.
 2. Ask someone new to install it and protect a first website, and time it (target under 15 minutes).
 3. Try HTTPS certificates from Let's Encrypt, and notifications to a real Telegram, Discord, Prometheus, and SIEM.
 4. Review the status of every feature in `xtask/features.toml`. Only `G4`, `NF-08`, `OP-18`, and `OP-19` are `done`.
-5. An outside security audit (stage 8).
 
 ## Where we are
 

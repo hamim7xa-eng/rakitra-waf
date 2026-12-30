@@ -413,7 +413,7 @@ This is the internal order. Version 1.0 is released only after **every** feature
 | M5 | Bots, advanced rate limits, authentication | Challenge bypass tests |
 | M6 | CRS, gRPC, GraphQL, WebSocket, API schemas | CRS regression recorded |
 | M7 | Cluster, Kubernetes, WASM, eBPF, AI | Failover tests |
-| M8 | Security audit and hardening | Version 1.0 |
+| M8 | Hardening | Version 1.0 |
 
 ## 13. Risks
 
