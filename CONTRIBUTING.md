@@ -17,7 +17,7 @@ The second command turns on the hooks. Do it once per clone.
 
 ## Branches
 
-We use gitflow.
+We use gitflow. `main` is the default branch, so GitHub suggests it as the target of a pull request. Choose `develop` for normal work.
 
 | Branch | Purpose | Starts from | Merges into |
 |---|---|---|---|
@@ -110,7 +110,7 @@ Git hooks can be skipped, so the rules are also enforced on GitHub. Set this up 
 - For `main` only, require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `ebpf`, `web`, `dependencies`, `packages`, `static`, `install`, and `release-check` (matrix jobs appear once per system). Do not require them for `develop`: CI does not run there, so its pull requests could never be merged.
 - Block force pushes and deletions.
 
-Under **Settings › General**, allow merge commits only, and set `develop` as the default branch. Dependabot opens security updates against the default branch, and reads its settings there.
+Under **Settings › General**, allow merge commits only, and set `main` as the default branch. GitHub shows it to visitors, reads the settings of Dependabot and the issue forms from it, and runs the weekly checks on it, so a change to those files works after it reaches `main`. Dependabot opens security updates against `main` too: change their target to `develop`.
 
 Under **Settings › General › Features**, keep Discussions on. Under **Social preview**, upload [`.github/social-preview.png`](.github/social-preview.png).
 

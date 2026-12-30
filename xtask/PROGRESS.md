@@ -110,6 +110,8 @@ The image is smaller (December 30, 2026): a download of 25 MB instead of 40 MB. 
 
 CI builds the packages in two jobs at the same time, one for each C library (December 30, 2026). Before, one job did everything and took 30 to 40 minutes. The libraries and tools also stay in a cache, which GitHub deletes after 7 days without use. A release is still built from the start. When this was merged, the new package jobs had not finished in CI yet, so how much time they save is not known.
 
+The default branch on GitHub is `main` again (December 30, 2026). `develop` is for work before a release. Until something is merged into `main`, visitors see the first import there: an old README, no issue forms, and no settings for Dependabot. The weekly security checks do not run either.
+
 ## Next
 
 1. Require the CI checks for `main` on GitHub ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Both branches are already protected against direct pushes, force pushes, and deletion.
