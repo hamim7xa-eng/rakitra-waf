@@ -81,33 +81,6 @@ pub struct PluginConfig {
     pub fuel_millions: u32,
 }
 
-/// Suggestions for rules by a language model (EZ-13). Off unless switched on. Nothing that a model
-/// proposes takes effect before it was tried on recorded requests and a person approved it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(deny_unknown_fields, default)]
-pub struct AiConfig {
-    pub enabled: bool,
-    pub provider: AiProvider,
-    /// `claude-opus-5-6` when absent, for Claude. Required for a local model.
-    pub model: Option<String>,
-    /// Claude: a file with the API key.
-    #[schema(value_type = Option<String>)]
-    pub api_key_file: Option<PathBuf>,
-    /// A local model: the address of its chat completions, such as
-    /// `http://127.0.0.1:11434/v1/chat/completions`.
-    pub endpoint: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum AiProvider {
-    /// A model on your own server. Nothing leaves it.
-    #[default]
-    Local,
-    /// The Claude API of Anthropic. Masked request data is sent to it.
-    Claude,
-}
-
 /// Numbers about connections from the Linux kernel (OP-19).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields, default)]
@@ -220,26 +193,6 @@ pub(crate) fn validate(config: &Config, problems: &mut Vec<String>) {
             if !config.apps.iter().any(|known| known.name == *app) {
                 problems.push(format!("{at}: application \"{app}\" does not exist"));
             }
-        }
-    }
-    let ai = &config.ai;
-    if ai.enabled {
-        match ai.provider {
-            AiProvider::Claude if ai.api_key_file.is_none() => {
-                problems.push("ai: provider claude needs api_key_file".into());
-            }
-            AiProvider::Local => {
-                let local = ai.endpoint.as_ref().is_some_and(|url| {
-                    url.starts_with("https://") || url.starts_with("http://127.0.0.1")
-                });
-                if !local || ai.model.is_none() {
-                    problems.push(
-                        "ai: provider local needs a model and an endpoint (https or 127.0.0.1)"
-                            .into(),
-                    );
-                }
-            }
-            AiProvider::Claude => {}
         }
     }
     if config.ebpf.enabled && config.ebpf.program.is_none() {

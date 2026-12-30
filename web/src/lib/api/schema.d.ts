@@ -39,6 +39,261 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/advisor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the AI Advisor can be asked, how it is set up, and which companies there are. */
+        get: operations["state"];
+        put?: never;
+        post: operations["set_state"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/answers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["answer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/answers/{id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whether an answer helped. This stays on the server. */
+        post: operations["rate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/answers/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends a question that the caller asked. Nothing more is sent. */
+        post: operations["stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks the AI Advisor. The answer comes later, see `/api/v1/advisor/answers/{id}`. */
+        post: operations["ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/chat-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What would be sent of a message to the AI chat, masked. Sends nothing. */
+        post: operations["preview_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversations of the caller with the AI chat, the newest first. Nobody can see those of others. */
+        get: operations["chats"];
+        put?: never;
+        /** Starts a conversation. The answer comes later, see `/api/v1/advisor/chats/{id}`. */
+        post: operations["start_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/chats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_chat"];
+        put?: never;
+        /** Sends the next message of a conversation. All of it is sent again, masked. */
+        post: operations["continue_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/chats/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deletes a conversation of the caller from this server. The company may keep what it received. */
+        post: operations["delete_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/chats/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends the answer to the last message. Nothing more is sent. */
+        post: operations["stop_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last answer about an event that the caller may read. */
+        get: operations["about"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What the AI Advisor would send about a question, masked. Sends nothing. */
+        post: operations["facts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last answer to "What should I do first?", for someone with the rights of the caller. */
+        get: operations["next"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last answer to "Can this rule start to block?", for someone with the rights of the caller. */
+        get: operations["ready"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends a fixed sentence with these settings, and no data. Saves nothing. */
+        post: operations["test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts": {
         parameters: {
             query?: never;
@@ -221,6 +476,23 @@ export interface paths {
         put?: never;
         /** Saves a checked OpenAPI document, for `api.schema.file`. */
         post: operations["save_schema"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{name}/schema/approved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The OpenAPI document that requests are compared with, in `api.schema.file`. */
+        get: operations["approved_schema"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -886,6 +1158,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attack chains, the most serious first. */
+        post: operations["incidents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What happened in an attack chain, step by step. */
+        get: operations["incident"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A report for people who do not use Rakitra WAF. */
+        get: operations["report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations": {
         parameters: {
             query?: never;
@@ -996,6 +1319,24 @@ export interface paths {
         get: operations["readiness"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remote-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the panel can be opened from other computers. `null` when it is closed. */
+        get: operations["remote_access"];
+        put?: never;
+        /** Works after the service restarts. */
+        post: operations["set_remote_access"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1157,6 +1498,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/statistics/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who visits, from where, and what they open. */
+        get: operations["audience"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/statistics/live": {
         parameters: {
             query?: never;
@@ -1168,55 +1526,6 @@ export interface paths {
         get: operations["live"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/suggestions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["suggestions"];
-        put?: never;
-        /** Asks the model for rules and tries them on recorded requests. Nothing is applied. */
-        post: operations["suggest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/suggestions/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["approve_suggestion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/suggestions/{id}/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["remove_suggestion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1598,6 +1907,136 @@ export interface components {
              */
             email: string;
         };
+        /** @description A question to the Advisor, and the answer when there is one. */
+        Advice: {
+            answer?: components["schemas"]["AdviceAnswer"] | null;
+            app?: string | null;
+            /** @description What went wrong and what to do, when it failed. */
+            error?: string | null;
+            /** @description The ID of the event it is about, for the question `event`. */
+            event?: string | null;
+            /** @description What was sent, masked. */
+            facts: components["schemas"]["Fact"][];
+            /** @description Whether it helped, if someone said so. */
+            helped?: boolean | null;
+            id: string;
+            /** @description What the model looked at so far. */
+            looked: string[];
+            model: string;
+            /** @description Who is who. Never sent. */
+            names: components["schemas"]["KnownAs"][];
+            /** @description Who asked. */
+            person: string;
+            /** @description The name of the company. Empty when there was nothing to ask, so that nothing was sent. */
+            provider: string;
+            /** @description `event`, `next` or `ready`. */
+            question: string;
+            /** @description The rule or the application it is about, for the question `ready`. */
+            rule?: string | null;
+            /** @description `thinking`, `done`, `failed` or `stopped`. */
+            state: string;
+            /** @description Whether this model passed the tests of the plan. */
+            tested: boolean;
+            /** Format: int64 */
+            time: number;
+        };
+        AdviceAnswer: {
+            /** @description Written by Rakitra WAF, for example why a step is not offered. */
+            note?: string | null;
+            reasons: components["schemas"]["AdviceReason"][];
+            steps: components["schemas"]["AdviceStep"][];
+            summary: string;
+            /**
+             * @description About an event: `attack`, `visitor` or `unsure`. About a rule: `ready`, `wait` or `unsure`.
+             *     Empty for the question `next`.
+             */
+            verdict: string;
+        };
+        AdviceFeedback: {
+            helped: boolean;
+        };
+        AdviceReason: {
+            /** @description The numbers of the facts it is based on. */
+            facts: number[];
+            text: string;
+        };
+        AdviceStep: {
+            /**
+             * @description About an event: `let_through`, `mark_attack`, `block_ip`, `open_setting`, `ask_visitor` or
+             *     `do_nothing`. What to do first: `open_finding`, `open_app`, `open_mistakes` or
+             *     `open_readiness`. About a rule: `start_block`, `check_mistakes`, `try_replay` or
+             *     `keep_recording`.
+             */
+            step: string;
+            task?: components["schemas"]["AdviceTask"] | null;
+            /** @description Written by Rakitra WAF from its own data, not by the model. */
+            warning?: string | null;
+            why: string;
+        };
+        /** @description Something that can be done. Rakitra WAF makes it from its own data, and a model only chooses. */
+        AdviceTask: {
+            /** @description The applications it is about. None when it is about the whole server. */
+            apps: string[];
+            /** @description Whether it was done since the answer was given. */
+            done: boolean;
+            /** @description The numbers of the facts that `why` is based on. */
+            facts: number[];
+            /** @description The title in the security check, for `open_finding`. */
+            finding?: string | null;
+            /** @description For example `Turn on HTTPS for shop`. */
+            title: string;
+        };
+        AdvisorChange: {
+            /** @description Agrees that data goes to this company. */
+            accept_loosening?: boolean;
+            chat?: components["schemas"]["ChatChange"] | null;
+            /** @description Only show what would change. */
+            dry_run?: boolean;
+            enabled: boolean;
+            /**
+             * @description The API key, or the JSON file of a service account. The present one stays when it is
+             *     absent, but not for another provider.
+             */
+            key?: string | null;
+            model: string;
+            project?: string | null;
+            provider: components["schemas"]["AdvisorProvider"];
+            /** Format: int32 */
+            questions_per_day: number;
+            region?: string | null;
+            send_marked_values: boolean;
+            viewers_may_ask: boolean;
+        };
+        /**
+         * @description Companies that offer their own models. Routers and resellers are left out on purpose.
+         * @enum {string}
+         */
+        AdvisorProvider: "openai" | "anthropic" | "google_vertex" | "deepseek";
+        /** @description Whether the Advisor can be asked, and how it is set up. Never contains the API key. */
+        AdvisorState: {
+            chat: components["schemas"]["ChatState"];
+            enabled: boolean;
+            /** @description Whether there is an API key that can be read. */
+            key: boolean;
+            /** @description Whether the person who asks this may ask the Advisor. */
+            may_ask: boolean;
+            model: string;
+            /** @description Only for Google Cloud, and only shown to people who may read the configuration. */
+            project?: string | null;
+            provider?: components["schemas"]["AdvisorProvider"] | null;
+            /** @description Everyone who can be chosen. */
+            providers: components["schemas"]["ProviderInfo"][];
+            /**
+             * Format: int32
+             * @description Until midnight, UTC.
+             */
+            questions_left: number;
+            /** Format: int32 */
+            questions_per_day: number;
+            region?: string | null;
+            send_marked_values: boolean;
+            viewers_may_ask: boolean;
+        };
         /** @description Something that people should know about. Kept in memory only. */
         Alert: {
             app?: string | null;
@@ -1702,9 +2141,9 @@ export interface components {
              * @description Passwords and secrets of the gate and the CAPTCHA. They are stored apart from the
              *     configuration, or only as a hash.
              * @default {
+             *       "captcha_secret": null,
              *       "gate_password": null,
-             *       "gate_secret": null,
-             *       "captcha_secret": null
+             *       "gate_secret": null
              *     }
              */
             secrets: components["schemas"]["AppSecrets"];
@@ -1769,6 +2208,8 @@ export interface components {
             /** @description Whether the proxy listens for HTTPS. */
             https: boolean;
             profiles: components["schemas"]["ProfileInfo"][];
+            /** @description Names that people know, each with the profile that fits. */
+            technologies: components["schemas"]["TechnologyInfo"][];
         };
         AppRemoval: {
             /** @default false */
@@ -1808,6 +2249,54 @@ export interface components {
             flagged: number;
             /** Format: int64 */
             requests: number;
+        };
+        AskRequest: {
+            /** @description Ask a model, also when there is an answer about the same facts. */
+            again?: boolean;
+            /** @description An application where no rule blocks, for the question `ready` in place of `rule`. */
+            app?: string | null;
+            /** @description The ID of the event, for the question `event`. */
+            event?: string | null;
+            /**
+             * @description `event`: was this a real visitor? `next`: what should I do first? `ready`: can this rule
+             *     start to block?
+             */
+            question: string;
+            /** @description The ID of a rule that only records, for the question `ready`. */
+            rule?: string | null;
+        };
+        /** @description Who visited and what they opened, exact to an hour. */
+        Audience: {
+            /**
+             * Format: int64
+             * @description Different IP addresses. An estimate, exact to about 3 percent.
+             */
+            addresses: number;
+            /**
+             * Format: int64
+             * @description Different addresses that a rule was triggered by.
+             */
+            attackers: number;
+            browsers: components["schemas"]["Counted"][];
+            /** @description All of them. The name is empty for addresses that are not in the database. */
+            countries: components["schemas"]["Counted"][];
+            /** @description Whether a database for countries is installed. Without one, no request has a country. */
+            country_database: boolean;
+            /** @description Answered with success. Without images, scripts and styles. */
+            pages: components["schemas"]["PopularPage"][];
+            /** @description Other sites that led here. */
+            referrers: components["schemas"]["Counted"][];
+            /** Format: int64 */
+            since: number;
+            /** @description Status codes of the answers. */
+            statuses: components["schemas"]["Counted"][];
+            /** @description Operating systems. */
+            systems: components["schemas"]["Counted"][];
+            /**
+             * Format: int64
+             * @description Different combinations of address and browser. An estimate, like `addresses`.
+             */
+            visitors: number;
         };
         /** @description Something that someone did, or tried to do (SC-05). */
         AuditEntry: {
@@ -2057,6 +2546,140 @@ export interface components {
             /** Format: int64 */
             last_sent?: number | null;
         };
+        /** @description A conversation. It belongs to one person. */
+        Chat: {
+            /**
+             * Format: int64
+             * @description When it can no longer be continued.
+             */
+            ends: number;
+            id: string;
+            /** @description The oldest first. */
+            messages: components["schemas"]["ChatMessage"][];
+            /** @description Who is who in the facts. Never sent. */
+            names: components["schemas"]["KnownAs"][];
+            /**
+             * Format: int32
+             * @description Messages that still fit.
+             */
+            room: number;
+            /** Format: int64 */
+            started: number;
+            /** @description `open`, `full` or `ended`. */
+            state: string;
+            title: string;
+        };
+        ChatChange: {
+            /** Format: int32 */
+            keep_days: number;
+            /**
+             * Format: int32
+             * @description For everyone together.
+             */
+            messages_per_day: number;
+            /** Format: int32 */
+            messages_per_person: number;
+            mode: components["schemas"]["ChatMode"];
+        };
+        /** @description What a person wrote, and the answer. */
+        ChatMessage: {
+            answer: components["schemas"]["ChatPart"][];
+            /** @description What went wrong and what to do, when it failed. */
+            error?: string | null;
+            /** @description What was sent for this message, masked. The numbers go on during a conversation. */
+            facts: components["schemas"]["Fact"][];
+            /** @description What the model looked at for this message. */
+            looked: string[];
+            model: string;
+            /**
+             * Format: int32
+             * @description Counted from 1.
+             */
+            number: number;
+            provider: string;
+            /**
+             * @description The same as it was sent. For people who may only see some applications, it does not show which
+             *     words are names of something else, but those were replaced too.
+             */
+            sent: string;
+            /** @description `thinking`, `done`, `failed` or `stopped`. */
+            state: string;
+            /** @description Whether this model passed the tests of the plan. */
+            tested: boolean;
+            /** @description What the person wrote. Passwords and the like were not stored. */
+            text: string;
+            /** Format: int64 */
+            time: number;
+        };
+        /**
+         * @description What the AI chat may do. It is a choice of its own, also when the Advisor is on.
+         * @enum {string}
+         */
+        ChatMode: "off" | "look";
+        /** @description A part of an answer. Always plain text, without links. */
+        ChatPart: {
+            /** @description The numbers of the facts it is based on. */
+            facts: number[];
+            /**
+             * @description `found`: facts show it. `guess`: the model suspects it. `general`: what is true everywhere,
+             *     not only on this server. `advice`: what a person could do.
+             */
+            kind: string;
+            text: string;
+            /** @description Numbers in the text that are not in those facts. The model may have counted them itself. */
+            unknown?: string[];
+        };
+        /** @description What would be sent of a message. Nothing was sent. */
+        ChatPreview: {
+            /** @description Who is who. Never sent. */
+            names: components["schemas"]["KnownAs"][];
+            sent: string;
+        };
+        ChatPreviewRequest: {
+            /** @description The conversation that the message would be a part of. */
+            chat?: string | null;
+            text: string;
+        };
+        ChatRequest: {
+            /** @description At most 2,000 characters. */
+            text: string;
+        };
+        /** @description Whether someone can chat, and what the limits are. */
+        ChatState: {
+            /** Format: int32 */
+            keep_days: number;
+            /** @description Whether the person who asks this may chat. */
+            may_chat: boolean;
+            /**
+             * Format: int32
+             * @description For the person who asks this, until midnight, UTC.
+             */
+            messages_left: number;
+            /** Format: int32 */
+            messages_per_day: number;
+            /** Format: int32 */
+            messages_per_person: number;
+            mode: components["schemas"]["ChatMode"];
+            /** @description Whether it works: it is turned on, and so is the Advisor. */
+            on: boolean;
+        };
+        /** @description A conversation in a list. */
+        ChatSummary: {
+            id: string;
+            /** Format: int64 */
+            last: number;
+            /** Format: int32 */
+            messages: number;
+            /** Format: int64 */
+            started: number;
+            /**
+             * @description `open`; `full` after the last message that fits; `ended` after 24 hours; or `locked` when it
+             *     used something that this person may no longer see.
+             */
+            state: string;
+            /** @description The beginning of the first message. Empty when it is locked. */
+            title: string;
+        };
         ClientIpConfig: {
             /** @default x-forwarded-for */
             header: string;
@@ -2142,6 +2765,13 @@ export interface components {
             /** @description The first code of the authenticator. */
             code: string;
             token: string;
+        };
+        Counted: {
+            /** Format: int64 */
+            blocked: number;
+            name: string;
+            /** Format: int64 */
+            requests: number;
         };
         CreatedToken: {
             details: components["schemas"]["ApiToken"];
@@ -2261,6 +2891,8 @@ export interface components {
              * @example RKT-7F3A-91C2
              */
             id: string;
+            /** @description The attack chain it belongs to. Absent for a moment after it happened. */
+            incident?: string | null;
             method: string;
             /**
              * Format: int64
@@ -2308,6 +2940,16 @@ export interface components {
             category: string | null;
             /** @default null */
             client: string | null;
+            /**
+             * @description Two letters, for example `ID`.
+             * @default null
+             */
+            country: string | null;
+            /**
+             * @description Only events of this incident.
+             * @default null
+             */
+            incident: string | null;
             /**
              * Format: int32
              * @default null
@@ -2360,6 +3002,35 @@ export interface components {
              * @description Counted from now.
              */
             expires_hours: number;
+        };
+        Fact: {
+            about: string;
+            lines: string[];
+            /**
+             * Format: int32
+             * @description An answer points to its facts with this.
+             */
+            number: number;
+        };
+        /** @description What a language model would get to see about a question. Everything sensitive is masked. */
+        Facts: {
+            facts: components["schemas"]["Fact"][];
+            /** @description Who is who. Only for the person who asks, never for a model. */
+            names: components["schemas"]["KnownAs"][];
+        };
+        /** @description What the AI Advisor is asked. */
+        FactsRequest: {
+            /** @description An application where no rule blocks, for the question `ready` in place of `rule`. */
+            app?: string | null;
+            /** @description The ID of the event, for the question `event`. */
+            event?: string | null;
+            /**
+             * @description `event`: was this a real visitor? `next`: what should I do first? `ready`: can this rule
+             *     start to block?
+             */
+            question: string;
+            /** @description The ID of a rule that only records, for the question `ready`. */
+            rule?: string | null;
         };
         Failure: {
             error: string;
@@ -2505,7 +3176,7 @@ export interface components {
             mode?: components["schemas"]["ModeName"];
         };
         Health: {
-            /** @description Number of configured applications. */
+            /** @description Number of applications that the caller may see. 0 without signing in. */
             apps: number;
             /**
              * @description `ok` while the service is running.
@@ -2543,6 +3214,8 @@ export interface components {
         };
         /** @description Who is using the API, and what they may do. */
         Identity: {
+            /** @description The only applications they may use. All when empty. */
+            apps: string[];
             /** @description Email address, or a description when it is not a person with an account. */
             name: string;
             /**
@@ -2554,6 +3227,109 @@ export interface components {
             role?: string | null;
             /** @description For example `events:read`. */
             scopes: string[];
+        };
+        /**
+         * @description Suspicious requests of one visitor with short pauses between them. Only what the caller may see
+         *     is counted.
+         */
+        Incident: {
+            apps: string[];
+            /** Format: int32 */
+            asn?: number | null;
+            /** @description IP address, or the `/64` network of an IPv6 address. */
+            client: string;
+            country?: string | null;
+            /** Format: int64 */
+            events: number;
+            /** Format: int64 */
+            first: number;
+            /** @example INC-7F3A-91C2-04BD */
+            id: string;
+            /** Format: int64 */
+            last: number;
+            /** @description `critical`, `high`, `medium`, or `low`. */
+            level: string;
+            /**
+             * Format: int64
+             * @description Events that were only recorded. That does not mean that the attack worked.
+             */
+            not_blocked: number;
+            /** @description In the order of [`STAGES`]. Only those that were seen. */
+            stages: components["schemas"]["IncidentStage"][];
+        };
+        IncidentDetail: {
+            incident: components["schemas"]["Incident"];
+            /**
+             * Format: int64
+             * @description Events that are not in `steps`, because there are too many or they were deleted already.
+             */
+            left_out: number;
+            /** @description The oldest first. */
+            steps: components["schemas"]["IncidentStep"][];
+        };
+        IncidentQuery: {
+            /** @default null */
+            app: string | null;
+            /**
+             * @description IP address of the visitor.
+             * @default null
+             */
+            client: string | null;
+            /**
+             * @description Only this level and what is more serious: `critical`, `high`, `medium`, or `low`.
+             * @default null
+             */
+            level: string | null;
+            /**
+             * Format: int32
+             * @default null
+             */
+            limit: number | null;
+            /**
+             * Format: int32
+             * @description 7 days when absent.
+             * @default null
+             */
+            since_hours: number | null;
+        };
+        IncidentStage: {
+            /** Format: int64 */
+            events: number;
+            /** Format: int64 */
+            first: number;
+            /** Format: int64 */
+            last: number;
+            /** Format: int64 */
+            not_blocked: number;
+            /** @description `probe`, `sign_in`, `exploit`, `plant`, `leak`, or `other`. */
+            stage: string;
+        };
+        /** @description Events after each other that found the same thing. */
+        IncidentStep: {
+            /** @description `blocked` or `flagged`. */
+            action: string;
+            app: string;
+            /** @description Id of the first event. */
+            event: string;
+            /** Format: int64 */
+            events: number;
+            /** Format: int64 */
+            first: number;
+            /** Format: int64 */
+            last: number;
+            /** @description Method and path of the first one. */
+            method: string;
+            /**
+             * Format: int64
+             * @description How many different pages were asked for.
+             */
+            pages: number;
+            path: string;
+            /** @description Absent when the inspection failed. */
+            rule?: string | null;
+            stage: string;
+            /** @description What was found, in words. */
+            title: string;
         };
         IntegrationTest: {
             /** @description `telegram`, `discord`, `webhook` or `syslog`. */
@@ -2586,6 +3362,12 @@ export interface components {
         Judgement: {
             /** @description `attack`, or `mistake` when a visitor reported it. */
             verdict: string;
+        };
+        /** @description The real name of something that is masked. */
+        KnownAs: {
+            /** @description For example `visitor 1`. */
+            alias: string;
+            name: string;
         };
         /** @description Milliseconds that this many percent of the requests did not exceed. */
         Latency: {
@@ -2722,6 +3504,11 @@ export interface components {
          * @enum {string}
          */
         ModeName: "off" | "detect" | "block";
+        ModelInfo: {
+            id: string;
+            /** @description Whether it passed the tests of the plan. */
+            tested: boolean;
+        };
         /** @description Empty fields are taken from the event. */
         NewException: {
             /** @default null */
@@ -2756,6 +3543,11 @@ export interface components {
         };
         /** @description Leave email and name empty for the very first account. */
         NewInvitation: {
+            /**
+             * @description The only applications they may use. All when empty, and always for an admin.
+             * @default []
+             */
+            apps: string[];
             /** @default null */
             email: string | null;
             /** @default null */
@@ -2899,18 +3691,44 @@ export interface components {
             /** Format: int64 */
             time: number;
         };
+        PopularPage: {
+            app: string;
+            /** @description Ends with `*` when the rest differs between requests. */
+            path: string;
+            /** Format: int64 */
+            requests: number;
+        };
         /** @description A form, because its answer is shown in a frame. */
         PreviewForm: {
             /** @description `BlockPagePreview` as JSON. */
             preview: string;
         };
         /** @enum {string} */
-        Profile: "wordpress" | "laravel" | "api" | "general";
+        Profile: "wordpress" | "laravel" | "symfony" | "codeigniter" | "php" | "joomla" | "drupal" | "magento" | "nextjs" | "node" | "python" | "rails" | "spring" | "aspnet" | "api" | "general";
         ProfileInfo: {
             id: components["schemas"]["Profile"];
             /** @description Names of the rules it adds. */
             rules: string[];
             title: string;
+        };
+        /** @description What an administrator should know before data goes to a company. */
+        ProviderInfo: {
+            /** @description Where the data goes. `REGION` stands for the region that was chosen at Google Cloud. */
+            host: string;
+            id: components["schemas"]["AdvisorProvider"];
+            kept: string;
+            models: components["schemas"]["ModelInfo"][];
+            name: string;
+            /** @description Where it is stored. */
+            place: string;
+            /** @description When that was read. */
+            read_on: string;
+            /** @description The page of the provider that says so. */
+            source: string;
+            /** @description Whether it uses what it receives to train models, by its own terms. */
+            training: string;
+            /** @description Something that is worse than elsewhere. */
+            warning?: string | null;
         };
         /** @description What happened in one second. */
         Pulse: {
@@ -2993,6 +3811,36 @@ export interface components {
             apps: number;
             /** @description Problems that did not prevent the new configuration from being used. */
             warnings: string[];
+        };
+        /** @description The panel, for other computers. */
+        RemoteAccess: {
+            /** @description Whether the certificate comes from Let's Encrypt. */
+            acme: boolean;
+            /** @description Who may connect. Everyone when it is empty. */
+            allow: string[];
+            /** Format: int32 */
+            days_left?: number | null;
+            error?: string | null;
+            /** @description SHA-256. */
+            fingerprint?: string | null;
+            listen: string;
+            /** @description Browsers warn about a certificate that the server made itself. */
+            own_certificate: boolean;
+            /** @description What people open in the browser. */
+            urls: string[];
+        };
+        RemoteChange: {
+            accept_loosening?: boolean;
+            /** @description Get a certificate from Let's Encrypt. */
+            acme?: boolean;
+            allow?: string[];
+            consent?: components["schemas"]["AcmeConsent"] | null;
+            /** @description Only show what would change. */
+            dry_run?: boolean;
+            enabled: boolean;
+            listen: string;
+            /** @description Domains or IPs that people use to open the panel. */
+            names: string[];
         };
         /** @description Recorded requests under the active and another configuration. No request is sent anywhere. */
         Replay: {
@@ -3112,6 +3960,11 @@ export interface components {
             passphrase: string;
         };
         RoleChange: {
+            /**
+             * @description The only applications they may use, or all when the list is empty. They stay the same when
+             *     this is absent.
+             */
+            apps?: string[] | null;
             role: string;
         };
         Rollback: {
@@ -3322,53 +4175,6 @@ export interface components {
             /** Format: int64 */
             until: number;
         };
-        Suggestion: {
-            /**
-             * Format: int64
-             * @default 0
-             */
-            id: number;
-            /**
-             * @description Whether it may be approved.
-             * @default false
-             */
-            passed: boolean;
-            /**
-             * @description Why it may not.
-             * @default null
-             */
-            problem: string | null;
-            /**
-             * @description Why the model proposes it. Written by the model, so it may be wrong.
-             * @default
-             */
-            reason: string;
-            /** @default null */
-            replay: components["schemas"]["Replay"] | null;
-            /** @description The rule as it would be added: in detect mode. */
-            rule?: Record<string, never>;
-        };
-        SuggestionRequest: {
-            /**
-             * @description Only look at requests of this application.
-             * @default null
-             */
-            app: string | null;
-        };
-        /** @description Rules that a language model proposes. None of them has an effect. */
-        Suggestions: {
-            /** @default false */
-            enabled: boolean;
-            /** @default [] */
-            items: components["schemas"]["Suggestion"][];
-            /** @default  */
-            model: string;
-            /**
-             * @description `claude` or `local`.
-             * @default
-             */
-            provider: string;
-        };
         Syslog: {
             /**
              * @description `host:port`
@@ -3407,6 +4213,15 @@ export interface components {
             /** Format: int64 */
             sent: number;
             waiting: number;
+        };
+        TechnologyInfo: {
+            /** @description Other names to find it by, separated by spaces. */
+            also: string;
+            id: string;
+            /** @description Worth showing before anybody searches. */
+            popular: boolean;
+            profile: components["schemas"]["Profile"];
+            title: string;
         };
         Telegram: {
             chat_id: string;
@@ -3548,6 +4363,8 @@ export interface components {
              * @description Absent when there was no answer.
              */
             status?: number | null;
+            /** @description The id of what the application seems to be built with. A guess. */
+            technology?: string | null;
         };
         UpstreamConfig: {
             address: string;
@@ -3577,6 +4394,8 @@ export interface components {
             verify: boolean;
         };
         User: {
+            /** @description The only applications they may use. All when empty. */
+            apps: string[];
             /** Format: int64 */
             created: number;
             email: string;
@@ -3715,6 +4534,543 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessPlan"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorState"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    set_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advice"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    rate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdviceFeedback"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advice"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advice"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    preview_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatPreviewRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPreview"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    chats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSummary"][];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    start_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    read_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    continue_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    delete_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    stop_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    about: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advice"] | null;
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    facts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FactsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Facts"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    next: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advice"] | null;
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    ready: {
+        parameters: {
+            query?: {
+                rule?: string;
+                app?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advice"] | null;
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
                 };
             };
             "4XX": {
@@ -4089,6 +5445,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SchemaFile"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    approved_schema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
             "4XX": {
@@ -4920,7 +6305,10 @@ export interface operations {
                 rule?: string;
                 category?: string;
                 client?: string;
+                /** @description Two letters. */
+                country?: string;
                 action?: string;
+                incident?: string;
                 since_hours?: number;
             };
             header?: never;
@@ -5326,6 +6714,102 @@ export interface operations {
             };
         };
     };
+    incidents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentQuery"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"][];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    incident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentDetail"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query?: {
+                /** @description `pdf`, `html`, or `md`. */
+                format?: string;
+                /** @description Times are written for this time zone, such as `Asia/Jakarta` or `+07:00`. UTC when absent. */
+                time_zone?: string;
+                /** @description `en`, `id`, `zh`, `ru`, or `hi`. English when absent. */
+                language?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
     integrations: {
         parameters: {
             query?: never;
@@ -5503,6 +6987,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"][];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    remote_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteAccess"] | null;
+                };
+            };
+        };
+    };
+    set_remote_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
                 };
             };
             "4XX": {
@@ -5850,6 +7384,39 @@ export interface operations {
             };
         };
     };
+    audience: {
+        parameters: {
+            query?: {
+                app?: string;
+                /** @description 24 when nothing is chosen. */
+                hours?: number;
+                since?: number;
+                until?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Audience"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
     live: {
         parameters: {
             query?: {
@@ -5867,122 +7434,6 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["Pulse"][];
-                };
-            };
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    suggestions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Suggestions"];
-                };
-            };
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    suggest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SuggestionRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Suggestions"];
-                };
-            };
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    approve_suggestion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Plan"];
-                };
-            };
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    remove_suggestion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Suggestions"];
                 };
             };
             "4XX": {

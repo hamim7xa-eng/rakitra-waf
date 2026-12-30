@@ -8,6 +8,8 @@ use anyhow::{Context, Result};
 use clap::{Args, Subcommand, ValueEnum};
 use rakitra_client::{AccessChange, AccessEntry, AccessPlan, AccessRemoval, text::own_address};
 
+use rakitra_client::text::localize;
+
 use crate::manage::{Consent, confirm, date, describe_replay, hours, one_line, read, warnings};
 use crate::{Server, ask, print};
 
@@ -140,7 +142,9 @@ pub fn execute(command: &AccessCommand) -> Result<bool> {
             let done = ask(server, async |client| {
                 client.install_database(kind, bytes).await
             })?;
-            print(server, &done, |out| writeln!(out, "{}", done.message))?;
+            print(server, &done, |out| {
+                writeln!(out, "{}", localize(&done.message))
+            })?;
         }
     }
     Ok(true)

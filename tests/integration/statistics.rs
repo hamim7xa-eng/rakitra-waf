@@ -116,3 +116,40 @@ fn live_numbers_do_not_keep_the_server_from_stopping() {
     let mut rest = Vec::new();
     stream.read_to_end(&mut rest).unwrap();
 }
+
+fn api(waf: &Waf, path: &str) -> Value {
+    let mut stream = UnixStream::connect(waf.socket()).unwrap();
+    let request = format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    std::io::Write::write_all(&mut stream, request.as_bytes()).unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    let (_, body) = answer.split_once("\r\n\r\n").unwrap();
+    serde_json::from_str(body).unwrap()
+}
+
+#[test]
+fn visitors_are_counted_by_what_they_send() {
+    let waf = start();
+    waf.get(
+        "shop.test",
+        "/products?token=secret",
+        "User-Agent: curl/8.9\r\nReferer: https://news.test/a?b=c\r\n",
+    );
+    assert!(waf.get("shop.test", ATTACK, "").contains(" 403 "));
+    let mut found = Value::Null;
+    // They are written every 10 seconds.
+    let written = eventually(|| {
+        found = api(&waf, "/api/v1/statistics/audience?app=shop");
+        found["statuses"]
+            .as_array()
+            .is_some_and(|all| all.len() == 2)
+    });
+    assert!(written, "{found} {}", waf.logs());
+    assert_eq!(found["addresses"], 1);
+    assert_eq!(found["attackers"], 1);
+    assert_eq!(found["country_database"], false);
+    assert_eq!(found["pages"][0]["path"], "/products");
+    assert_eq!(found["referrers"][0]["name"], "news.test");
+    assert!(found["browsers"].to_string().contains("curl"), "{found}");
+    assert!(!found.to_string().contains("secret"), "{found}");
+}

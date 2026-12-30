@@ -1,0 +1,9 @@
+/var/log/rakitra-waf/*.log {
+    weekly
+    maxsize 100M
+    rotate 8
+    compress
+    missingok
+    notifempty
+    copytruncate
+}

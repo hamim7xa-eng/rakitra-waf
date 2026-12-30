@@ -31,7 +31,7 @@ use openssl::pkey::PKey;
 use openssl::ssl::{Ssl, SslAcceptor, SslMethod};
 use openssl::x509::extension::{BasicConstraints, ExtendedKeyUsage, SubjectAlternativeName};
 use openssl::x509::{X509, X509NameBuilder};
-use rakitra_proxy::{CertificateInfo, check_certificate};
+use rakitra_proxy::{CertificateInfo, check_certificate, panel_certificate};
 use rakitra_rules::{Config, RemoteConfig};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -72,12 +72,21 @@ fn read(config: &Config, remote: &RemoteConfig) -> Result<(Pem, bool), String> {
         };
         return Ok((pem, false));
     }
-    let both = read(&own_path(config))?;
-    let pem = Pem {
-        chain: both.clone(),
-        key: both,
+    let both = |path: &Path| {
+        read(path).map(|both| Pem {
+            chain: both.clone(),
+            key: both,
+        })
     };
-    Ok((pem, true))
+    // The server's own certificate is used until the first one from the issuer is there.
+    let issued = (config.acme.as_ref())
+        .filter(|_| remote.acme)
+        .and_then(|acme| both(&panel_certificate(&acme.storage)).ok())
+        .filter(|pem| check(pem, remote).is_ok_and(|info| info.uncovered.is_empty()));
+    match issued {
+        Some(pem) => Ok((pem, false)),
+        None => Ok((both(&own_path(config))?, true)),
+    }
 }
 
 fn check(pem: &Pem, remote: &RemoteConfig) -> Result<CertificateInfo, String> {

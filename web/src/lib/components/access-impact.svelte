@@ -1,35 +1,51 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- What a change of the lists does. -->
 <script lang="ts">
+  import { sentence } from '$lib/api/client';
   import { lists, valueText } from '$lib/access';
   import type { Schemas } from '$lib/api/client';
   import Notice from '$lib/components/ui/notice.svelte';
   import { formatNumber } from '$lib/format';
+  import { n, t } from '$lib/i18n';
+  import Say from '$lib/components/say.svelte';
+  import { said } from '$lib/server-text';
 
   let { plan }: { plan: Schemas['AccessPlan'] } = $props();
   const SHOWN = 20;
   const { entries, impact, warnings } = $derived(plan);
 </script>
 
-<ul class="space-y-1">
+<ul class="max-h-48 space-y-1 overflow-y-auto">
   {#each entries.slice(0, SHOWN) as entry, index (index)}
     <li class="wrap-anywhere">
-      {lists[entry.list]?.text} <strong>{valueText(entry)}</strong> in {entry.app ?? 'all applications'}
-      <span class="text-muted-foreground">({entry.reason})</span>
+      <span class={lists[entry.list]?.color}>
+        <span aria-hidden="true">{lists[entry.list]?.symbol}</span>
+        {lists[entry.list]?.text}:</span>
+      <Say text={entry.app ? t('<b>{value}</b>, for {app}') : t('<b>{value}</b>, for all applications')} values={{ value: valueText(entry), app: entry.app }} />
+      {#if entry.reason}<span class="text-muted-foreground">({entry.reason})</span>{/if}
     </li>
   {/each}
 </ul>
-{#if entries.length > SHOWN}<p>and {formatNumber(entries.length - SHOWN)} more.</p>{/if}
-{#each warnings as warning (warning)}<Notice kind="warning">{warning}.</Notice>{/each}
+{#if entries.length > SHOWN}<p>{t('and {value} more.', { value: formatNumber(entries.length - SHOWN) })}</p>{/if}
+{#each warnings as warning (warning)}<Notice kind="warning">{sentence(said(warning))}</Notice>{/each}
 {#if impact}
-  <p class="rounded-card border p-3">
+  <div class="rounded-card border bg-background p-4">
     {#if impact.examined === 0}
-      No requests were recorded in the last 7 days, so the impact cannot be estimated.
+      {t('No requests were recorded in the last 7 days, so the effect is not known.')}
     {:else}
-      Out of {formatNumber(impact.examined)} requests recorded in the last 7 days:
-      {formatNumber(impact.newly_blocked)} would be refused,
-      {formatNumber(impact.newly_allowed)} would get through,
-      {formatNumber(impact.newly_flagged)} would only be flagged.
+      <p class="font-semibold">
+        {#if impact.newly_blocked}
+          {n(impact.newly_blocked, '1 more request would be blocked', '{count} more requests would be blocked')}
+        {:else if impact.newly_allowed}
+          {n(impact.newly_allowed, '1 more request would get through', '{count} more requests would get through')}
+        {:else}{t('Nothing changes for the requests so far')}{/if}
+      </p>
+      <p class="text-muted-foreground">
+        {t('Out of {count} recorded in the last 7 days.', { count: formatNumber(impact.examined) })}
+        {#if impact.newly_blocked && impact.newly_allowed}
+          {t('{count} would get through that were blocked.', { count: formatNumber(impact.newly_allowed) })}
+        {/if}
+      </p>
     {/if}
-  </p>
+  </div>
 {/if}

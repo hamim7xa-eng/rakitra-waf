@@ -6,10 +6,11 @@ use std::net::IpAddr;
 use ipnet::IpNet;
 
 use crate::config::{
-    AccessDefault, AppConfig, BackupSchedule, Config, DetectorName, RuleAction, RuleConfig,
-    TlsConfig,
+    AccessDefault, AppConfig, BackupSchedule, Config, DetectorName, RemoteConfig, RuleAction,
+    RuleConfig, TlsConfig,
 };
 use crate::custom::CustomRule;
+use crate::standard::{ClusterConfig, ClusterRole};
 use crate::upstream::{UpstreamAddress, is_domain};
 
 pub(crate) fn problems(config: &Config) -> Vec<String> {
@@ -79,7 +80,7 @@ pub(crate) fn problems(config: &Config) -> Vec<String> {
 
 fn rule(rule: &RuleConfig, problems: &mut Vec<String>) {
     if rule.score == 0 {
-        problems.push("score minimal 1".into());
+        problems.push("score must be at least 1".into());
     }
     match (&rule.detector, &rule.when) {
         (Some(_), Some(_)) => problems.push("set only one of detector or when".into()),
@@ -137,7 +138,7 @@ fn protection(app: &AppConfig, config: &Config, problems: &mut Vec<String>) {
         limits.response_bytes,
     ];
     if sizes.contains(&0) || limits.inspection_ms == 0 {
-        problems.push("limits minimal 1".into());
+        problems.push("limits must be at least 1".into());
     }
     // Documents are read recursively.
     if limits.depth > 128 {
@@ -252,7 +253,7 @@ fn general(config: &Config, problems: &mut Vec<String>) {
         problems.push("proxy.https_port must not be 0".into());
     }
     if proxy.body_memory_mb == 0 {
-        problems.push("proxy.body_memory_mb minimal 1".into());
+        problems.push("proxy.body_memory_mb must be at least 1".into());
     }
     let storage = &config.storage;
     if storage.max_mb < 10 || storage.event_days == 0 || storage.recording.days == 0 {
@@ -261,7 +262,7 @@ fn general(config: &Config, problems: &mut Vec<String>) {
         );
     }
     if storage.audit_days < 30 {
-        problems.push("storage.audit_days minimal 30".into());
+        problems.push("storage.audit_days must be at least 30".into());
     }
     if storage.recording.sample_percent > 100 {
         problems.push("storage.recording.sample_percent is at most 100".into());
@@ -321,8 +322,12 @@ fn general(config: &Config, problems: &mut Vec<String>) {
         if remote.certificate.is_some() != remote.key.is_some() {
             problems.push("admin.remote: set both certificate and key, or neither".into());
         }
+        if remote.acme {
+            remote_acme(remote, config, problems);
+        }
     }
     config.integrations().problems(problems);
+    config.advisor.problems(problems);
     if let Some(acme) = &config.acme {
         if !acme.accept_terms {
             problems.push(
@@ -337,12 +342,43 @@ fn general(config: &Config, problems: &mut Vec<String>) {
     }
 }
 
+fn remote_acme(remote: &RemoteConfig, config: &Config, problems: &mut Vec<String>) {
+    if remote.certificate.is_some() {
+        problems.push("admin.remote: set certificate and key, or acme: true, not both".into());
+    }
+    if config.acme.is_none() {
+        problems.push("admin.remote.acme needs an acme section".into());
+    }
+    if config.proxy.listen.is_empty() {
+        problems.push(
+            "admin.remote.acme needs proxy.listen, because the issuer checks the domain over \
+             HTTP on port 80"
+                .into(),
+        );
+    }
+    let controller = |cluster: &ClusterConfig| cluster.role == ClusterRole::Controller;
+    if config.cluster.as_ref().is_some_and(controller) {
+        problems.push(
+            "admin.remote.acme does not work on a controller, because it serves no visitors. \
+             Use certificate and key"
+                .into(),
+        );
+    }
+    for name in &remote.names {
+        if name.parse::<IpAddr>().is_ok() || name.contains('*') {
+            problems.push(format!(
+                "admin.remote.acme: \"{name}\" must be a full domain, not an IP or a wildcard"
+            ));
+        }
+    }
+}
+
 fn application(app: &AppConfig, config: &Config, problems: &mut Vec<String>) {
     if !is_identifier(&app.name) {
         problems.push("use a-z, 0-9, and - for the name".into());
     }
     if app.threshold == 0 {
-        problems.push("threshold minimal 1".into());
+        problems.push("threshold must be at least 1".into());
     }
     if app.domains.is_empty() {
         problems.push("domains is empty".into());

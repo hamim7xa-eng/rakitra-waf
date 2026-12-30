@@ -117,6 +117,46 @@ pub struct TopRule {
     pub mistakes: u64,
 }
 
+/// Who visited and what they opened, exact to an hour.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Audience {
+    pub since: i64,
+    /// Whether a database for countries is installed. Without one, no request has a country.
+    pub country_database: bool,
+    /// Different IP addresses. An estimate, exact to about 3 percent.
+    pub addresses: u64,
+    /// Different combinations of address and browser. An estimate, like `addresses`.
+    pub visitors: u64,
+    /// Different addresses that a rule was triggered by.
+    pub attackers: u64,
+    /// All of them. The name is empty for addresses that are not in the database.
+    pub countries: Vec<Counted>,
+    /// Status codes of the answers.
+    pub statuses: Vec<Counted>,
+    pub browsers: Vec<Counted>,
+    /// Operating systems.
+    pub systems: Vec<Counted>,
+    /// Other sites that led here.
+    pub referrers: Vec<Counted>,
+    /// Answered with success. Without images, scripts and styles.
+    pub pages: Vec<PopularPage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Counted {
+    pub name: String,
+    pub requests: u64,
+    pub blocked: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct PopularPage {
+    pub app: String,
+    /// Ends with `*` when the rest differs between requests.
+    pub path: String,
+    pub requests: u64,
+}
+
 /// What happened in one second.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Pulse {

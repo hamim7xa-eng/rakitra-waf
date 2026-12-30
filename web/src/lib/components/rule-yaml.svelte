@@ -2,6 +2,8 @@
 <!-- A rule as text. The line with a problem is marked. -->
 <script lang="ts">
   import type { Schemas } from '$lib/api/client';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = { text: string; problem?: Schemas['RuleText']; oncheck: (text: string) => void };
   let { text = $bindable(), problem, oncheck }: Props = $props();
@@ -16,7 +18,7 @@
 </script>
 
 <div>
-  <label for={id} class="mb-1 block font-semibold">YAML</label>
+  <label for={id} class="mb-1 block font-semibold">{t('YAML')}</label>
   <div class="flex overflow-x-auto rounded-control border border-muted-foreground bg-card py-2 font-mono text-xs/5">
     <ol aria-hidden="true" class="shrink-0 border-r px-2 text-right text-muted-foreground select-none">
       {#each { length: lines }, index (index)}
@@ -42,7 +44,7 @@
   </div>
   <p id="{id}-problem" role="alert" class="mt-1 whitespace-pre-wrap text-danger">
     {#if problem?.error}
-      ✕ {problem.line ? `Line ${problem.line}: ` : ''}{problem.error}
+      ✕ {problem.line ? t('Line {line}: ', { line: problem.line }) : ''}{said(problem.error)}
     {/if}
   </p>
 </div>

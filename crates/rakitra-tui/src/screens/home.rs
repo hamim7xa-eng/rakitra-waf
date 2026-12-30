@@ -3,21 +3,27 @@
 
 use crossterm::event::{KeyCode, KeyEvent};
 use rakitra_client::text::{change, spark};
-use rakitra_client::{App, Setup, Statistics, StatisticsQuery};
+use rakitra_client::{App, Event, EventQuery, Setup, Statistics, StatisticsQuery};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 
-use super::{FALSE_POSITIVES, PERIODS, READINESS, category};
+use super::advice::AdviceView;
+use super::events::EventTable;
+use super::{FALSE_POSITIVES, PERIODS, READINESS, STATISTICS, category};
 use crate::screens::app::AppView;
 use crate::theme::{Theme, Tone};
 use crate::ui::{
-    Cx, Effect, Keys, List, Reader, Screen, Slot, bar, number, rate, rule, span, time,
+    Cx, Effect, Keys, List, Reader, Screen, Slot, bar, clean, number, rate, rule, span, time,
 };
+use crate::words::{Titles, count};
 
 /// Seconds between refreshes.
 const REFRESH: u32 = 10;
+/// Events under "Latest attacks", and the height of a terminal that has room for them.
+const LATEST: u16 = 8;
+const HIGH: u16 = 28;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Place {
@@ -36,6 +42,9 @@ pub struct Home {
     /// Suspected mistakes, and rules that are ready to block.
     reviews: Slot<(usize, usize)>,
     setup: Slot<Setup>,
+    /// Shown when the terminal is high enough.
+    latest: Slot<Vec<Event>>,
+    titles: Titles,
     period: usize,
     list: List,
     seconds: u32,
@@ -48,6 +57,8 @@ impl Default for Home {
             statistics: Slot::default(),
             reviews: Slot::default(),
             setup: Slot::default(),
+            latest: Slot::default(),
+            titles: Titles::default(),
             period: 1,
             list: List::default(),
             seconds: 0,
@@ -75,7 +86,7 @@ impl Home {
         }
         for app in apps {
             if app.upstreams.iter().all(|upstream| !upstream.healthy) {
-                let text = format!("✕ Upstream for {} is not responding", app.name);
+                let text = format!("✕ {} does not answer", app.name);
                 tasks.push((text, Tone::Bad, Place::App(app.name.clone())));
             }
         }
@@ -83,21 +94,24 @@ impl Home {
             let days = app.certificate.as_ref().and_then(|found| found.days_left);
             if let Some(days) = days.filter(|days| *days < 14) {
                 let left = if days < 0 {
-                    "has expired".into()
+                    "has ended".into()
                 } else {
-                    format!("expires in {days} days")
+                    format!("ends in {days} days")
                 };
-                let text = format!("⚠ Certificate for {} {left}", app.name);
+                let text = format!("⚠ Certificate of {} {left}", app.name);
                 tasks.push((text, Tone::Attention, Place::App(app.name.clone())));
             }
         }
         let (groups, ready) = self.reviews.value.unwrap_or_default();
         if groups > 0 {
-            let text = format!("⚑ Possible false positive groups: {groups}");
+            let text = format!("⚑ Blocked by mistake? {groups} to check");
             tasks.push((text, Tone::Attention, Place::FalsePositives));
         }
         if ready > 0 {
-            let text = format!("✓ Rules ready to block: {ready}");
+            let text = format!(
+                "✓ {} can start to block",
+                count(ready as u64, "rule", "rules")
+            );
             tasks.push((text, Tone::Good, Place::Readiness));
         }
         if self.setup.value.as_ref().is_some_and(|setup| setup.needed) {
@@ -112,20 +126,36 @@ impl Home {
         let Some(apps) = &self.apps.value else {
             return self.apps.missing(theme).unwrap_or_default();
         };
-        let count = |mode: &str| apps.iter().filter(|app| app.mode == mode).count();
+        let in_mode = |mode: &str| apps.iter().filter(|app| app.mode == mode).count();
         let down = apps
             .iter()
             .filter(|app| app.upstreams.iter().all(|upstream| !upstream.healthy))
             .count();
-        let (text, tone) = match (down, count("off"), count("detect"), apps.len()) {
+        let (text, tone) = match (down, in_mode("off"), in_mode("detect"), apps.len()) {
             (.., 0) => ("ℹ No applications yet".into(), Tone::Note),
-            (1.., ..) => (format!("✕ Applications offline: {down}"), Tone::Bad),
+            (1.., ..) => (
+                format!(
+                    "✕ {} not reachable",
+                    count(down as u64, "application is", "applications are")
+                ),
+                Tone::Bad,
+            ),
             (_, off @ 1.., ..) => (
-                format!("○ Applications without protection: {off}"),
+                format!(
+                    "○ {} not protected",
+                    count(off as u64, "application is", "applications are")
+                ),
                 Tone::Attention,
             ),
             (.., detect @ 1.., _) => (
-                format!("◐ Applications in detect only: {detect}"),
+                format!(
+                    "◐ {}, without blocking",
+                    count(
+                        detect as u64,
+                        "application only records",
+                        "applications only record"
+                    )
+                ),
                 Tone::Attention,
             ),
             _ => ("● Everything is protected".into(), Tone::Good),
@@ -133,10 +163,7 @@ impl Home {
         let total: f64 = apps.iter().map(|app| app.requests_per_second).sum();
         vec![
             theme.span(text, tone),
-            theme.span(
-                format!("  Applications: {}, {} requests/s", apps.len(), rate(total)),
-                Tone::Muted,
-            ),
+            theme.span(format!("  {} requests/s", rate(total)), Tone::Muted),
         ]
         .into()
     }
@@ -148,10 +175,23 @@ impl Screen for Home {
     }
 
     fn keys(&self) -> Keys {
-        vec![("Enter", "open"), ("p", "period"), ("s", "statistics")]
+        vec![
+            ("Enter", "open"),
+            ("i", "what first?"),
+            ("p", "period"),
+            ("s", "statistics"),
+        ]
     }
 
     fn load(&mut self, cx: &mut Cx) {
+        self.titles = cx.titles.clone();
+        self.latest.load(cx, async |client| {
+            let query = EventQuery {
+                limit: Some(LATEST.into()),
+                ..EventQuery::default()
+            };
+            client.events(&query).await
+        });
         self.apps.load(cx, async |client| client.apps().await);
         self.setup.load(cx, async |client| client.setup().await);
         self.reviews.load(cx, async |client| {
@@ -175,6 +215,7 @@ impl Screen for Home {
         self.statistics.poll();
         self.reviews.poll();
         self.setup.poll();
+        self.latest.poll();
     }
 
     fn typing(&self) -> bool {
@@ -190,25 +231,24 @@ impl Screen for Home {
                 self.period = (self.period + 1) % PERIODS.len();
                 self.load_statistics(cx);
             }
+            KeyCode::Char('i') => cx.push(AdviceView::next()),
             KeyCode::Char('s') => {
-                let (section, tab) = super::STATISTICS;
-                cx.effects.push(Effect::Go(section, tab));
+                cx.effects.push(Effect::Go(STATISTICS));
             }
             KeyCode::Enter => {
                 let tasks = self.tasks();
                 match self.list.of(&tasks).map(|(.., place)| place) {
                     Some(Place::App(name)) => cx.push(AppView::new(name)),
                     Some(Place::FalsePositives) => {
-                        cx.effects
-                            .push(Effect::Go(FALSE_POSITIVES.0, FALSE_POSITIVES.1));
+                        cx.effects.push(Effect::Go(FALSE_POSITIVES));
                     }
                     Some(Place::Readiness) => {
-                        cx.effects.push(Effect::Go(READINESS.0, READINESS.1));
+                        cx.effects.push(Effect::Go(READINESS));
                     }
                     Some(Place::NewApp) => cx.push(super::wizard::Wizard::default()),
                     Some(Place::Setup) => {
                         let lines = vec![
-                            "The TUI and CLI on this server do not need an account.".into(),
+                            "These screens and the command line on this server do not need an account.".into(),
                             Line::default(),
                             "For the web panel, quit with q and then run:".into(),
                             Line::default(),
@@ -225,16 +265,33 @@ impl Screen for Home {
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect, theme: Theme) {
-        let [overall, _, totals, charts, _, lower] = Layout::vertical([
+        let latest = if area.height < HIGH { 0 } else { LATEST + 3 };
+        let [overall, _, totals, charts, _, lower, below] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Length(2),
             Constraint::Length(2),
             Constraint::Length(1),
             Constraint::Fill(1),
+            Constraint::Length(latest),
         ])
         .areas(area);
         frame.render_widget(self.overall(theme), overall);
+        if let (Some(events), 1..) = (&self.latest.value, latest) {
+            rule(frame, below, theme, "Latest attacks");
+            let table = Rect {
+                y: below.y + 1,
+                height: below.height - 1,
+                ..below
+            };
+            // Only to look at: the keys belong to what is to be done.
+            EventTable {
+                titles: &self.titles,
+                events,
+                empty: "No attacks yet.",
+            }
+            .show(frame, table, theme);
+        }
         let mut attacks = Vec::new();
         match &self.statistics.value {
             Some(found) => {
@@ -245,15 +302,33 @@ impl Screen for Home {
                     vec![
                         span(category(&item.name)),
                         span(format!("{:>9}", number(item.events))),
-                        theme.span(bar(item.events, most, 10), Tone::Brand),
+                        theme.span(bar(item.events, most, BAR), Tone::Brand),
                     ]
                 }));
             }
             None => frame.render_widget(self.statistics.missing(theme).unwrap_or_default(), totals),
         }
-        let [left, right] = Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)])
-            .spacing(2)
-            .areas(lower);
+        // Countries only where both others still have enough room.
+        let wide = u16::from(area.width >= 110);
+        let [left, right, far] = Layout::horizontal([
+            Constraint::Fill(4),
+            Constraint::Fill(4),
+            Constraint::Fill(3 * wide),
+        ])
+        .spacing(2)
+        .areas(lower);
+        if wide > 0 {
+            rule(frame, far, theme, "Where attacks come from");
+            let countries = self
+                .statistics
+                .value
+                .iter()
+                .flat_map(|found| &found.countries);
+            for (country, row) in countries.zip(far.rows().skip(1)) {
+                let line = format!("{:<6}{:>9}", clean(&country.name), number(country.events));
+                frame.render_widget(Line::from(line), row);
+            }
+        }
         rule(frame, left, theme, "To do");
         rule(frame, right, theme, "Top attacks");
         let below = |area: Rect| Rect {
@@ -265,7 +340,7 @@ impl Screen for Home {
         let rows = tasks.map(|(text, tone, _)| vec![theme.span(text, tone)]);
         let columns = [("", Constraint::Fill(1))];
         let empty = if self.reviews.value.is_some() {
-            "Nothing."
+            "Nothing. Well done."
         } else {
             "Loading…"
         };
@@ -275,7 +350,7 @@ impl Screen for Home {
             let [name, count, chart] = Layout::horizontal([
                 Constraint::Fill(1),
                 Constraint::Length(9),
-                Constraint::Length(10),
+                Constraint::Length(BAR),
             ])
             .spacing(1)
             .areas(place);
@@ -286,13 +361,16 @@ impl Screen for Home {
     }
 }
 
+/// How wide the bars of the attacks are.
+const BAR: u16 = 7;
+
 /// Two lines: the numbers, and how they changed.
 pub fn draw_totals(frame: &mut Frame, area: Rect, theme: Theme, found: &Statistics, period: &str) {
     let (now, before) = (&found.totals, found.previous.as_ref());
     let p99 = now.inspection.map_or("-".into(), |found| time(found.p99));
     let tiles = [
         (
-            "Request",
+            "Requests",
             number(now.requests),
             change(now.requests, before.map(|old| old.requests)),
         ),
@@ -306,15 +384,15 @@ pub fn draw_totals(frame: &mut Frame, area: Rect, theme: Theme, found: &Statisti
             number(now.flagged),
             change(now.flagged, before.map(|old| old.flagged)),
         ),
-        ("Inspection p99", p99, String::new()),
-        ("Period", period.to_owned(), String::new()),
+        ("Added delay", p99, String::new()),
+        ("From the last", period.to_owned(), String::new()),
     ];
     let places = Layout::horizontal([
         Constraint::Fill(1),
         Constraint::Fill(1),
         Constraint::Fill(1),
-        Constraint::Length(15),
-        Constraint::Length(8),
+        Constraint::Length(12),
+        Constraint::Length(13),
     ])
     .spacing(1)
     .split(area);
@@ -340,7 +418,7 @@ pub fn draw_charts(frame: &mut Frame, area: Rect, theme: Theme, found: &Statisti
         ])
     };
     let lines = [
-        line("Request", Tone::Note, |point| point.requests),
+        line("Requests", Tone::Note, |point| point.requests),
         line("Blocked", Tone::Brand, |point| point.blocked),
     ];
     for (line, row) in lines.into_iter().zip(area.rows()) {

@@ -1,25 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! The screens T01 to T11 of the wireframe, for what exists already.
+//! The screens T01 to T14 of the wireframe.
 
 pub mod access;
 pub mod accounts;
+pub mod advice;
+pub mod advisor;
+pub mod api;
 pub mod app;
 pub mod apps;
 pub mod audit;
 pub mod backup;
+pub mod chat;
 pub mod data;
 pub mod event;
 pub mod events;
 pub mod exceptions;
 pub mod history;
 pub mod home;
+pub mod incidents;
 pub mod integrations;
-mod packages;
+pub mod packages;
+pub mod remote;
 pub mod replay;
 pub mod rules;
 pub mod scale;
 pub mod server;
-pub mod settings;
 pub mod statistics;
 pub mod update;
 pub mod wizard;
@@ -28,7 +33,8 @@ use std::io::Write;
 use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyEvent};
-use rakitra_client::{AuditQuery, ClientError, Done, EventQuery, civil_date};
+use rakitra_client::text::{clock, moment};
+use rakitra_client::{AuditQuery, ClientError, Done, EventQuery};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
@@ -36,27 +42,48 @@ use ratatui::text::{Line, Span};
 use crate::form::{Form, FormWindow};
 use crate::review::Review;
 use crate::theme::{Theme, Tone};
-use crate::ui::{Cx, Keys, Reader, Screen};
+use crate::ui::{Cx, Keys, Screen, intro};
+use crate::words::category;
 
-/// In the order of the keys `1` to `7`.
-pub const SECTIONS: [&str; 7] = [
+/// In the order of the keys `1` to `6`, the same as the menu of the panel.
+pub const SECTIONS: [&str; 6] = [
     "Home",
     "Applications",
     "Activity",
     "Protection",
-    "API",
     "Server",
     "Settings",
 ];
+
 /// Places to go to: a main screen and its tab.
-pub const FALSE_POSITIVES: (usize, usize) = (2, 1);
-pub const EXCEPTIONS: (usize, usize) = (2, 2);
-pub const STATISTICS: (usize, usize) = (2, 3);
-pub const ACCESS: (usize, usize) = (3, 1);
-pub const READINESS: (usize, usize) = (3, 2);
-pub const REPLAY: (usize, usize) = (3, 3);
-pub const DOCTOR: (usize, usize) = (5, 1);
-pub const METRICS: (usize, usize) = (5, 2);
+pub type Place = (usize, usize);
+pub const HOME: Place = (0, 0);
+pub const APPS: Place = (1, 0);
+pub const EVENTS: Place = (2, 0);
+pub const INCIDENTS: Place = (2, 1);
+pub const FALSE_POSITIVES: Place = (2, 2);
+pub const EXCEPTIONS: Place = (2, 3);
+pub const STATISTICS: Place = (2, 4);
+pub const CHAT: Place = (2, 5);
+pub const RULES: Place = (3, 0);
+pub const ACCESS: Place = (3, 1);
+pub const API: Place = (3, 2);
+pub const READINESS: Place = (3, 3);
+pub const REPLAY: Place = (3, 4);
+pub const PACKAGES: Place = (3, 5);
+pub const DOCTOR: Place = (4, 0);
+pub const SERVERS: Place = (4, 1);
+pub const MONITORING: Place = (4, 2);
+pub const BACKUP: Place = (4, 3);
+pub const UPDATES: Place = (4, 4);
+pub const REMOTE: Place = (4, 5);
+pub const USERS: Place = (5, 0);
+pub const TOKENS: Place = (5, 1);
+pub const NOTIFICATIONS: Place = (5, 2);
+pub const ADVISOR: Place = (5, 3);
+pub const DATA: Place = (5, 4);
+pub const CONFIGURATION: Place = (5, 5);
+pub const AUDIT: Place = (5, 6);
 
 /// `(value, label)`
 pub const PERIODS: [(&str, &str); 4] = [
@@ -66,12 +93,12 @@ pub const PERIODS: [(&str, &str); 4] = [
     ("720", "30 days"),
 ];
 pub const MODES: [(&str, &str); 3] = [
-    ("detect", "Detect: record only"),
-    ("block", "Protect: block"),
-    ("off", "Off"),
+    ("block", "Protect: attacks are blocked"),
+    ("detect", "Detect: attacks are only recorded"),
+    ("off", "Off: nothing is inspected"),
 ];
 
-pub fn section(index: usize, tab: usize) -> Box<dyn Screen> {
+pub fn section((index, tab): Place) -> Box<dyn Screen> {
     match index {
         0 => Box::new(home::Home::default()),
         1 => Box::new(apps::Apps::default()),
@@ -80,12 +107,14 @@ pub fn section(index: usize, tab: usize) -> Box<dyn Screen> {
             tab,
             vec![
                 ("Events", Box::new(events::Events::default())),
+                ("Incidents", Box::new(incidents::Incidents::default())),
                 (
-                    "False positives",
+                    "Blocked by mistake?",
                     Box::new(exceptions::FalsePositives::default()),
                 ),
                 ("Exceptions", Box::new(exceptions::Exceptions::default())),
                 ("Statistics", Box::new(statistics::Numbers::default())),
+                ("AI chat", Box::new(chat::Chats::default())),
             ],
         ),
         3 => Tabs::boxed(
@@ -93,30 +122,38 @@ pub fn section(index: usize, tab: usize) -> Box<dyn Screen> {
             tab,
             vec![
                 ("Rules", Box::new(rules::Rules::default())),
-                ("IP/Regions", Box::new(access::Access::default())),
-                ("Readiness", Box::new(rules::Ready::default())),
-                ("Replay", Box::new(replay::Setup::default())),
+                ("IPs and countries", Box::new(access::Access::default())),
+                ("API protection", Box::new(api::ApiLists::default())),
+                ("Ready to block?", Box::new(rules::Ready::default())),
+                ("Try a change", Box::new(replay::Setup::default())),
+                ("Rule packages", Box::new(packages::Packages::default())),
             ],
         ),
-        4 => Box::new(Reader::new(
-            "API",
-            vec![
-                "OpenAPI, GraphQL, gRPC, and WebSocket schemas are set per application:".into(),
-                "open Applications, pick one, then its settings.".into(),
-            ],
-        )),
-        5 => Tabs::boxed(
+        4 => Tabs::boxed(
             "Server",
             tab,
             vec![
-                ("Node", Box::new(server::Node::default())),
-                ("Doctor", Box::new(server::Doctor::default())),
-                ("Metrics", Box::new(integrations::Metrics::default())),
-                ("Cluster", Box::new(scale::Cluster::default())),
-                ("AI suggestions", Box::new(scale::Suggested::default())),
+                ("Security check", Box::new(server::Doctor::default())),
+                ("Servers", Box::new(scale::Servers::default())),
+                ("Monitoring", Box::new(integrations::Metrics::default())),
+                ("Backup", Box::new(backup::Backup::default())),
+                ("Updates", Box::new(update::Update::default())),
+                ("Remote access", Box::new(remote::Remote::default())),
             ],
         ),
-        _ => Box::new(settings::Settings::default()),
+        _ => Tabs::boxed(
+            "Settings",
+            tab,
+            vec![
+                ("Users", Box::new(accounts::Users::default())),
+                ("API tokens", Box::new(accounts::Tokens::default())),
+                ("Notifications", Box::new(integrations::Outlets::default())),
+                ("AI Advisor", Box::new(advisor::Advisor::default())),
+                ("Data and privacy", Box::new(data::Data::default())),
+                ("Configuration", Box::new(history::History::default())),
+                ("Audit log", Box::new(audit::Audit::default())),
+            ],
+        ),
     }
 }
 
@@ -198,20 +235,38 @@ impl Screen for Tabs {
     fn draw(&mut self, frame: &mut Frame, area: Rect, theme: Theme) {
         let [line, rest] =
             Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
-        let names = self.tabs.iter().map(|(name, _)| *name);
-        frame.render_widget(tab_line(theme, names, self.current), line);
+        let names: Vec<_> = self.tabs.iter().map(|(name, _)| *name).collect();
+        frame.render_widget(tab_line(theme, &names, self.current, line.width), line);
+        let rest = intro(frame, rest, theme, self.screen().about());
         self.screen_mut().draw(frame, rest, theme);
     }
 }
 
-/// `[Rules]  IP/Regions  Replay`
-fn tab_line<'a>(
-    theme: Theme,
-    names: impl Iterator<Item = &'a str>,
-    current: usize,
-) -> Line<'static> {
+/// `[Rules]  IPs and countries  API protection ›`. The arrows stand for tabs that do not fit.
+fn tab_line(theme: Theme, names: &[&str], current: usize, width: u16) -> Line<'static> {
+    const ARROW: usize = 2;
+    let last = names.len().saturating_sub(1);
+    let wide = |name: &str| name.chars().count() + 3;
+    let used = |from: usize, to: usize| -> usize {
+        let arrows = ARROW * (usize::from(from > 0) + usize::from(to < last));
+        names[from..=to]
+            .iter()
+            .map(|name| wide(name))
+            .sum::<usize>()
+            + arrows
+    };
+    let width = usize::from(width);
+    // The next one stays in sight, so that it is clear that there is more.
+    let next = (current + 1).min(last);
+    let from = (0..=current).find(|from| used(*from, next) <= width);
+    let from = from.unwrap_or(current);
+    let to = (current..=last).rev().find(|to| used(from, *to) <= width);
+    let to = to.unwrap_or(current);
     let mut spans = Vec::new();
-    for (index, name) in names.enumerate() {
+    if from > 0 {
+        spans.push(theme.span("‹ ", Tone::Brand));
+    }
+    for (index, name) in names.iter().enumerate().take(to + 1).skip(from) {
         let span = if index == current {
             Span::styled(format!("[{name}]"), theme.heading())
         } else {
@@ -219,24 +274,10 @@ fn tab_line<'a>(
         };
         spans.extend([span, Span::raw(" ")]);
     }
+    if to < last {
+        spans.push(theme.span("› ", Tone::Brand));
+    }
     spans.into()
-}
-
-/// `02:14:09`, in UTC.
-fn clock(time: i64) -> String {
-    let seconds = time.div_euclid(1000).rem_euclid(24 * 60 * 60);
-    format!(
-        "{:02}:{:02}:{:02}",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
-    )
-}
-
-/// `27/12 02:14`, in UTC.
-fn moment(time: i64) -> String {
-    let (_, month, day) = civil_date(time);
-    format!("{day:02}/{month:02} {}", &clock(time)[..5])
 }
 
 /// `4 h`
@@ -247,34 +288,6 @@ fn duration(seconds: u64) -> String {
         1..60 => format!("{minutes} min"),
         60..1440 => format!("{} h", minutes / 60),
         _ => format!("{} d", minutes / 1440),
-    }
-}
-
-/// What the rules look for, called the same as on the panel.
-fn category(name: &str) -> &str {
-    match name {
-        "command_injection" => "Command injection",
-        "crlf" => "CRLF injection",
-        "data_leak" => "Data leak",
-        "error_leak" => "Error leak",
-        "ldap_injection" => "LDAP injection",
-        "malformed_body" => "Broken body",
-        "path_traversal" => "Path traversal",
-        "sql_injection" => "SQL injection",
-        "ssrf" => "SSRF",
-        "upload" => "Upload",
-        "webshell" => "Webshell",
-        "xpath_injection" => "XPath injection",
-        "xss" => "XSS",
-        "xxe" => "XXE",
-        "access" => "IPs and regions",
-        "limit" => "Size limits",
-        "rate" => "Rate limits",
-        "login" => "Login protection",
-        "bot" => "Bot",
-        "custom" => "Custom rules",
-        "removed" => "Deleted rules",
-        _ => name,
     }
 }
 
@@ -386,10 +399,33 @@ mod tests {
 
     #[test]
     fn writes_times() {
-        assert_eq!(clock(1_798_337_649_000), "02:14:09");
-        assert_eq!(moment(1_798_337_649_000), "27/12 02:14");
         assert_eq!(duration(59), "less than 1 minute");
         assert_eq!(duration(7300), "2 h");
         assert_eq!(duration(200_000), "2 d");
+    }
+
+    #[test]
+    fn tabs_that_do_not_fit_can_still_be_reached() {
+        let names = [
+            "Rules",
+            "IPs and countries",
+            "API protection",
+            "Try a change",
+        ];
+        let theme = Theme::without_colors();
+        let text = |current, width| tab_line(theme, &names, current, width).to_string();
+        assert_eq!(
+            text(0, 80),
+            "[Rules]  IPs and countries   API protection   Try a change  "
+        );
+        for width in [30, 40, 50] {
+            for (current, name) in names.iter().enumerate() {
+                let line = text(current, width);
+                assert!(line.contains(&format!("[{name}]")), "{line}");
+                assert!(line.chars().count() <= usize::from(width), "{line}");
+                assert_eq!(line.starts_with('‹'), !line.contains("Rules"), "{line}");
+                assert_eq!(line.contains('›'), !line.contains("Try"), "{line}");
+            }
+        }
     }
 }

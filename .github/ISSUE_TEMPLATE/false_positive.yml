@@ -1,0 +1,44 @@
+name: Normal request blocked
+description: A request of a real visitor was blocked or flagged by mistake
+labels: [false positive]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public**: replace real domains, IP addresses, names, and tokens with made-up ones.
+
+        To help your visitors right now, [make an exception](https://github.com/rakitra-apps/rakitra-waf/blob/HEAD/docs/troubleshooting.md#a-normal-request-is-blocked).
+
+        Is it the other way around, and an attack gets through? [Report it in private](https://github.com/rakitra-apps/rakitra-waf/security/advisories/new).
+  - type: textarea
+    id: event
+    attributes:
+      label: What does Rakitra WAF say about it?
+      description: The output of `rakitra-waf events show ID`, with the ID of the block page. It names the rule and the part that was found.
+      render: text
+    validations: { required: true }
+  - type: textarea
+    id: request
+    attributes:
+      label: The request
+      description: The smallest request that is still blocked, for example as a `curl` command.
+      render: shell
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it normal?
+      description: What the visitor was doing, and what your application is built with.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `rakitra-waf --version`.
+    validations: { required: true }
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Rules
+      options:
+        - label: The rule comes from the OWASP CRS or from my own rules

@@ -194,6 +194,7 @@ fn named(config: &Config) -> Vec<PathBuf> {
         notifications.webhook.as_ref().map(|to| to.url_file.clone()),
         parts.syslog.and_then(|syslog| syslog.ca),
         config.backup.passphrase_file.clone(),
+        config.advisor.api_key_file.clone(),
     ];
     for app in &config.apps {
         let tls = app.tls.as_ref();

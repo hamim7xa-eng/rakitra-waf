@@ -5,6 +5,7 @@
 mod access;
 mod accounts;
 mod acme;
+mod advisor;
 mod apps;
 mod backup;
 mod bot;
@@ -12,6 +13,7 @@ mod certificates;
 mod cluster;
 mod data;
 mod harness;
+mod incidents;
 mod inspection;
 mod integrations;
 mod protocols;
@@ -22,13 +24,15 @@ mod safety;
 mod scale;
 mod smuggling;
 mod statistics;
+mod streams;
 mod tls;
 mod tui;
 mod update;
 mod upstreams;
+mod visitors;
 
 use std::os::unix::fs::PermissionsExt;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use harness::{BINARY, Waf};
 
@@ -141,6 +145,18 @@ fn status_uses_the_private_socket() {
 }
 
 #[test]
+fn the_panel_can_be_turned_off() {
+    let mut waf = Waf::start("block");
+    assert!(std::net::TcpStream::connect(waf.panel).is_ok());
+    waf.edit_config("admin: {", "admin: {web_ui: false, ");
+    waf.restart();
+    assert!(std::net::TcpStream::connect(waf.panel).is_err());
+    // Everything else goes on, and the command line still works.
+    assert!(waf.get("shop.test", "/", "").starts_with("HTTP/1.1 200"));
+    assert!(waf.cli(&["app", "list"]).status.success());
+}
+
+#[test]
 fn panel_only_answers_local_names() {
     let waf = Waf::start("block");
     let local = waf.panel_get("localhost", "/api/v1/health");
@@ -184,4 +200,34 @@ fn config_check_reports_problems() {
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["valid"], false);
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_failed_connection_says_why_once() {
+    let output = Command::new(BINARY)
+        .args(["status", "--socket", "/does/not/exist"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(
+        message.matches("No such file or directory").count(),
+        1,
+        "{message}"
+    );
+}
+
+/// As with `rakitra-waf completions bash | head`.
+#[test]
+fn nobody_has_to_read_all_of_the_completions() {
+    let mut process = Command::new(BINARY)
+        .args(["completions", "bash"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(process.stdout.take());
+    let output = process.wait_with_output().unwrap();
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{message}");
 }

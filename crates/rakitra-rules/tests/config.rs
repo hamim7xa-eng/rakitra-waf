@@ -292,7 +292,7 @@ fn explains_broken_rules() {
 #[test]
 fn explains_broken_protection() {
     for (setting, expected) in [
-        ("limits: {depth: 0}", "limits minimal 1"),
+        ("limits: {depth: 0}", "limits must be at least 1"),
         ("limits: {depth: 1000}", "at most 128"),
         ("limits: {body_bytes: 999999999}", "body_memory_mb"),
         ("access: {default: deny}", "blocks everyone"),

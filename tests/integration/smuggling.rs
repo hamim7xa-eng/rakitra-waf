@@ -151,7 +151,7 @@ fn a_correct_body_arrives_as_body() {
 }
 
 /// Just enough HTTP/2 to send what a well-behaved client library refuses to send.
-struct RawHttp2(SslStream<std::net::TcpStream>);
+pub struct RawHttp2(pub SslStream<std::net::TcpStream>);
 
 impl RawHttp2 {
     fn send(&mut self, kind: u8, flags: u8, stream: u32, payload: &[u8]) {
@@ -164,7 +164,7 @@ impl RawHttp2 {
     }
 
     /// Sends one request and returns whether it was answered with status 200.
-    fn request(&mut self, headers: &[(&str, &str)], body: &str) -> bool {
+    pub fn request(&mut self, headers: &[(&str, &str)], body: &str) -> bool {
         const DATA: u8 = 0;
         const HEADERS: u8 = 1;
         const RST_STREAM: u8 = 3;

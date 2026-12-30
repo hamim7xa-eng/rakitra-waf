@@ -3,7 +3,11 @@
 
 mod crs;
 mod measure;
+#[cfg(test)]
+mod outside;
 mod package;
+#[cfg(test)]
+mod parity;
 mod release;
 mod wire;
 
@@ -54,12 +58,33 @@ enum Task {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Measure a model for the AI Advisor with made-up cases. Asks the provider, which costs money
+    Advisor {
+        /// openai, anthropic, google_vertex, or deepseek
+        #[arg(long)]
+        provider: String,
+        #[arg(long)]
+        model: String,
+        /// File with the API key. Make one for this, with a spending limit
+        #[arg(long)]
+        key_file: PathBuf,
+        /// Only for google_vertex
+        #[arg(long)]
+        region: Option<String>,
+        /// Only the first cases, to try it
+        #[arg(long)]
+        cases: Option<usize>,
+        /// event: was this a real visitor? next: what should I do first? ready: can this rule
+        /// start to block? chat: questions in someone's own words
+        #[arg(long, default_value = "event", value_parser = ["event", "next", "ready", "chat"])]
+        question: String,
+    },
     /// Measure the time one inspection takes. Run it with `cargo run --release -p xtask -- bench`
     Bench,
     /// Run the regression tests of an unpacked OWASP CRS release, and write a report
     CrsRegression {
         crs: PathBuf,
-        #[arg(long, default_value = "target/HASIL-REGRESI-CRS.md")]
+        #[arg(long, default_value = "target/crs-regression.md")]
         report: PathBuf,
     },
     /// Sign a virtual patch package for a patch feed
@@ -99,6 +124,38 @@ fn main() -> Result<ExitCode> {
         )
         .map(|()| ExitCode::SUCCESS),
         Task::Upstream { address } => wire::upstream(&address).map(|()| ExitCode::SUCCESS),
+        Task::Advisor {
+            provider,
+            model,
+            key_file,
+            region,
+            cases,
+            question,
+        } => {
+            let measure = match question.as_str() {
+                "next" => "advisor::servers::measure_next",
+                "ready" => "advisor::trials::measure_ready",
+                "chat" => "advisor::talks::measure_chat",
+                _ => "advisor::measure::measure",
+            };
+            let mut test = std::process::Command::new(env!("CARGO"));
+            test.current_dir(root)
+                .args(["test", "-q", "-p", "rakitra-control", measure])
+                .args(["--", "--ignored", "--exact", "--nocapture"])
+                .env("ADVISOR_PROVIDER", provider)
+                .env("ADVISOR_MODEL", model)
+                .env("ADVISOR_KEY_FILE", std::path::absolute(key_file)?)
+                .env("ADVISOR_REGION", region.unwrap_or_default());
+            if let Some(cases) = cases {
+                test.env("ADVISOR_CASES", cases.to_string());
+            }
+            let done = test.status()?.success();
+            Ok(if done {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            })
+        }
         Task::Bench => measure::bench(&example()).map(|()| ExitCode::SUCCESS),
         Task::CrsRegression { crs, report } => {
             crs::regression(&crs, &report).map(|()| ExitCode::SUCCESS)
@@ -132,9 +189,11 @@ fn release_check(root: &Path, as_version: Option<Version>) -> Result<ExitCode> {
         Some(version) => version,
         None => Version::parse(env!("CARGO_PKG_VERSION"))?,
     };
-    let brd = std::fs::read_to_string(root.join("docs/BUSINESS-REQUIREMENTS.md"))?;
+    let brd = std::fs::read_to_string(root.join("xtask/BUSINESS-REQUIREMENTS.md"))?;
     let features = std::fs::read_to_string(root.join("xtask/features.toml"))?;
-    let report = release::check(&brd, &features, &version, &|path| root.join(path).is_file())?;
+    let report = release::check(&brd, &features, &version, &|path, test| {
+        std::fs::read_to_string(root.join(path)).is_ok_and(|text| text.contains(test))
+    })?;
 
     println!(
         "Version {version}: {} of {} items done.",

@@ -1,10 +1,14 @@
 name: CI
 
+# Only for releases and hotfixes, which go into main. Work for develop is checked on your own
+# computer with .github/scripts/ci-local.sh, or by starting this by hand under Actions.
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
     tags: ["v*"]
   pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -54,6 +58,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
+    services:
+      # For the test that two servers count one limit together.
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "valkey-cli ping" --health-interval 2s --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -63,7 +73,31 @@ jobs:
           go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3
           go install github.com/letsencrypt/pebble/v2/cmd/pebble-challtestsrv@v2.10.3
           echo "RAKITRA_WAF_TEST_PEBBLE=$(go env GOPATH)/bin" >> "$GITHUB_ENV"
-      - run: cargo test --workspace --locked -- --include-ignored
+      - run: sh .github/scripts/test.sh
+        env:
+          RAKITRA_WAF_TEST_REDIS: redis://127.0.0.1:6379
+
+  # Builds the program for the kernel, and loads it as root. See ebpf/README.md.
+  ebpf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install bpf-linker
+        env:
+          URL: https://github.com/aya-rs/bpf-linker/releases/download/v0.13.0/bpf-linker-x86_64-unknown-linux-musl.tar.zst
+          SHA256: 0e9b2b30f68898177f1cb6f0ecbfa909a82479473a49a0ef66529fd088e3e410
+        run: |
+          curl -sSfL -o /tmp/bpf-linker.tar.zst "$URL"
+          echo "$SHA256  /tmp/bpf-linker.tar.zst" | sha256sum --check
+          tar --zstd -x -C ~/.cargo/bin -f /tmp/bpf-linker.tar.zst
+      - run: cargo build --release
+        working-directory: ebpf
+      - run: cargo test -p rakitra-ebpf --locked -- --ignored
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo --preserve-env=RAKITRA_WAF_TEST_PROBE
+          RAKITRA_WAF_TEST_PROBE: ${{ github.workspace }}/ebpf/target/bpfel-unknown-none/release/rakitra-probe
 
   web:
     runs-on: ubuntu-latest
@@ -90,6 +124,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
 
+  # The program is built twice, for two C libraries, so at the same time in two jobs. Only the
+  # libraries come from a cache. The workflow "release" builds everything from the start.
   packages:
     strategy:
       fail-fast: false
@@ -99,22 +135,161 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the libraries, or take them from the cache
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: glibc-cache
+          cache-from: type=gha,scope=glibc-${{ matrix.os }}
+          cache-to: type=gha,scope=glibc-${{ matrix.os }},mode=max,ignore-error=true
       - name: Build the .deb and .rpm packages
-        run: docker build -f deploy/docker/Dockerfile --target packages --output dist .
-      - name: Build the image
-        run: docker build -f deploy/docker/Dockerfile -t rakitra-waf .
+        run: docker buildx build -f deploy/docker/Dockerfile --target packages --output dist .
       - name: Install, run and remove the packages
         run: |
           for image in debian:bookworm-slim ubuntu:24.04 fedora:latest; do
             docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/deploy/package:/test:ro" \
               "$image" sh /test/test.sh
           done
+          mkdir files && cp dist/*.deb dist/*.rpm files/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.os }}
+          path: files
+          retention-days: 1
+          if-no-files-found: error
+
+  # The static program: the image, the offline package, and the package for Alpine.
+  static:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the libraries, or take them from the cache
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: musl-cache
+          cache-from: type=gha,scope=musl-${{ matrix.os }}
+          cache-to: type=gha,scope=musl-${{ matrix.os }},mode=max,ignore-error=true
+      - name: Build the image
+        run: |
+          docker buildx build -f deploy/docker/Dockerfile --load -t rakitra-waf .
+          docker run --rm rakitra-waf --version
+          size=$(docker save rakitra-waf | gzip | wc -c)
+          echo "Download size: $((size / 1000000)) MB"
+          [ "$size" -le 28000000 ] || { echo "::error::The image is larger than 28 MB"; exit 1; }
+      - name: Run the image with Compose, and with Podman without root
+        run: |
+          sh deploy/docker/test.sh docker
+          docker save rakitra-waf | podman load
+          podman tag docker.io/library/rakitra-waf:latest rakitra-waf
+          sh deploy/docker/test.sh podman
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      # Chrome is only on the machines with an Intel or AMD processor.
+      - name: Open every page of the panel in a browser
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          docker cp "$(docker create rakitra-waf)":/usr/bin/rakitra-waf program
+          node web/scripts/check-pages.js ./program
       - name: Build the offline package
-        run: docker build -f deploy/docker/Dockerfile --target offline --output dist/offline .
+        run: docker buildx build -f deploy/docker/Dockerfile --target offline --output dist/offline .
       - name: Install it without a network, on an older C library
         run: |
           docker run --rm --network none -v "$PWD/dist/offline:/dist:ro" \
             -v "$PWD/deploy/package:/test:ro" almalinux:9 sh /test/test.sh offline
+      - name: Build the Alpine package
+        run: |
+          docker buildx build -f deploy/docker/Dockerfile --target apk --output dist/apk .
+          mkdir files && cp dist/offline/*.tar.gz dist/apk/*.apk files/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: static-${{ matrix.os }}
+          path: files
+          retention-days: 1
+          if-no-files-found: error
+      - name: Keep the image for the job "signing"
+        if: github.event_name == 'workflow_dispatch'
+        run: docker save rakitra-waf | gzip -1 >image.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: image-${{ matrix.os }}
+          path: image.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
+  # Like a person would, from a copy of the website.
+  install:
+    needs: [packages, static]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-${{ matrix.os }}"
+          path: files
+          merge-multiple: true
+      - name: Install from the package repositories
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq apt-utils createrepo-c
+          sh deploy/site/test.sh files
+      - name: Run it as a service of systemd
+        run: sh deploy/systemd/test.sh files
+
+  # Signs the files and the image like the workflow "release", without making a release. Only when
+  # started by hand, because every signature stays in the public log of Sigstore.
+  signing:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [packages, static]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: artifacts }
+      - name: Sign an image, and check it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY-trial"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for pair in ubuntu-latest:amd64 ubuntu-24.04-arm:arm64; do
+            docker load --input "artifacts/image-${pair%:*}/image.tar.gz"
+            docker tag rakitra-waf "$image:trial-${pair#*:}"
+            docker push "$image:trial-${pair#*:}"
+          done
+          sh .github/scripts/sign.sh image "$image" trial
+      - name: Sign the files, and check them
+        run: |
+          mkdir files && cp artifacts/packages-*/* artifacts/static-*/* files/
+          sh .github/scripts/sign.sh files files
+      # For a person who tries to install it before the release.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial
+          path: files
+          retention-days: 14
+          if-no-files-found: error
 
   release-check:
     runs-on: ubuntu-latest

@@ -1,25 +1,52 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { untrack } from 'svelte';
+  import ChartLine from '@lucide/svelte/icons/chart-line';
+  import FileCode from '@lucide/svelte/icons/file-code';
+  import Network from '@lucide/svelte/icons/network';
+  import Server from '@lucide/svelte/icons/server';
   import { api, ask, message, type Schemas } from '$lib/api/client';
   import Once from '$lib/components/once.svelte';
   import Review, { type Send } from '$lib/components/review.svelte';
+  import Snippet from '$lib/components/snippet.svelte';
+  import Verdict from '$lib/components/verdict.svelte';
   import Button from '$lib/components/ui/button.svelte';
-  import Card from '$lib/components/ui/card.svelte';
-  import Check from '$lib/components/ui/check.svelte';
   import Field from '$lib/components/ui/field.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
+  import Option from '$lib/components/ui/option.svelte';
+  import Section from '$lib/components/ui/section.svelte';
+  import Switch from '$lib/components/ui/switch.svelte';
+  import { t } from '$lib/i18n';
+  import { said } from '$lib/server-text';
 
   type Props = { metrics?: Schemas['Metrics'] | null; refresh: () => Promise<void> };
   let { metrics, refresh }: Props = $props();
+  const LOCAL = '127.0.0.1';
+  const split = (address: string): [string, string] => {
+    const at = address.lastIndexOf(':');
+    return [address.slice(0, at), address.slice(at + 1)];
+  };
   // What is typed stays when the state is loaded again.
+  const [startHost, startPort] = untrack(() => split(metrics?.listen ?? `${LOCAL}:9100`));
+  const isLocal = (host: string) => host.startsWith('127.') || host === '[::1]';
   let enabled = $state(untrack(() => Boolean(metrics)));
-  let listen = $state(untrack(() => metrics?.listen ?? '127.0.0.1:9100'));
-  let token = $state('keep');
+  let far = $state(!isLocal(startHost));
+  let host = $state(isLocal(startHost) ? '0.0.0.0' : startHost);
+  let port = $state(startPort);
+  let wanted = $state(untrack(() => Boolean(metrics?.token)));
+  let renew = $state(false);
   let plan = $state.raw<Schemas['Plan']>();
   let error = $state('');
   let done = $state('');
   let created = $state('');
+
+  const listen = $derived(`${far ? host.trim() : isLocal(startHost) ? startHost : LOCAL}:${port}`);
+  // The server refuses to answer other computers without a token.
+  const protect = $derived(far || wanted);
+  const token = $derived.by(() => {
+    if (!protect) return metrics?.token ? 'none' : 'keep';
+    return metrics?.token && !renew ? 'keep' : 'new';
+  });
 
   const send: Send = async (step) => {
     const body = { enabled, listen, token, ...step };
@@ -40,18 +67,23 @@
 
   async function saved(text: string) {
     done = text;
-    token = 'keep';
+    renew = false;
     await refresh();
     // The address is opened right after the change.
     setTimeout(refresh, 1000);
   }
 
+  const target = $derived.by(() => {
+    if (!metrics) return '';
+    const [ip, number] = split(metrics.listen);
+    return ip === '0.0.0.0' || ip === '[::]' ? `ADDRESS-OF-THIS-SERVER:${number}` : metrics.listen;
+  });
   const example = $derived(
     [
       'scrape_configs:',
       '  - job_name: rakitra-waf',
       ...(metrics?.token ? ['    authorization: {credentials_file: /path/to/token}'] : []),
-      `    static_configs: [{targets: ['${metrics?.listen}']}]`,
+      `    static_configs: [{targets: ['${target}']}]`,
     ].join('\n'),
   );
 </script>
@@ -59,58 +91,113 @@
 <div class="space-y-4">
   {#if done}<Notice kind="success">{done}</Notice>{/if}
   {#if metrics?.error}
-    <Notice kind="danger">Cannot open address {metrics.listen}: {metrics.error}</Notice>
+    <Verdict
+      look="danger"
+      title={t('Monitoring cannot start')}
+      text={t('The address {listen} cannot be opened: {error}', { listen: metrics.listen, error: said(metrics.error) })}
+    />
+  {:else if metrics?.listening}
+    <Verdict
+      look="good"
+      title={t('Ready to be read')}
+      text={t('The numbers are at http://{target}/metrics', { target })}
+    />
+  {:else if metrics}
+    <Verdict look="neutral" title={t('Starting…')} text={t('The address opens in a moment.')} />
   {/if}
-  <Card>
-    <form onsubmit={save} class="space-y-4">
-      <Check label="Open the /metrics endpoint" bind:checked={enabled} />
+  <form onsubmit={save}>
+    <Section
+      icon={ChartLine}
+      title={t('Share the numbers')}
+      about={t('Only totals, for example the number of requests per application. Nothing about single visitors or what they sent.')}
+    >
+      {#snippet action()}
+        <Switch label={t('Share the numbers')} bare bind:checked={enabled} />
+      {/snippet}
       {#if enabled}
+        <fieldset>
+          <legend class="mb-2 font-semibold">{t('Where does your monitoring program run?')}</legend>
+          <div class="grid gap-3 md:grid-cols-2">
+            <Option
+              icon={Server}
+              name="metrics-from"
+              title={t('On this server')}
+              text={t('Other computers cannot read the numbers.')}
+              tag={t('Safest')}
+              checked={!far}
+              onselect={() => (far = false)}
+            />
+            <Option
+              icon={Network}
+              name="metrics-from"
+              title={t('On another computer')}
+              text={t('It needs a token. The connection is not encrypted, so use a private network.')}
+              checked={far}
+              onselect={() => (far = true)}
+            />
+          </div>
+        </fieldset>
         <div class="grid gap-4 sm:grid-cols-2">
+          {#if far}
+            <Field
+              label={t('IP of this server to use')}
+              hint={t('0.0.0.0 means every address it has. Better is only the private one.')}
+              required
+              bind:value={host}
+            />
+          {/if}
           <Field
-            label="Address"
-            hint="IP and port. Use 127.0.0.1 if Prometheus runs on this server."
+            label={t('Port')}
+            hint={t('9100 is fine, unless another program uses it.')}
+            inputmode="numeric"
+            pattern="[0-9]+"
             required
-            bind:value={listen}
+            bind:value={port}
           />
-          <Field
-            label="Token"
-            hint="Required if other computers can reach the address. The connection does not use TLS."
-          >
-            {#snippet control(id)}
-              <select {id} class="field" bind:value={token}>
-                <option value="keep">
-                  {metrics?.token ? 'Keep the current one' : 'No token'}
-                </option>
-                <option value="new">Create a new token</option>
-                {#if metrics?.token}<option value="none">Remove token</option>{/if}
-              </select>
-            {/snippet}
-          </Field>
         </div>
+        {#if !far}
+          <Switch
+            label={t('Ask for a token')}
+            hint={t('Useful when other people can sign in to this server.')}
+            bind:checked={wanted}
+          />
+        {/if}
+        {#if protect && metrics?.token}
+          <Switch
+            label={t('Replace the token')}
+            hint={t('The current one stops working. Do this when others may have seen it.')}
+            bind:checked={renew}
+          />
+        {/if}
       {/if}
       {#if error}<Notice kind="danger"><p class="whitespace-pre-wrap">{error}</p></Notice>{/if}
-      <div class="flex justify-end"><Button type="submit">Save</Button></div>
-    </form>
-  </Card>
+      <div class="flex justify-end"><Button type="submit">{t('Review and save')}</Button></div>
+    </Section>
+  </form>
   {#if metrics}
-    <Card class="space-y-2">
-      <h2 class="font-semibold">
-        {metrics.listening ? '✓ Ready to scrape' : '◐ Not open yet'}
-      </h2>
-      <p>Example section for prometheus.yml:</p>
-      <pre class="overflow-x-auto rounded-control border p-3 font-mono text-xs/5">{example}</pre>
-    </Card>
+    <Section
+      icon={FileCode}
+      title={t('Connect Prometheus')}
+      about={t('Add this to prometheus.yml, and restart Prometheus. Grafana then reads from Prometheus.')}
+    >
+      <Snippet text={example} />
+      {#if metrics.token}
+        <p class="text-muted-foreground">
+          {t('Put the token in a file that only Prometheus can read, and write its path in the example.')}
+        </p>
+      {/if}
+    </Section>
   {/if}
 </div>
 
 {#if plan}
-  <Review title="Metrics" {plan} {send} onclose={() => (plan = undefined)} ondone={saved} />
+  <Review title={t('Monitoring')} {plan} {send} onclose={() => (plan = undefined)} ondone={saved} />
 {/if}
 {#if created && !plan}
   <Once
-    title="Metrics token"
+    title={t('Token for monitoring')}
     secret={created}
-    about="Shown only once. Save it in the file that Prometheus reads."
+    about={t('This is shown only once. Save it in a file that your monitoring program can read.')}
     onclose={() => (created = '')}
   />
 {/if}

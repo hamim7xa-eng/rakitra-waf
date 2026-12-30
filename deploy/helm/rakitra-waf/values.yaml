@@ -3,9 +3,7 @@
 mode: gateway
 
 image:
-  # There is no public image yet: build one with deploy/docker/Dockerfile and push it to
-  # your registry.
-  repository: rakitra-waf
+  repository: ghcr.io/rakitra-apps/rakitra-waf
   tag: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -13,6 +11,10 @@ imagePullSecrets: []
 # Each replica has its own data. To share configuration and events, use
 # storage.postgres_file and shared_limits.
 replicas: 1
+
+# A pod that is stopped keeps serving this long, so that no request is lost. Needs Kubernetes
+# 1.30 or newer. 0 turns it off.
+shutdownDelaySeconds: 5
 
 # Content of rakitra-waf.yaml.
 config:
@@ -60,6 +62,9 @@ service:
   httpPort: 80
   httpsPort: 443
   annotations: {}
+  # Local keeps the address of the visitor, which access lists and rate limits need. With a
+  # load balancer that moves an address between nodes (MetalLB in layer 2 mode), replacing the
+  # pod on that node then stops requests for about a second.
   externalTrafficPolicy: Local
 
 # Turns Ingress (and Gateway API) objects into applications. Gateway mode only.

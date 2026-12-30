@@ -2,43 +2,61 @@
 import type { Schemas } from './api/client';
 import { formatNumber } from './format';
 import { detectorNames } from './rules';
+import { locale, nameLocale, t } from './i18n';
 
 export type Statistics = Schemas['Statistics'];
 
 export const periods = [
-  { value: '1', label: '1 hour' },
-  { value: '24', label: '24 hours' },
-  { value: '168', label: '7 days' },
-  { value: '720', label: '30 days' },
+  { value: '1', label: t('1 hour') },
+  { value: '24', label: t('24 hours') },
+  { value: '168', label: t('7 days') },
+  { value: '720', label: t('30 days') },
 ];
 
 export const categoryNames: Record<string, string> = {
   ...detectorNames,
-  access: 'IPs and regions',
-  limit: 'Size limits',
-  rate: 'Rate limits',
-  login: 'Login protection',
-  bot: 'Bot',
-  custom: 'Custom rules',
-  removed: 'Deleted rules',
+  access: t('IPs and countries'),
+  limit: t('Size limits'),
+  rate: t('Rate limits'),
+  login: t('Login protection'),
+  bot: t('Bot'),
+  custom: t('Custom rules'),
+  removed: t('Deleted rules'),
 };
 
-const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat(nameLocale, { notation: 'compact', maximumFractionDigits: 1 });
 /** Numbers for tiles and axes: `9,876`, and `1.2M`. */
 export const short = (value: number) =>
   value < 10_000 ? formatNumber(value) : compact.format(value);
 
+/** Part of a whole: `79%`, `0.04%`. */
+export function share(part: number, whole: number): string {
+  if (!whole || !part) return '0%';
+  const percent = (part / whole) * 100;
+  if (percent < 0.01) return '<0.01%';
+  return `${percent.toLocaleString(locale, { maximumSignificantDigits: percent < 1 ? 1 : percent < 99.5 ? 2 : 3 })}%`;
+}
+
+const region = new Intl.DisplayNames(nameLocale, { type: 'region' });
+export function countryName(code: string): string {
+  try {
+    return region.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 export function milliseconds(value: number | undefined): string {
   if (value === undefined) return '-';
   const digits = value < 1 ? 3 : value < 10 ? 1 : 0;
-  return `${value.toLocaleString('en-GB', { maximumFractionDigits: digits })} ms`;
+  return t('{value} ms', { value: value.toLocaleString(locale, { maximumFractionDigits: digits }) });
 }
 
 /** Compared with the period before, which may not be known. */
 export function change(now: number, before: number | undefined): string {
   if (!before) return '';
   const percent = Math.round(((now - before) / before) * 100);
-  if (percent === 0) return 'no change';
+  if (percent === 0) return t('no change');
   return `${percent > 0 ? '▲' : '▼'} ${formatNumber(Math.abs(percent))}%`;
 }
 
@@ -76,7 +94,18 @@ export function toCsv({ series }: Statistics): string {
   return [head, ...rows].map((row) => row.join(',') + '\r\n').join('');
 }
 
-type EventFilter = { category?: string; rule?: string; client?: string; app?: string; hours?: number };
+type EventFilter = {
+  category?: string;
+  rule?: string;
+  client?: string;
+  country?: string;
+  /** `blocked` or `flagged`. */
+  action?: string;
+  app?: string;
+  /** Id of an incident. */
+  incident?: string;
+  hours?: number;
+};
 
 /** Leads to the events of a filter. The part after `#` is not sent to any server or log. */
 export function eventsPath(filter: EventFilter): string {

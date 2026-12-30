@@ -176,7 +176,7 @@ async fn client_address(app: &AppConfig, store: Option<&Store>) -> Vec<Finding> 
         Some(store) => {
             let since = now() - DAY;
             store
-                .recordings(Some(&app.name), since, i64::MAX, SAMPLE)
+                .recordings(std::slice::from_ref(&app.name), since, i64::MAX, SAMPLE)
                 .await
                 .unwrap_or_default()
         }
@@ -217,7 +217,7 @@ fn tls(app: &AppConfig, status: Option<&App>) -> Vec<Finding> {
             "No HTTPS",
             "This application has no tls section".into(),
             "Passwords and cookies can be read on the network, unless a proxy in front \
-             mengurus HTTPS.",
+             handles HTTPS.",
             "Add tls with acme: true, or your own certificate.",
         )),
         Some(tls) => {
@@ -279,7 +279,7 @@ fn expired(level: &str, evidence: &str) -> Finding {
         level,
         "Certificate",
         format!("Certificate {evidence}"),
-        "Browsers refuse to open the site.",
+        "Browsers refuse to open a site when its certificate has ended or is missing.",
         "See `rakitra-waf app list` for the ACME error, or install a new certificate.",
     )
 }
@@ -342,7 +342,11 @@ fn remote(config: &Config) -> Vec<Finding> {
     let listen = remote.listen;
     match crate::remote::inspect(config, remote) {
         Ok((info, own)) => {
-            let kind = if own { "self-signed" } else { "from a file" };
+            let kind = match (own, remote.acme) {
+                (true, _) => "self-signed",
+                (false, true) => "from Let's Encrypt",
+                (false, false) => "from a file",
+            };
             findings.push(fine(
                 TITLE,
                 format!(
@@ -350,6 +354,17 @@ fn remote(config: &Config) -> Vec<Finding> {
                     info.fingerprint
                 ),
             ));
+            if own && remote.acme {
+                findings.push(problem(
+                    "medium",
+                    "The panel has no certificate from Let's Encrypt yet",
+                    format!("Waiting for {}", remote.names.join(", ")),
+                    "Browsers show a warning until it is there.",
+                    "Point the domain to this server and open port 80 to the internet. The log \
+                     says why the last attempt failed. After a failure, the next attempt is at \
+                     least 5 minutes later, or after a restart.",
+                ));
+            }
             if !own && info.days_left < 14 {
                 findings.push(problem(
                     if info.days_left < 0 {
@@ -360,8 +375,13 @@ fn remote(config: &Config) -> Vec<Finding> {
                     "The remote access certificate is about to expire",
                     format!("Days left: {}", info.days_left),
                     "Browsers and the CLI will refuse to connect.",
-                    "Update the file in admin.remote.certificate. The new file is picked up \
-                     within a minute.",
+                    if remote.acme {
+                        "Point the domain to this server and open port 80 to the internet. The \
+                         log says why it was not renewed."
+                    } else {
+                        "Update the file in admin.remote.certificate. The new file is picked up \
+                         within a minute."
+                    },
                 ));
             }
             if !info.uncovered.is_empty() {

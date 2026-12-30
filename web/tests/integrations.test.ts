@@ -28,7 +28,7 @@ const me = {
     name: 'a',
     role: 'admin',
     scopes: ['config:read', 'config:write', 'events:read'],
-    recovery_codes: 9,
+    apps: [], recovery_codes: 9,
   },
 };
 const status = { last_sent: null, error: null };
@@ -66,10 +66,10 @@ test('a channel keeps its secret unless there is a new one', async () => {
   });
   router.go('/settings/notifications');
   render(App);
-  await change('Telegram chat', '-200');
+  await change('Chat', '-200');
   await fireEvent.click(await screen.findByLabelText('Discord'));
-  await change('Discord URL', 'https://discord.test/secret');
-  await press('Save notifications');
+  await change('Webhook address', 'https://discord.test/secret');
+  await press('Review and save notifications');
   await screen.findByRole('button', { name: 'Apply' });
   answer = applied;
   await press('Apply');
@@ -83,9 +83,9 @@ test('a channel keeps its secret unless there is a new one', async () => {
     dry_run: false,
   });
   // It is not kept in the page either.
-  const field: HTMLInputElement = screen.getByLabelText('Discord URL');
+  const field: HTMLInputElement = screen.getByLabelText('Webhook address');
   expect(field.value).toBe('');
-  await press('Send a test to Telegram');
+  await press('Send a test message to Telegram');
   expect(await screen.findByText('Telegram: refused.')).toBeTruthy();
   expect(bodies(sent, '/integrations/test')).toEqual([{ target: 'telegram' }]);
 });
@@ -100,9 +100,13 @@ test('a new token for metrics is shown once', async () => {
   });
   router.go('/server/metrics');
   render(App);
-  await fireEvent.click(await screen.findByLabelText('Open the /metrics endpoint'));
-  await fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'new' } });
-  await press('Save');
+  await fireEvent.click(await screen.findByLabelText('Share the numbers'));
+  // Other computers may only read them with a token.
+  await fireEvent.click(screen.getByLabelText('On another computer'));
+  expect(screen.queryByLabelText('Ask for a token')).toBeNull();
+  await fireEvent.click(screen.getByLabelText('On this server'));
+  await fireEvent.click(screen.getByLabelText('Ask for a token'));
+  await press('Review and save');
   await screen.findByRole('button', { name: 'Apply' });
   answer = { plan: applied, token: 'rwm_once' };
   await press('Apply');
@@ -114,10 +118,45 @@ test('a new token for metrics is shown once', async () => {
   });
 });
 
+test('the panel is opened on a domain after agreeing to the terms', async () => {
+  let answer = { ...plan, loosened: ['admin.remote was opened'] };
+  const sent = serve({
+    'GET /auth/me': me,
+    'GET /alerts': { body: [] },
+    'GET /remote-access': { body: null },
+    'GET /app-options': { body: { acme: false, http: true, https: true, profiles: [], technologies: [] } },
+    'POST /remote-access': () => ({ body: answer }),
+  });
+  router.go('/server/remote');
+  render(App);
+  expect(await screen.findByText('Closed for other computers')).toBeTruthy();
+  await fireEvent.click(screen.getByLabelText('Allow other computers'));
+  await change('Domains of this panel', 'waf.shop.test');
+  await change('Who may connect', '203.0.113.7, 203.0.113.0/24');
+  await fireEvent.click(screen.getByLabelText(/I accept/));
+  await press('Review and save');
+  const apply = await screen.findByRole('button', { name: 'Apply' });
+  expect((apply as HTMLButtonElement).disabled).toBe(true);
+  await fireEvent.click(screen.getByLabelText('I want this'));
+  answer = { ...applied, loosened: [] };
+  await press('Apply');
+  expect(await screen.findByText(/Version 4 is active/)).toBeTruthy();
+  expect(bodies(sent, '/remote-access').filter(Boolean).at(-1)).toEqual({
+    enabled: true,
+    listen: '0.0.0.0:9443',
+    names: ['waf.shop.test'],
+    allow: ['203.0.113.7', '203.0.113.0/24'],
+    acme: true,
+    consent: { email: '', accept_terms: true },
+    dry_run: false,
+    accept_loosening: true,
+  });
+});
+
 test('the bell counts what is new', async () => {
   const alert = { time: 5, kind: 'upstream', app: 'shop', text: 'Upstream x of shop is down' };
   serve({ 'GET /auth/me': me, 'GET /alerts': { body: [alert] } });
-  router.go('/api-schema');
+  router.go('/protection/api');
   render(App);
   await press('Notifications, 1 new');
   expect(await screen.findByText('Upstream x of shop is down')).toBeTruthy();

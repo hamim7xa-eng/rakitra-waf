@@ -5,7 +5,7 @@ use crossterm::event::{KeyCode, KeyEvent};
 use rakitra_client::{
     AcmeConsent, AppChange, AppOptions, CertificateUpload, UpstreamAnswer, UpstreamTest,
 };
-use rakitra_rules::Profile;
+use rakitra_rules::{Profile, TECHNOLOGIES};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::Line;
@@ -17,9 +17,31 @@ use super::read;
 use crate::form::{Answer, FORM_KEYS, Form};
 use crate::review::{Review, Step};
 use crate::theme::{Theme, Tone};
-use crate::ui::{Cx, Keys, Reader, Screen, Slot, clean, span, wrap};
+use crate::ui::{Cx, Keys, Reader, Screen, Slot, Text, clean, span, wrap};
 
-const STEPS: [&str; 5] = ["Address", "Type", "Certificate", "Protection", "Test"];
+const STEPS: [&str; 5] = ["Address", "Built with", "HTTPS", "Protection", "Go live"];
+/// The question of each step, and why it is asked.
+const QUESTIONS: [(&str, &str); 4] = [
+    (
+        "Where is your application?",
+        "Rakitra WAF stands between your visitors and your application. It needs to know both \
+         sides.",
+    ),
+    (
+        "What is it built with? (optional)",
+        "Rakitra WAF protects every website and API, in any language or framework. If you tell \
+         what yours is built with, it also watches the files and pages that attackers look for \
+         there.",
+    ),
+    (
+        "How should the connection be secured?",
+        "HTTPS needs a certificate. Rakitra WAF can get one for you and renew it.",
+    ),
+    (
+        "What should happen to attacks?",
+        "You can change this at any moment, and it takes effect right away.",
+    ),
+];
 
 pub struct Wizard {
     options: Slot<AppOptions>,
@@ -34,28 +56,28 @@ impl Default for Wizard {
     fn default() -> Self {
         let address = Form::default()
             .text(
-                "Name",
-                "Lowercase letters, numbers, and hyphens. Cannot be changed later.",
-                "",
-            )
-            .text(
                 "Domain",
-                "E.g. shop.example.com. Separate with commas if there is more than one.",
+                "What visitors type in their browser, e.g. shop.example.com. Separate several with commas.",
                 "",
             )
             .text(
-                "Upstream",
-                "Your application's address: host:port, http://host, or https://host.",
+                "Application address",
+                "Where it runs now: host:port, http://host, or https://host. Separate several with commas.",
+                "",
+            )
+            .text(
+                "Name in these screens",
+                "Only you see it. Lowercase letters, numbers, and hyphens. It cannot be changed later.",
                 "",
             )
             .yes_no(
-                "HTTP/2 to upstream",
-                "Only if your application supports it.",
+                "Use HTTP/2",
+                "To talk to the application. Needed for gRPC. Leave it off for ordinary websites.",
                 false,
             )
             .text(
-                "Trusted proxies",
-                "IP or CIDR of a load balancer in front of this server. Leave empty if there is none.",
+                "CDN or proxy",
+                "IP addresses or ranges of Cloudflare or another proxy in front of this server. Empty if visitors come directly.",
                 "",
             );
         Self {
@@ -84,49 +106,54 @@ impl Wizard {
                     )
                 });
                 Form::default().choice(
-                    "Application type",
-                    "Adds matching rules, starting in detect mode.",
+                    "Built with",
+                    "Not listed? Choose General site. Every application is protected.",
                     profiles.collect::<Vec<_>>(),
                     "general",
                 )
             }
             2 => {
-                let mut sources = vec![("none", "No TLS")];
+                let mut sources = vec![("none", "No HTTPS")];
                 if options.is_some_and(|options| options.https) {
                     if options.is_some_and(|options| options.http) {
-                        sources.push(("acme", "Automatic from Let's Encrypt"));
+                        sources.push(("acme", "Free and automatic (Let's Encrypt)"));
                     }
-                    sources.push(("file", "Your own certificate file"));
+                    sources.push(("file", "I already have a certificate"));
                 }
                 Form::default()
                     .choice(
-                        "Source",
-                        "Needs proxy.listen_tls in the configuration file.",
+                        "Certificate",
+                        "Without HTTPS only for tests, or when a CDN takes care of it. More choices appear when the configuration file has `proxy.listen_tls`.",
                         sources,
                         "none",
                     )
-                    .text("Email", "For Let's Encrypt. Optional.", "")
+                    .text(
+                        "Email",
+                        "Optional. Let's Encrypt uses it to warn you about problems.",
+                        "",
+                    )
                     .yes_no(
                         "Accept terms",
-                        "Let's Encrypt terms of service, once per server.",
+                        "The terms of Let's Encrypt: https://letsencrypt.org/repository/",
                         options.is_some_and(|options| options.acme),
                     )
                     .text(
                         "Certificate file",
-                        "PEM on this server, with its intermediates. It is copied.",
+                        "Only for your own certificate. PEM on this computer, with its intermediates.",
                         "",
                     )
-                    .text("Key file", "PEM on this server. Never shown again.", "")
+                    .text(
+                        "Key file",
+                        "Only for your own certificate. Never shown again.",
+                        "",
+                    )
             }
             _ => Form::default().choice(
-                "Starting mode",
-                "New rules still start in detect mode, so choosing to protect is safe.",
+                "Attacks",
+                "Block: requests with a clear attack never reach your application. Record: nothing is blocked, but you see what would have been. Good for a busy site.",
                 [
-                    (
-                        "block",
-                        "Protect: block with the rules that are already active",
-                    ),
-                    ("detect", "Detect: record only"),
+                    ("block", "Block attacks now"),
+                    ("detect", "Only record at first"),
                 ],
                 "block",
             ),
@@ -137,11 +164,11 @@ impl Wizard {
         let form = &self.forms[self.step];
         match self.step {
             0 => {
-                for label in ["Name", "Domain", "Upstream"] {
+                for label in ["Domain", "Application address", "Name in these screens"] {
                     form.needs(label)?;
                 }
             }
-            2 => match form.get("Source") {
+            2 => match form.get("Certificate") {
                 "acme" if !form.is("Accept terms") => {
                     return Err("Let's Encrypt needs you to accept its terms".into());
                 }
@@ -159,28 +186,28 @@ impl Wizard {
     fn settings(&self) -> Value {
         let address = &self.forms[0];
         let mut settings = json!({
-            "name": address.get("Name"),
+            "name": address.get("Name in these screens"),
             "domains": address.list("Domain"),
-            "upstreams": address.list("Upstream"),
-            "upstream_http2": address.is("HTTP/2 to upstream"),
-            "client_ip": { "trusted_proxies": address.list("Trusted proxies") },
+            "upstreams": address.list("Application address"),
+            "upstream_http2": address.is("Use HTTP/2"),
+            "client_ip": { "trusted_proxies": address.list("CDN or proxy") },
         });
         if self
             .forms
             .get(2)
-            .is_some_and(|form| form.get("Source") == "acme")
+            .is_some_and(|form| form.get("Certificate") == "acme")
         {
             settings["tls"] = json!({ "acme": true });
         }
         if let Some(form) = self.forms.get(3) {
-            settings["mode"] = form.get("Starting mode").into();
+            settings["mode"] = form.get("Attacks").into();
         }
         settings
     }
 
     fn review(&self) -> Result<Review, String> {
         let tls = &self.forms[2];
-        let certificate = match tls.get("Source") {
+        let certificate = match tls.get("Certificate") {
             "file" => Some(CertificateUpload {
                 certificate: read(tls.get("Certificate file"))?,
                 key: read(tls.get("Key file"))?,
@@ -192,11 +219,11 @@ impl Wizard {
             .value
             .as_ref()
             .is_some_and(|options| !options.acme);
-        let acme = (tls.get("Source") == "acme" && new_consent).then(|| AcmeConsent {
+        let acme = (tls.get("Certificate") == "acme" && new_consent).then(|| AcmeConsent {
             email: tls.get("Email").into(),
             accept_terms: true,
         });
-        let profile = Value::from(self.forms[1].get("Application type"));
+        let profile = Value::from(self.forms[1].get("Built with"));
         let change = AppChange {
             settings: self.settings(),
             profile: serde_json::from_value::<Profile>(profile).ok(),
@@ -204,7 +231,7 @@ impl Wizard {
             certificate,
             ..AppChange::default()
         };
-        let name = self.forms[0].get("Name").to_owned();
+        let name = self.forms[0].get("Name in these screens").to_owned();
         let domains = self.forms[0].list("Domain").join(", ");
         let title = format!("Add application {name}");
         Ok(
@@ -223,14 +250,17 @@ impl Wizard {
                 cx.push(Check::new(name));
                 let lines = vec![
                     Line::from(format!(
-                        "In your DNS manager, create an A record (and AAAA for IPv6) for {} with \
-                     this server's public address.",
+                        "Do this where you manage your DNS, usually at the company where you bought \
+                         the domain. Point {} to the public address of this server: an A record, \
+                         and AAAA for IPv6.",
                         clean(&domains)
                     )),
                     Line::default(),
-                    "The automatic certificate is requested once the domain points here.".into(),
+                    "Until then, visitors still go straight to your application. An automatic \
+                     certificate is requested as soon as the domain points here."
+                        .into(),
                 ];
-                cx.push(Reader::new("Point your DNS", lines).window());
+                cx.push(Reader::new("Point your domain to this server", lines).window());
             }),
         )
     }
@@ -257,7 +287,7 @@ impl Wizard {
     /// The result is shown during the next steps. It is a hint, not a condition.
     fn test(&mut self, cx: &Cx) {
         let settings = self.settings();
-        let addresses = self.forms[0].list("Upstream");
+        let addresses = self.forms[0].list("Application address");
         self.upstreams.value = None;
         self.upstreams.load(cx, async move |client| {
             let mut answers = Vec::new();
@@ -282,7 +312,13 @@ pub fn answer_line(theme: Theme, address: &str, answer: &UpstreamAnswer) -> Line
         Some(problem) => ("✕", Tone::Attention, problem.clone()),
         None => ("✓", Tone::Good, "connected".into()),
     };
-    let text = format!(" {}: {}{time}", clean(address), clean(&text));
+    let guess = answer
+        .technology
+        .iter()
+        .filter_map(|id| TECHNOLOGIES.iter().find(|item| item.id == id))
+        .map(|item| format!(". Looks like {}", item.title));
+    let guess: String = guess.collect();
+    let text = format!(" {}: {}{time}{guess}", clean(address), clean(&text));
     vec![theme.span(symbol, tone), span(text)].into()
 }
 
@@ -333,9 +369,11 @@ impl Screen for Wizard {
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect, theme: Theme) {
-        let [steps, _, form, below] = Layout::vertical([
+        let (question, why) = QUESTIONS[self.step];
+        let [steps, _, top, form, below] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Length(1),
+            Constraint::Length(4),
             Constraint::Length(9),
             Constraint::Fill(1),
         ])
@@ -354,6 +392,9 @@ impl Screen for Wizard {
             }
         });
         frame.render_widget(Line::from(names.collect::<Vec<_>>()), steps);
+        let question = ratatui::text::Span::styled(question, theme.heading());
+        let why = theme.span(why, Tone::Muted);
+        Text::new(vec![question.into(), why.into()]).draw(frame, top, theme);
         self.forms[self.step].draw(frame, form, theme);
         let mut lines = Vec::new();
         if !self.error.is_empty() {
@@ -364,21 +405,12 @@ impl Screen for Wizard {
             let text = format!("✕ {}", clean(error));
             lines.push(theme.span(text, Tone::Bad).into());
         }
-        if self.step == 1
-            && let Some(options) = &self.options.value
-        {
-            let chosen = self.forms[1].get("Application type");
-            let profile = options
-                .profiles
-                .iter()
-                .find(|profile| serde_json::to_value(profile.id).is_ok_and(|id| id == chosen));
-            lines.push(theme.span("Rules that are added:", Tone::Muted).into());
-            let rules = profile.iter().flat_map(|profile| &profile.rules);
-            lines.extend(rules.map(|rule| Line::from(format!("  {}", clean(rule)))));
-        }
         if self.step > 0 {
-            lines.push(Line::default());
-            lines.push(theme.span("Upstream connection test", Tone::Muted).into());
+            lines.push(
+                theme
+                    .span("Does your application answer?", Tone::Muted)
+                    .into(),
+            );
             match &self.upstreams.value {
                 Some(answers) => lines.extend(
                     answers
@@ -386,6 +418,22 @@ impl Screen for Wizard {
                         .map(|(address, answer)| answer_line(theme, address, answer)),
                 ),
                 None => lines.extend(self.upstreams.missing(theme)),
+            }
+        }
+        if self.step == 1
+            && let Some(options) = &self.options.value
+        {
+            let chosen = self.forms[1].get("Built with");
+            let profile = options
+                .profiles
+                .iter()
+                .find(|profile| serde_json::to_value(profile.id).is_ok_and(|id| id == chosen));
+            let rules = profile.iter().flat_map(|profile| &profile.rules);
+            let rules: Vec<_> = rules.map(|rule| clean(rule).to_string()).collect();
+            if !rules.is_empty() {
+                lines.push(Line::default());
+                lines.push(theme.span("Also watched for:", Tone::Muted).into());
+                lines.push(Line::from(rules.join(", ")));
             }
         }
         for (line, row) in wrap(&lines, below.width).iter().zip(below.rows()) {

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { api, ask, message, onSessionEnd, Refused, type Schemas } from './api/client';
+import { t } from './i18n';
 
 export const roleNames: Record<string, string> = {
-  viewer: 'Viewer',
-  operator: 'Operator',
-  admin: 'Admin',
+  viewer: t('Viewer'),
+  operator: t('Operator'),
+  admin: t('Admin'),
 };
 
 class Session {

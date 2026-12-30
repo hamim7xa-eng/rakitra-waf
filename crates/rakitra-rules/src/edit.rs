@@ -9,9 +9,10 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use crate::ConfigError;
+use crate::advisor::AdvisorConfig;
 use crate::config::{
-    AcmeConfig, AppConfig, BackupConfig, Config, GeoIpConfig, LoggingConfig, RuleAction,
-    RuleConfig, StorageConfig,
+    AcmeConfig, AdminConfig, AppConfig, BackupConfig, Config, GeoIpConfig, LoggingConfig,
+    RemoteConfig, RuleAction, RuleConfig, StorageConfig,
 };
 use crate::integrations::{Integrations, MetricsConfig, NotificationsConfig, telegram_api};
 
@@ -179,6 +180,32 @@ pub fn edit_backup(yaml: &str, new: &BackupConfig) -> Result<String, ConfigError
     checked(text.ok_or(ConfigError::Edit)?, &wanted)
 }
 
+/// Changes which language model explains things, and what it gets.
+pub fn edit_advisor(yaml: &str, new: &AdvisorConfig) -> Result<String, ConfigError> {
+    let old = Config::parse(yaml)?;
+    let wanted = Config {
+        advisor: new.clone(),
+        ..old.clone()
+    }
+    .check()?;
+    let settings = |advisor: &AdvisorConfig| {
+        // As if it was not there, when it says nothing.
+        let advisor = if *advisor == AdvisorConfig::default() {
+            Value::Null
+        } else {
+            value(advisor)?
+        };
+        Ok::<_, ConfigError>(json!({ "advisor": advisor }))
+    };
+    let defaults = json!({ "advisor": value(&AdvisorConfig::default())? });
+    let (before, after) = (settings(&old.advisor)?, settings(new)?);
+    let mut edits = Vec::new();
+    let text = parse(yaml)
+        .filter(|root| change(yaml, root, &before, &after, &defaults, &mut edits))
+        .and_then(|_| replace(yaml, edits));
+    checked(text.ok_or(ConfigError::Edit)?, &wanted)
+}
+
 /// Adds the part about automatic certificates to a configuration that does not have it.
 pub fn edit_acme(yaml: &str, new: &AcmeConfig) -> Result<String, ConfigError> {
     let old = Config::parse(yaml)?;
@@ -195,6 +222,23 @@ pub fn edit_acme(yaml: &str, new: &AcmeConfig) -> Result<String, ConfigError> {
         let text = format!("\n\n{}", block("acme", &settings, 0));
         replace(yaml, vec![(end..end, text)])
     });
+    checked(text.ok_or(ConfigError::Edit)?, &wanted)
+}
+
+/// The text of a configuration with other access to the panel from other computers, or without it.
+pub fn edit_remote(yaml: &str, new: Option<&RemoteConfig>) -> Result<String, ConfigError> {
+    let old = Config::parse(yaml)?;
+    let mut wanted = old.clone();
+    wanted.admin.remote = new.cloned();
+    let wanted = wanted.check()?;
+    let settings = |config: &Config| Ok::<_, ConfigError>(json!({"admin": value(&config.admin)?}));
+    let mut defaults = json!({ "admin": value(&AdminConfig::default())? });
+    defaults["admin"]["remote"] = json!({ "acme": false, "allow": [] });
+    let (before, after) = (settings(&old)?, settings(&wanted)?);
+    let mut edits = Vec::new();
+    let text = parse(yaml)
+        .filter(|root| change(yaml, root, &before, &after, &defaults, &mut edits))
+        .and_then(|_| replace(yaml, edits));
     checked(text.ok_or(ConfigError::Edit)?, &wanted)
 }
 
@@ -1150,6 +1194,42 @@ rules:
         assert!(text.contains(start), "{text}");
         let refused = edit_acme(FILE, &AcmeConfig::default()).unwrap_err();
         assert!(refused.to_string().contains("accept_terms"), "{refused}");
+    }
+
+    #[test]
+    fn opens_and_closes_the_panel() {
+        let remote = RemoteConfig {
+            listen: ([0, 0, 0, 0], 9443).into(),
+            names: vec!["waf.shop.test".into()],
+            acme: true,
+            certificate: None,
+            key: None,
+            allow: vec!["203.0.113.0/24".parse().unwrap()],
+        };
+        // Needs the agreement to the terms first.
+        let refused = edit_remote(FILE, Some(&remote)).unwrap_err().to_string();
+        assert!(refused.contains("acme section"), "{refused}");
+        let acme = AcmeConfig {
+            accept_terms: true,
+            ..AcmeConfig::default()
+        };
+        let file = edit_acme(FILE, &acme).unwrap();
+        let present = format!("{file}admin:\n  # Kept.\n  web_ui: true\n");
+        for file in [file, present] {
+            let text = edit_remote(&file, Some(&remote)).unwrap();
+            let new = Config::parse(&text).unwrap();
+            assert_eq!(new.admin.remote.as_ref(), Some(&remote), "{text}");
+            assert_eq!(text.contains("# Kept."), file.contains("# Kept."));
+            assert!(!text.contains("certificate"), "{text}");
+            let closed = edit_remote(&text, None).unwrap();
+            assert_eq!(Config::parse(&closed).unwrap().admin.remote, None);
+        }
+        let address = RemoteConfig {
+            names: vec!["203.0.113.5".into()],
+            ..remote
+        };
+        let file = edit_acme(FILE, &acme).unwrap();
+        assert!(edit_remote(&file, Some(&address)).is_err());
     }
 
     #[test]

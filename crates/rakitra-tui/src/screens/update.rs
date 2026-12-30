@@ -5,11 +5,12 @@ use crossterm::event::{KeyCode, KeyEvent};
 use rakitra_client::{Client, ClientError, Updates};
 use ratatui::Frame;
 use ratatui::layout::Rect;
+use ratatui::text::Line;
 
 use crate::form::{Form, FormWindow};
 use crate::review::Review;
 use crate::theme::{Theme, Tone};
-use crate::ui::{Cx, Keys, Screen, Slot, Text, clean, pair};
+use crate::ui::{Cx, Keys, Screen, Slot, Text, clean, pair, verdict};
 
 #[derive(Default)]
 pub struct Update {
@@ -18,11 +19,15 @@ pub struct Update {
 
 /// Sends a package file from the computer the TUI runs on.
 fn upload_form() -> FormWindow {
-    let form = Form::default().text("File", "An .rkpkg package on this computer.", "");
-    FormWindow::new("Upload package", form, |form, cx| {
+    let form = Form::default().text(
+        "File",
+        "The .rkpkg file on this computer. For servers without internet.",
+        "",
+    );
+    FormWindow::new("Install from a file", form, |form, cx| {
         let path = form.needs("File")?;
         let about = format!(
-            "The signature of {path} is checked, then it is installed when the service starts."
+            "The signature of {path} is checked. It is installed when the service restarts."
         );
         cx.push(Review::act(
             "Prepare update",
@@ -42,13 +47,21 @@ impl Screen for Update {
         "Updates".into()
     }
 
+    fn about(&self) -> &'static str {
+        "New versions repair mistakes and recognize new attacks. Only versions with a valid \
+         signature can be installed, and nothing installs itself."
+    }
+
     fn keys(&self) -> Keys {
-        vec![
-            ("c", "check"),
-            ("d", "download"),
-            ("u", "upload"),
-            ("x", "cancel"),
-        ]
+        let mut keys = vec![("c", "look for updates"), ("u", "install from a file")];
+        if let Some(found) = &self.found.value {
+            if found.pending.is_some() {
+                keys.insert(0, ("x", "cancel update"));
+            } else if found.available.is_some() {
+                keys.insert(0, ("d", "prepare it"));
+            }
+        }
+        keys
     }
 
     fn load(&mut self, cx: &mut Cx) {
@@ -71,24 +84,25 @@ impl Screen for Update {
         };
         match key.code {
             KeyCode::Char('c') => {
-                let about = "Asks the release source for the latest version.";
-                cx.push(Review::act(
-                    "Check for updates",
-                    "",
-                    about,
-                    async |client| client.check_update().await,
-                ));
+                let about =
+                    "Asks the source of the releases for the newest version. Nothing is installed.";
+                cx.push(Review::act("Look for updates", "", about, async |client| {
+                    client.check_update().await
+                }));
             }
             KeyCode::Char('d') if found.available.is_some() => {
-                let about = "The package is downloaded, its signature checked, then installed when the \
-                             service starts.";
-                cx.push(Review::act("Download update", "", about, async |client| {
-                    client.download_update().await
-                }));
+                let about = "The new version is downloaded and its signature checked. It is installed when \
+                             the service restarts.";
+                cx.push(Review::act(
+                    "Prepare the update",
+                    "",
+                    about,
+                    async |client| client.download_update().await,
+                ));
             }
             KeyCode::Char('u') => cx.push(upload_form()),
             KeyCode::Char('x') if found.pending.is_some() => {
-                let about = "The running version stays in use.";
+                let about = "The version that runs now stays in use.";
                 cx.push(Review::act("Cancel update", "", about, async |client| {
                     client.cancel_update().await
                 }));
@@ -104,32 +118,53 @@ impl Screen for Update {
             frame.render_widget(line, area);
             return;
         };
-        let source = found.source.as_deref().unwrap_or("not set (update.url)");
-        let mut lines = vec![
-            Default::default(),
+        let running = format!("You run version {}", found.version);
+        let mut lines = match (&found.pending, found.trusted, &found.source) {
+            (Some(next), ..) => verdict(
+                theme,
+                Tone::Attention,
+                format!("Restart the service to install version {}", next.version),
+                format!("Until then, version {} keeps running.", found.version),
+            ),
+            (None, false, _) => verdict(
+                theme,
+                Tone::Note,
+                running,
+                "This program was built without a key to check releases, so it cannot update \
+                 itself. Install a new version the way you installed this one.",
+            ),
+            (None, true, Some(_)) => verdict(
+                theme,
+                Tone::Good,
+                running,
+                "Press c to look for a newer one.",
+            ),
+            (None, true, None) => verdict(
+                theme,
+                Tone::Note,
+                running,
+                "To look for updates here, add the address of the releases as `update.url` to the \
+                 configuration file. Or press u to install from a file.",
+            ),
+        };
+        lines.extend([
+            Line::default(),
+            pair(theme, "Built for", found.target.clone()),
             pair(
                 theme,
-                "Running",
-                format!("{} {}", found.version, found.target),
+                "Updates from",
+                found.source.as_deref().unwrap_or("not set").to_owned(),
             ),
-            pair(theme, "Release source", clean(source)),
-        ];
-        for (label, info) in [("Available", &found.available), ("Waiting", &found.pending)] {
-            if let Some(info) = info {
-                lines.push(pair(theme, label, clean(&info.version)));
-                for note in info.notes.lines() {
-                    lines.push(theme.span(clean(note), Tone::Muted).into());
-                }
-            }
-        }
-        if found.pending.is_some() {
-            let text = "Restart the service to install it.";
-            lines.push(theme.span(text, Tone::Attention).into());
-        }
-        if !found.trusted {
-            let text =
-                "This program was built without a release key, so it does not install updates.";
-            lines.push(theme.span(text, Tone::Bad).into());
+        ]);
+        for (label, info) in [
+            ("is available", &found.available),
+            ("is prepared", &found.pending),
+        ] {
+            let Some(info) = info else { continue };
+            let title = format!("Version {} {label}", clean(&info.version));
+            lines.extend([Line::default(), theme.span(title, Tone::Brand).into()]);
+            let notes = info.notes.lines();
+            lines.extend(notes.map(|note| theme.span(clean(note), Tone::Muted).into()));
         }
         Text::new(lines).draw(frame, area, theme);
     }

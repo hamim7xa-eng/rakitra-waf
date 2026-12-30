@@ -4,6 +4,7 @@
   import { onMount, type Snippet } from 'svelte';
   import Button from '$lib/components/ui/button.svelte';
   import { cn } from '$lib/utils';
+  import { t } from '$lib/i18n';
 
   type Props = {
     title: string;
@@ -39,7 +40,7 @@
       <Button
         variant="ghost"
         class="-mt-1 -mr-2 px-2.5"
-        aria-label="Close"
+        aria-label={t('Close')}
         onclick={() => dialog?.close()}
       >
         <X size={20} aria-hidden="true" />

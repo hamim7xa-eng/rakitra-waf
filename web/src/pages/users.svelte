@@ -2,9 +2,11 @@
 <!-- W32 -->
 <script lang="ts">
   import { api, ask, message, type Schemas } from '$lib/api/client';
-  import { badge } from '$lib/badges';
+  import AppChoice from '$lib/components/app-choice.svelte';
+  import Avatar from '$lib/components/avatar.svelte';
   import Once from '$lib/components/once.svelte';
-  import Badge from '$lib/components/ui/badge.svelte';
+  import RoleChoice from '$lib/components/role-choice.svelte';
+  import Snippet from '$lib/components/snippet.svelte';
   import Button from '$lib/components/ui/button.svelte';
   import Confirm from '$lib/components/ui/confirm.svelte';
   import Dialog from '$lib/components/ui/dialog.svelte';
@@ -12,26 +14,43 @@
   import Load from '$lib/components/ui/load.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
   import Title from '$lib/components/ui/title.svelte';
-  import { formatTime } from '$lib/format';
+  import { formatAway, formatExact } from '$lib/format';
   import { Resource } from '$lib/resource.svelte';
-  import { roleNames, session } from '$lib/session.svelte';
+  import { isRole, roles, type Role } from '$lib/roles';
+  import { session } from '$lib/session.svelte';
+  import { n, t } from '$lib/i18n';
 
   type User = Schemas['User'];
   const users = new Resource(() => ask(api.GET('/api/v1/users')));
+  const apps = new Resource(() => ask(api.GET('/api/v1/apps')));
+  const names = $derived(apps.data?.map(({ name }) => name) ?? []);
   const isOwn = (user: User) => user.email === session.me?.name;
   let inviting = $state(false);
   let asking = $state.raw<{ user: User; action: 'reset' | 'disable' | 'enable' }>();
   let invited = $state.raw<{ token: string; email: string }>();
   let email = $state('');
-  let role = $state('viewer');
+  let role = $state<Role>('viewer');
+  let reach = $state('all');
+  let chosen = $state<string[]>([]);
+  /** An admin always has all applications. */
+  const limited = $derived(role !== 'admin' && reach === 'some');
+  const allowed = $derived(limited ? $state.snapshot(chosen) : []);
+  const incomplete = $derived(limited && chosen.length === 0);
   let error = $state('');
-  let failed = $state('');
+  let changing = $state.raw<User>();
+  let done = $state('');
+
+  const changed = $derived(
+    role !== changing?.role ||
+      [...allowed].sort().join('\n') !== [...(changing?.apps ?? [])].sort().join('\n'),
+  );
 
   async function invite(event: SubmitEvent) {
     event.preventDefault();
     error = '';
     try {
-      const { token } = await ask(api.POST('/api/v1/users/invite', { body: { email, role, name: null } }));
+      const body = { email, role, name: null, apps: allowed };
+      const { token } = await ask(api.POST('/api/v1/users/invite', { body }));
       invited = { token, email };
       inviting = false;
       email = '';
@@ -40,16 +59,22 @@
     }
   }
 
-  async function setRole(user: User, role: string) {
-    failed = '';
+  async function setRole(event: SubmitEvent) {
+    event.preventDefault();
+    if (!changing) return;
+    error = '';
     try {
-      const params = { path: { id: user.id } };
-      await ask(api.POST('/api/v1/users/{id}/role', { params, body: { role } }));
+      const params = { path: { id: changing.id } };
+      const body = { role, apps: allowed };
+      await ask(api.POST('/api/v1/users/{id}/role', { params, body }));
+      done = allowed.length
+        ? t('{name} is now {role} for {apps}.', { name: changing.name, role: roles[role].title, apps: allowed.join(', ') })
+        : t('{name} is now {role} for all applications.', { name: changing.name, role: roles[role].title });
+      changing = undefined;
+      await users.refresh();
     } catch (problem) {
-      failed = message(problem);
+      error = message(problem);
     }
-    // Also puts the old role back when it was refused.
-    await users.refresh();
   }
 
   async function change() {
@@ -67,90 +92,160 @@
     await users.refresh();
   }
 
-  const actions = { reset: 'Reset account', disable: 'Disable', enable: 'Enable' };
-  const effects = {
-    reset: 'The password, MFA, and all sessions stop working immediately. You get a token to give to this person.',
-    disable: 'All their sessions end, and they cannot sign in until the account is enabled again.',
-    enable: 'They can sign in again with their old password and MFA.',
+  const actions = {
+    reset: t('Reset sign-in'),
+    disable: t('Turn account off'),
+    enable: t('Turn account on'),
   };
+  const effects = {
+    reset:
+      t('For someone who lost their password or phone. They are signed out everywhere, and the old password and authenticator app stop working. You get a code for them to start again.'),
+    disable: t('They are signed out everywhere, and cannot sign in until you turn the account on again.'),
+    enable: t('They can sign in again with their old password and authenticator app.'),
+  };
+  const looks: Record<string, { symbol: string; text: string; color: string }> = {
+    active: { symbol: '●', text: t('Can sign in'), color: 'text-success' },
+    reset: { symbol: '◐', text: t('Has to choose a new password'), color: 'text-warning' },
+    disabled: { symbol: '○', text: t('Turned off'), color: 'text-muted-foreground' },
+  };
+  const page = `${location.origin}/setup`;
+  const nearby = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+
+  function open(user?: User) {
+    error = done = '';
+    role = isRole(user?.role) ? user.role : 'viewer';
+    reach = user?.apps.length ? 'some' : 'all';
+    chosen = [...(user?.apps ?? [])];
+    if (user) changing = user;
+    else inviting = true;
+  }
 </script>
 
-<Title text="Users" about="Everyone chooses their own password and MFA.">
-  <Button onclick={() => (inviting = true)}>Invite</Button>
+<Title
+  text={t('Users')}
+  about={t('People who may open this panel. Everyone gets their own account, so that you can see who did what.')}
+>
+  <Button onclick={() => open()}>{t('Invite someone')}</Button>
 </Title>
-{#if failed}<Notice kind="danger" class="mb-4">{failed}</Notice>{/if}
+{#if done}<Notice kind="success" class="mb-4">{done}</Notice>{/if}
 <Load resource={users}>
   {#snippet children(list)}
-    <table class="table">
-      <thead>
-        <tr><th>User</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Manage</th></tr>
-      </thead>
-      <tbody>
-        {#each list as user (user.id)}
-          <tr>
-            <td><strong>{user.name}</strong><br />{user.email}{isOwn(user) ? ' (you)' : ''}</td>
-            <td data-label="Role">
-              <select
-                class="field w-auto"
-                aria-label={`Role of ${user.email}`}
-                value={user.role}
-                disabled={isOwn(user)}
-                onchange={(event) => setRole(user, event.currentTarget.value)}
+    <ul class="rounded-card border bg-card" aria-label={t('Users')}>
+      {#each list as user (user.id)}
+        {const look = $derived(looks[user.state])}
+        <li class="flex flex-wrap items-center gap-x-6 gap-y-3 border-t p-5 first:border-t-0">
+          <div class="flex min-w-0 flex-1 basis-60 items-center gap-3">
+            <Avatar name={user.name || user.email} dim={user.state === 'disabled'} />
+            <div class="min-w-0">
+              <p class="flex flex-wrap items-center gap-x-2">
+                <strong class="wrap-anywhere">{user.name}</strong>
+                {#if isOwn(user)}
+                  <span class="rounded-full bg-brand/10 px-2 text-xs/5 font-semibold text-brand">{t('You')}</span>
+                {/if}
+              </p>
+              <p class="wrap-anywhere text-muted-foreground">{user.email}</p>
+            </div>
+          </div>
+          <div class="min-w-0 flex-1 basis-48">
+            <p class="font-semibold">{isRole(user.role) ? roles[user.role].title : user.role}</p>
+            <p class="text-muted-foreground wrap-anywhere">
+              {user.apps.length ? t('Only {value}', { value: user.apps.join(', ') }) : t('All applications')}
+            </p>
+            <p class={look?.color}>
+              <span aria-hidden="true">{look?.symbol}</span>
+              {look?.text ?? user.state}
+            </p>
+          </div>
+          <p
+            class="flex-1 basis-40 text-muted-foreground"
+            title={user.last_login ? formatExact(user.last_login) : undefined}
+          >
+            {user.last_login ? t('Signed in {last_login}', { last_login: formatAway(user.last_login) }) : t('Never signed in')}
+            {#if user.sessions > 1}<br />{n(user.sessions, 'Now signed in on 1 device', 'Now signed in on {count} devices')}{/if}
+          </p>
+          <div class="flex flex-wrap gap-2 lg:w-76 lg:justify-end">
+            {#if isOwn(user)}
+              <p class="text-muted-foreground">{t('Another admin can change your account.')}</p>
+            {:else if user.state === 'disabled'}
+              {@render action(user, 'enable', t('Turn on'))}
+            {:else}
+              {@render action(user, 'disable', t('Turn off'))}
+              {@render action(user, 'reset', t('Reset'))}
+              <Button
+                variant="outline"
+                aria-label={t('Change the access of {name}', { name: user.name })}
+                onclick={() => open(user)}>{t('Change access')}</Button
               >
-                {#each Object.entries(roleNames) as [value, label] (value)}
-                  <option {value}>{label}</option>
-                {/each}
-              </select>
-            </td>
-            <td data-label="Status"><Badge name={badge(user.state)} /></td>
-            <td data-label="Last sign-in">
-              {user.last_login ? formatTime(user.last_login) : 'Never'}
-            </td>
-            <td>
-              <div class="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={isOwn(user)}
-                  onclick={() => (asking = { user, action: 'reset' })}>Reset</Button
-                >
-                <Button
-                  variant="outline"
-                  disabled={isOwn(user)}
-                  onclick={() =>
-                    (asking = { user, action: user.state === 'disabled' ? 'enable' : 'disable' })}
-                >
-                  {user.state === 'disabled' ? 'Enable' : 'Disable'}
-                </Button>
-              </div>
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+            {/if}
+          </div>
+        </li>
+      {/each}
+    </ul>
+    <h2 class="mt-8 mb-3 text-section-title font-semibold">{t('What each role may do')}</h2>
+    <dl class="grid gap-3 md:grid-cols-3">
+      {#each Object.values(roles) as { icon: Icon, title, text } (title)}
+        <div class="rounded-card border bg-card p-5">
+          <dt class="flex items-center gap-2 font-semibold">
+            <Icon class="size-5 text-brand" aria-hidden="true" />{title}
+          </dt>
+          <dd class="mt-1 text-muted-foreground">{text}</dd>
+        </div>
+      {/each}
+    </dl>
   {/snippet}
 </Load>
 
+{#snippet action(user: User, action: 'reset' | 'disable' | 'enable', text: string)}
+  <Button
+    variant={action === 'enable' ? 'outline' : 'ghost'}
+    aria-label="{actions[action]}: {user.name}"
+    onclick={() => (asking = { user, action })}>{text}</Button
+  >
+{/snippet}
+
+{#snippet reachable()}
+  {#if role === 'admin'}
+    <p class="text-muted-foreground">{t('An admin always has all applications.')}</p>
+  {:else}
+    <AppChoice {names} bind:reach bind:chosen />
+  {/if}
+{/snippet}
+
 {#if inviting}
-  <Dialog title="Invite user" onclose={() => (inviting = false)}>
-    <form onsubmit={invite} class="space-y-4">
-      <Field label="Email" type="email" autocomplete="off" required bind:value={email} />
-      <Field label="Role">
-        {#snippet control(id)}
-          <select {id} class="field" bind:value={role}>
-            <option value="viewer">Viewer: read only</option>
-            <option value="operator">Operator: manages events and exceptions</option>
-            <option value="admin">Admin: everything, including configuration and users</option>
-          </select>
-        {/snippet}
-      </Field>
+  <Dialog title={t('Invite someone')} onclose={() => (inviting = false)}>
+    <form onsubmit={invite} class="space-y-5">
+      <Field
+        label={t('Their email')}
+        hint={t('They sign in with it. No email is sent.')}
+        type="email"
+        autocomplete="off"
+        required
+        bind:value={email}
+      />
+      <RoleChoice bind:value={role} />
+      {@render reachable()}
       {#if error}<Notice kind="danger">{error}</Notice>{/if}
-      <div class="flex justify-end"><Button type="submit">Create invitation</Button></div>
+      <div class="flex justify-end">
+        <Button type="submit" disabled={incomplete}>{t('Make the invitation')}</Button>
+      </div>
+    </form>
+  </Dialog>
+{/if}
+{#if changing}
+  <Dialog title={t('Change the access of {name}', { name: changing.name })} onclose={() => (changing = undefined)}>
+    <form onsubmit={setRole} class="space-y-5">
+      <RoleChoice bind:value={role} />
+      {@render reachable()}
+      {#if error}<Notice kind="danger">{error}</Notice>{/if}
+      <div class="flex justify-end">
+        <Button type="submit" disabled={incomplete || !changed}>{t('Change access')}</Button>
+      </div>
     </form>
   </Dialog>
 {/if}
 {#if asking}
   <Confirm
-    title={`${actions[asking.action]}: ${asking.user.email}`}
+    title={`${actions[asking.action]}: ${asking.user.name}`}
     action={actions[asking.action]}
     name={asking.action === 'enable' ? undefined : asking.user.email}
     onclose={() => (asking = undefined)}
@@ -161,9 +256,19 @@
 {/if}
 {#if invited}
   <Once
-    title="Invitation token"
+    title={t('Give this code to {email}', { email: invited.email })}
     secret={invited.token}
-    about={`Give this token to ${invited.email} over a safe channel. They open /setup on this panel and enter it. Valid for 24 hours, single use.`}
+    about={t('It is shown only once, works once, and ends after 24 hours. Send it in a way that others cannot read.')}
     onclose={() => (invited = undefined)}
-  />
+  >
+    <div class="space-y-2">
+      <p>{t('They open this address, enter the code, and choose their own password:')}</p>
+      <Snippet text={page} />
+      {#if nearby}
+        <p class="text-warning">
+          {t('⚠ This address only works on this server. For others, first open remote access, or use an SSH tunnel.')}
+        </p>
+      {/if}
+    </div>
+  </Once>
 {/if}

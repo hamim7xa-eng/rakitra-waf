@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ -x /sbin/rc-service ]; then
+    /sbin/rc-service --quiet --ifstarted rakitra-waf restart
+fi
+exit 0

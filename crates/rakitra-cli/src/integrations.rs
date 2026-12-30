@@ -14,6 +14,8 @@ use rakitra_client::{
 };
 use rakitra_rules::{SyslogFormat, SyslogProtocol};
 
+use rakitra_client::text::localize;
+
 use crate::manage::{
     Consent, Loosening, Settled, change, date, describe_change, describe_done, read, settle,
 };
@@ -22,11 +24,11 @@ use crate::{Server, ask, print};
 #[derive(Debug, Args)]
 pub struct Agreed {
     #[command(flatten)]
-    consent: Consent,
+    pub(crate) consent: Consent,
     #[command(flatten)]
-    loosening: Loosening,
+    pub(crate) loosening: Loosening,
     #[command(flatten)]
-    server: Server,
+    pub(crate) server: Server,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -221,13 +223,13 @@ pub fn metrics(command: &MetricsCommand) -> Result<bool> {
                 Some(metrics) => {
                     writeln!(out, "Address  http://{}/metrics", metrics.listen)?;
                     let token = if metrics.token { "required" } else { "none" };
-                    writeln!(out, "Token   {token}")?;
+                    writeln!(out, "Token    {token}")?;
                     let state = match (&metrics.error, metrics.listening) {
                         (Some(error), _) => format!("✕ {}", one_line(error)),
                         (None, true) => "✓ ready".into(),
                         (None, false) => "opening".into(),
                     };
-                    writeln!(out, "Status  {state}")
+                    writeln!(out, "Status   {state}")
                 }
             })?;
             return Ok(true);
@@ -299,7 +301,7 @@ pub fn metrics(command: &MetricsCommand) -> Result<bool> {
 
 /// The content of a file, or of standard input. Not an argument, because other people on this
 /// computer can see those.
-fn secret(path: &Path) -> Result<String> {
+pub(crate) fn secret(path: &Path) -> Result<String> {
     if path == Path::new("-") {
         let mut text = String::new();
         io::stdin().read_to_string(&mut text)?;
@@ -433,7 +435,9 @@ fn describe(out: &mut dyn Write, found: &Notifications) -> io::Result<()> {
 
 fn test(server: &Server, target: &str) -> Result<bool> {
     let done = ask(server, async |client| client.test_integration(target).await)?;
-    print(server, &done, |out| writeln!(out, "✓ {}", done.message))?;
+    print(server, &done, |out| {
+        writeln!(out, "✓ {}", localize(&done.message))
+    })?;
     Ok(true)
 }
 
@@ -461,9 +465,9 @@ pub fn syslog(command: &SyslogCommand) -> Result<bool> {
                         (None, false) => "connecting".into(),
                     };
                     writeln!(out, "Status   {state}")?;
-                    writeln!(out, "Sent    {}", status.sent)?;
+                    writeln!(out, "Sent     {}", status.sent)?;
                     writeln!(out, "Queued   {}", status.waiting)?;
-                    writeln!(out, "Dropped {}", status.dropped)
+                    writeln!(out, "Dropped  {}", status.dropped)
                 }
             })?;
             return Ok(true);

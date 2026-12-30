@@ -6,6 +6,7 @@
   import Dialog from '$lib/components/ui/dialog.svelte';
   import Field from '$lib/components/ui/field.svelte';
   import Notice from '$lib/components/ui/notice.svelte';
+  import { t } from '$lib/i18n';
 
   type Props = {
     title: string;
@@ -40,11 +41,11 @@
   <form onsubmit={submit} class="space-y-4">
     {@render children()}
     {#if name}
-      <Field label={`Type "${name}" to continue`} bind:value={typed} autocomplete="off" />
+      <Field label={t('Type "{name}" to continue', { name })} bind:value={typed} autocomplete="off" />
     {/if}
     {#if error}<Notice kind="danger">{error}</Notice>{/if}
     <div class="flex justify-end gap-2">
-      <Button variant="outline" onclick={onclose}>Cancel</Button>
+      <Button variant="outline" onclick={onclose}>{t('Cancel')}</Button>
       <Button type="submit" disabled={busy || (name !== undefined && typed.trim() !== name)}>
         {action}
       </Button>

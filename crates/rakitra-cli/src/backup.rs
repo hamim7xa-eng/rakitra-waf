@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use clap::{Args, Subcommand, ValueEnum};
-use rakitra_client::text::{date, one_line};
+use rakitra_client::text::{date, localize, one_line};
 use rakitra_client::{BackupSettingsChange, Backups, PendingRestore};
 use rakitra_rules::BackupSchedule;
 
@@ -145,7 +145,7 @@ pub fn execute(command: &BackupCommand) -> Result<bool> {
             })
             .and_then(|()| Ok(out.flush()?))
             .map(|()| bytes);
-            saved(server, output, written, "backup bytes")?;
+            saved(server, output, written, "Bytes")?;
         }
         BackupCommand::Remove { name, yes, server } => {
             if !*yes
@@ -156,7 +156,9 @@ pub fn execute(command: &BackupCommand) -> Result<bool> {
                 return Ok(false);
             }
             let done = ask(server, async |client| client.remove_backup(name).await)?;
-            print(server, &done, |out| writeln!(out, "✓ {}", done.message))?;
+            print(server, &done, |out| {
+                writeln!(out, "✓ {}", localize(&done.message))
+            })?;
         }
         BackupCommand::Restore {
             name,
@@ -180,7 +182,9 @@ pub fn execute(command: &BackupCommand) -> Result<bool> {
         }
         BackupCommand::Cancel { server } => {
             let done = ask(server, async |client| client.cancel_restore().await)?;
-            print(server, &done, |out| writeln!(out, "✓ {}", done.message))?;
+            print(server, &done, |out| {
+                writeln!(out, "✓ {}", localize(&done.message))
+            })?;
         }
     }
     Ok(true)

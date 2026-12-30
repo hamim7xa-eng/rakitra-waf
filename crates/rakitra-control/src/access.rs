@@ -25,6 +25,10 @@ pub(crate) enum Scope {
     ConfigWrite,
     DoctorRead,
     AuditRead,
+    /// Asking the AI Advisor. It only gets to see what the person who asks may see.
+    AdvisorAsk,
+    /// Conversations with the AI chat. Whoever has it still only sees what they may see.
+    AdvisorChat,
     /// Backups, which hold everything, and restoring them.
     Backup,
     /// Looking for updates and preparing them. Only signed ones are accepted.
@@ -40,7 +44,7 @@ pub(crate) enum Role {
     Admin,
 }
 
-const SCOPES: [(Scope, &str, Role); 17] = [
+const SCOPES: [(Scope, &str, Role); 19] = [
     (Scope::AppsRead, "apps:read", Role::Viewer),
     (Scope::AppsMode, "apps:mode", Role::Operator),
     (Scope::RulesRead, "rules:read", Role::Viewer),
@@ -55,6 +59,8 @@ const SCOPES: [(Scope, &str, Role); 17] = [
     (Scope::ConfigWrite, "config:write", Role::Admin),
     (Scope::DoctorRead, "doctor:read", Role::Operator),
     (Scope::AuditRead, "audit:read", Role::Admin),
+    (Scope::AdvisorAsk, "advisor:ask", Role::Operator),
+    (Scope::AdvisorChat, "advisor:chat", Role::Operator),
     (Scope::Backup, "backup:write", Role::Admin),
     (Scope::Update, "update:write", Role::Admin),
     (Scope::AccountsWrite, "accounts:write", Role::Admin),
@@ -100,6 +106,8 @@ impl Scope {
                 | Self::ExceptionsRead
                 | Self::ExceptionsWrite
                 | Self::Replay
+                | Self::AdvisorAsk
+                | Self::AdvisorChat
         )
     }
 
@@ -140,6 +148,15 @@ impl Role {
         let allowed = SCOPES.iter().filter(|(.., role)| *role <= self);
         allowed.map(|(scope, ..)| *scope).collect()
     }
+
+    /// What someone may do who can only use these applications. All of them when empty.
+    pub fn scopes_for(self, apps: &[String]) -> Vec<Scope> {
+        let mut scopes = self.scopes();
+        if !apps.is_empty() {
+            scopes.retain(|scope| scope.is_per_app());
+        }
+        scopes
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,7 +171,9 @@ pub(crate) enum Who {
         role: Role,
         recovery_codes: u32,
     },
-    Token,
+    Token {
+        hash: Hash,
+    },
 }
 
 /// Who sent a request.
@@ -208,9 +227,13 @@ impl Caller {
         }
         Err(match self.who {
             Who::Nobody => Refusal::Unauthenticated("sign in first".into()),
-            Who::Token => {
+            Who::Token { .. } => {
                 Refusal::Forbidden(format!("this token lacks the {} permission", scope.name()))
             }
+            // Their role has it, so it is about all applications.
+            Who::User { role, .. } if role.scopes().contains(&scope) => Refusal::Forbidden(
+                "this is about all applications, and your account may only use some".into(),
+            ),
             Who::Local | Who::User { .. } => Refusal::Forbidden(format!(
                 "this action requires the {} role",
                 scope.role().name()
@@ -222,7 +245,18 @@ impl Caller {
         self.apps.is_empty() || self.apps.iter().any(|allowed| allowed == app)
     }
 
-    /// The application a request is about, when the caller may only use some of them.
+    /// Applications whose data a request is about. All when the list is empty.
+    pub fn chosen_apps(&self, app: Option<&String>) -> Result<Vec<String>, Refusal> {
+        match app {
+            Some(app) => {
+                let app = self.choose_app(Some(app.clone()))?;
+                Ok(app.into_iter().collect())
+            }
+            None => Ok(self.apps.clone()),
+        }
+    }
+
+    /// The application a change is about, when the caller may only use some of them.
     pub fn choose_app(&self, app: Option<String>) -> Result<Option<String>, Refusal> {
         match app {
             Some(app) if self.sees(&app) => Ok(Some(app)),
@@ -248,7 +282,7 @@ impl Caller {
                 ..
             } => (Some(role.name().into()), Some(*recovery_codes)),
             Who::Local => (Some(Role::Admin.name().into()), None),
-            Who::Nobody | Who::Token => (None, None),
+            Who::Nobody | Who::Token { .. } => (None, None),
         };
         Identity {
             name: self.name.clone(),
@@ -258,6 +292,7 @@ impl Caller {
                 .iter()
                 .map(|scope| scope.name().into())
                 .collect(),
+            apps: self.apps.clone(),
             recovery_codes,
         }
     }
@@ -295,5 +330,22 @@ mod tests {
         assert!(caller.choose_app(Some("api".into())).is_err());
         caller.apps.push("blog".into());
         assert!(caller.choose_app(None).is_err());
+        assert_eq!(caller.chosen_apps(None), Ok(caller.apps.clone()));
+        assert_eq!(
+            caller.chosen_apps(Some(&"blog".into())),
+            Ok(vec!["blog".into()])
+        );
+        assert!(caller.chosen_apps(Some(&"api".into())).is_err());
+    }
+
+    #[test]
+    fn some_applications_means_nothing_about_the_whole_server() {
+        let all = Role::Operator.scopes_for(&[]);
+        assert_eq!(all, Role::Operator.scopes());
+        let some = Role::Operator.scopes_for(&["shop".into()]);
+        assert!(some.contains(&Scope::EventsWrite));
+        for scope in [Scope::ConfigRead, Scope::DoctorRead, Scope::AuditRead] {
+            assert!(!some.contains(&scope));
+        }
     }
 }

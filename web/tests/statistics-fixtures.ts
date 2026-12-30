@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { Schemas } from '../src/lib/api/client';
 import type { Statistics } from '../src/lib/statistics';
 
 const quarter = 15 * 60 * 1000;
@@ -20,6 +21,22 @@ const totals = {
   server_errors: 3,
   inspection: latency,
   total: { p50: 20, p95: 80, p99: 140 },
+};
+
+const counted = (name: string, requests: number, blocked = 0) => ({ name, requests, blocked });
+
+export const audience: Schemas['Audience'] = {
+  since,
+  country_database: true,
+  addresses: 381,
+  visitors: 640,
+  attackers: 31,
+  countries: [counted('ID', 700, 10), counted('', 200), counted('SG', 100, 90)],
+  statuses: [counted('200', 900), counted('403', 100, 100)],
+  browsers: [counted('Chrome', 800)],
+  systems: [counted('Windows', 800)],
+  referrers: [],
+  pages: [{ app: 'shop', path: '/products', requests: 500 }],
 };
 
 export const statistics: Statistics = {

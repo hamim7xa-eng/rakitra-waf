@@ -15,12 +15,14 @@ pub use update::{
 };
 mod account_api;
 mod accounts;
+mod advisor;
 mod alerts;
 mod api;
 mod doctor;
 mod export;
 mod feeds;
 mod identify;
+mod incidents_api;
 mod integrations_api;
 mod live;
 mod manager;
@@ -28,6 +30,7 @@ mod outgoing;
 mod panel;
 mod remote;
 mod replay;
+mod report;
 mod secrets;
 mod socket;
 mod store;
@@ -63,10 +66,6 @@ pub use store::{Recorder, Store, StoreError};
     paths(
         api::health,
         api::cluster,
-        api::suggestions,
-        api::suggest,
-        api::approve_suggestion,
-        api::remove_suggestion,
         api::version,
         api::locks,
         api::unlock,
@@ -75,6 +74,7 @@ pub use store::{Recorder, Store, StoreError};
         api::set_patch,
         api::rule_sets,
         api::schema,
+        api::approved_schema,
         api::save_schema,
         account_api::setup,
         account_api::open_invitation,
@@ -119,12 +119,31 @@ pub use store::{Recorder, Store, StoreError};
         api::events,
         api::event,
         api::judge,
+        advisor::state,
+        advisor::set_state,
+        advisor::test,
+        advisor::facts,
+        advisor::ask,
+        advisor::about,
+        advisor::next,
+        advisor::ready,
+        advisor::answer,
+        advisor::stop,
+        advisor::rate,
+        advisor::chats,
+        advisor::start_chat,
+        advisor::preview_chat,
+        advisor::read_chat,
+        advisor::continue_chat,
+        advisor::stop_chat,
+        advisor::delete_chat,
         api::false_positives,
         api::exceptions,
         api::add_exception,
         api::extend_exception,
         api::revoke_exception,
         live::statistics,
+        live::audience,
         live::live,
         api::replay_recordings,
         api::replay_progress,
@@ -139,6 +158,8 @@ pub use store::{Recorder, Store, StoreError};
         integrations_api::alerts,
         integrations_api::integrations,
         integrations_api::set_metrics,
+        integrations_api::remote_access,
+        integrations_api::set_remote_access,
         integrations_api::set_notifications,
         integrations_api::set_syslog,
         integrations_api::test_integration,
@@ -146,6 +167,9 @@ pub use store::{Recorder, Store, StoreError};
         export::set_data,
         export::export_events,
         export::export_audit,
+        incidents_api::incidents,
+        incidents_api::incident,
+        incidents_api::report,
         backup_api::backups,
         backup_api::create_backup,
         backup_api::set_backup,
@@ -170,6 +194,7 @@ struct Status {
     /// Places for live statistics.
     streams: Arc<Semaphore>,
     exports: Arc<Semaphore>,
+    advisor: advisor::Advisor,
 }
 
 impl Status {
@@ -253,6 +278,7 @@ impl Api {
                 manager,
                 streams: Arc::new(Semaphore::new(live::STREAMS)),
                 exports: Arc::new(Semaphore::new(export::EXPORTS)),
+                advisor: advisor::Advisor::default(),
             }),
         }
     }
@@ -358,6 +384,10 @@ impl Api {
                 only(Scope::AppsRead, get(api::schema)),
             )
             .route(
+                "/apps/{name}/schema/approved",
+                only(Scope::ConfigRead, get(api::approved_schema)),
+            )
+            .route(
                 "/apps/{name}/schema/approve",
                 write_config(post(api::save_schema)),
             )
@@ -369,18 +399,6 @@ impl Api {
             .route("/feeds/patches/{id}", write_config(post(api::set_patch)))
             .route("/rule-sets", read_config(get(api::rule_sets)))
             .route("/cluster", read_config(get(api::cluster)))
-            .route(
-                "/suggestions",
-                read_config(get(api::suggestions)).merge(write_config(post(api::suggest))),
-            )
-            .route(
-                "/suggestions/{id}/approve",
-                write_config(post(api::approve_suggestion)),
-            )
-            .route(
-                "/suggestions/{id}/remove",
-                write_config(post(api::remove_suggestion)),
-            )
             .route("/app-options", read_config(get(api::app_options)))
             .route("/upstream-test", write_config(post(api::test_upstream)))
             .route("/apps/{name}/check", write_config(post(api::check_app)))
@@ -397,13 +415,87 @@ impl Api {
                 only(Scope::EventsWrite, post(api::judge)),
             )
             .route(
+                "/incidents/search",
+                only(Scope::EventsRead, post(incidents_api::incidents)),
+            )
+            .route(
+                "/incidents/{id}",
+                only(Scope::EventsRead, get(incidents_api::incident)),
+            )
+            .route(
+                "/incidents/{id}/report",
+                only(Scope::EventsRead, get(incidents_api::report)),
+            )
+            .route(
                 "/statistics",
                 only(Scope::EventsRead, get(live::statistics)),
+            )
+            .route(
+                "/statistics/audience",
+                only(Scope::EventsRead, get(live::audience)),
             )
             .route("/statistics/live", only(Scope::EventsRead, get(live::live)))
             .route(
                 "/false-positives",
                 only(Scope::EventsRead, get(api::false_positives)),
+            )
+            .route(
+                "/advisor/facts",
+                only(Scope::EventsRead, post(advisor::facts)),
+            )
+            .route(
+                "/advisor",
+                only(Scope::EventsRead, get(advisor::state))
+                    .merge(write_config(post(advisor::set_state))),
+            )
+            .route("/advisor/test", write_config(post(advisor::test)))
+            .route("/advisor/ask", only(Scope::EventsRead, post(advisor::ask)))
+            .route(
+                "/advisor/events/{id}",
+                only(Scope::EventsRead, get(advisor::about)),
+            )
+            .route("/advisor/next", only(Scope::EventsRead, get(advisor::next)))
+            .route(
+                "/advisor/ready",
+                only(Scope::EventsRead, get(advisor::ready)),
+            )
+            .route(
+                "/advisor/answers/{id}",
+                only(Scope::EventsRead, get(advisor::answer)),
+            )
+            .route(
+                "/advisor/answers/{id}/stop",
+                only(Scope::EventsRead, post(advisor::stop)),
+            )
+            .route(
+                "/advisor/answers/{id}/feedback",
+                only(Scope::EventsRead, post(advisor::rate)),
+            )
+            .route(
+                "/advisor/chats",
+                only(
+                    Scope::AdvisorChat,
+                    get(advisor::chats).post(advisor::start_chat),
+                ),
+            )
+            .route(
+                "/advisor/chat-preview",
+                only(Scope::AdvisorChat, post(advisor::preview_chat)),
+            )
+            .route(
+                "/advisor/chats/{id}",
+                only(
+                    Scope::AdvisorChat,
+                    get(advisor::read_chat).post(advisor::continue_chat),
+                ),
+            )
+            .route(
+                "/advisor/chats/{id}/stop",
+                only(Scope::AdvisorChat, post(advisor::stop_chat)),
+            )
+            .route(
+                "/advisor/chats/{id}/delete",
+                only(Scope::AdvisorChat, post(advisor::delete_chat)),
             )
             .route("/exceptions", exceptions)
             .route(
@@ -498,6 +590,11 @@ impl Api {
             .route(
                 "/integrations",
                 read_config(get(integrations_api::integrations)),
+            )
+            .route(
+                "/remote-access",
+                read_config(get(integrations_api::remote_access))
+                    .merge(write_config(post(integrations_api::set_remote_access))),
             )
             .route(
                 "/integrations/metrics",

@@ -6,6 +6,7 @@
   import { router } from '$lib/router.svelte';
   import { session } from '$lib/session.svelte';
   import New from './app-new.svelte';
+  import { t } from '$lib/i18n';
 
   const [name, tab] = $derived(router.path.split('/').slice(2).map(decodeURIComponent));
 </script>
@@ -15,5 +16,5 @@
 {:else if session.can('config:write')}
   <New />
 {:else}
-  <p>Adding an application requires the Admin role.</p>
+  <p>{t('Adding an application requires the Admin role.')}</p>
 {/if}

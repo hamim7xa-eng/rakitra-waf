@@ -299,7 +299,7 @@ impl Manager {
     }
 
     /// Settings for automatic certificates. Everything else keeps its default.
-    fn acme(&self, consent: &AcmeConsent) -> Outcome<AcmeConfig> {
+    pub(super) fn acme(&self, consent: &AcmeConsent) -> Outcome<AcmeConfig> {
         let email = consent.email.trim();
         if !email.is_empty() && !email.contains('@') {
             return Err(Refusal::Invalid("invalid email address".into()));

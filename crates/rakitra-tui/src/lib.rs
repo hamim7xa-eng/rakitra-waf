@@ -13,6 +13,7 @@ mod review;
 mod screens;
 mod theme;
 mod ui;
+mod words;
 
 use std::io::{self, IsTerminal, Write};
 use std::os::unix::fs::OpenOptionsExt;
@@ -48,6 +49,10 @@ pub fn run(target: Target) -> Result<()> {
     let local = tokio::task::LocalSet::new();
     let result = local.block_on(&runtime, show(&mut terminal, target));
     close();
+    if terminal.show_cursor().is_err() {
+        // The window was closed. Dropping it would try the same, and panic while it reports that.
+        std::mem::forget(terminal);
+    }
     result
 }
 
@@ -61,7 +66,8 @@ fn open() -> Result<DefaultTerminal> {
 
 fn close() {
     let _ = execute!(io::stdout(), DisableBracketedPaste);
-    ratatui::restore();
+    // Nothing helps when the terminal is gone, and `restore` would panic then.
+    let _ = ratatui::try_restore();
 }
 
 async fn show(terminal: &mut DefaultTerminal, target: Target) -> Result<()> {

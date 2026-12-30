@@ -22,6 +22,7 @@ case "${1:-install}" in
         install -D -m 644 rakitra-waf.yaml /usr/share/rakitra-waf/rakitra-waf.yaml
         install -D -m 644 example.yaml /usr/share/doc/rakitra-waf/example.yaml
         install -D -m 644 LICENSE /usr/share/doc/rakitra-waf/copyright
+        install -m 644 THIRD-PARTY-LICENSES.txt /usr/share/doc/rakitra-waf/
         sh ./postinst configure "$old"
         ;;
     remove | purge)

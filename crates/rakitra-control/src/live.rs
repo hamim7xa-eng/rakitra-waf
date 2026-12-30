@@ -9,7 +9,7 @@ use axum::Extension;
 use axum::extract::{Query, State};
 use axum::response::sse::{Event, Sse};
 use futures_util::{Stream, stream};
-use rakitra_client::{Failure, Pulse, Statistics, StatisticsQuery};
+use rakitra_client::{Audience, Failure, Pulse, Statistics, StatisticsQuery};
 use tokio::sync::watch;
 use tokio::time::{Instant, sleep, timeout_at};
 
@@ -31,17 +31,6 @@ pub(crate) struct LiveQuery {
     app: Option<String>,
 }
 
-/// Applications that a request is about. All when the list is empty.
-fn chosen(caller: &Caller, app: Option<&String>) -> Result<Vec<String>, Problem> {
-    match app {
-        Some(app) => caller
-            .choose_app(Some(app.clone()))
-            .map(|app| app.into_iter().collect())
-            .map_err(Problem),
-        None => Ok(caller.apps.clone()),
-    }
-}
-
 /// Requests, blocked requests and latency over time, and what is attacked most.
 #[utoipa::path(get, path = "/api/v1/statistics", params(StatisticsQuery), responses((status = 200, body = Statistics), (status = "4XX", body = Failure)))]
 pub(crate) async fn statistics(
@@ -49,9 +38,21 @@ pub(crate) async fn statistics(
     Extension(caller): Extension<Caller>,
     Query(query): Query<StatisticsQuery>,
 ) -> Answer<Statistics> {
-    let apps = chosen(&caller, query.app.as_ref())?;
+    let apps = caller.chosen_apps(query.app.as_ref()).map_err(Problem)?;
     let statistics = status.manager.statistics(&query, &apps).await;
     statistics.map(axum::Json).map_err(Problem)
+}
+
+/// Who visits, from where, and what they open.
+#[utoipa::path(get, path = "/api/v1/statistics/audience", params(StatisticsQuery), responses((status = 200, body = Audience), (status = "4XX", body = Failure)))]
+pub(crate) async fn audience(
+    State(status): State<Arc<Status>>,
+    Extension(caller): Extension<Caller>,
+    Query(query): Query<StatisticsQuery>,
+) -> Answer<Audience> {
+    let apps = caller.chosen_apps(query.app.as_ref()).map_err(Problem)?;
+    let audience = status.manager.audience(&query, &apps).await;
+    audience.map(axum::Json).map_err(Problem)
 }
 
 /// One message per second with a list of `Pulse`. The first one has the last minute.
@@ -62,7 +63,7 @@ pub(crate) async fn live(
     Extension(shutdown): Extension<watch::Receiver<bool>>,
     Query(query): Query<LiveQuery>,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, Problem> {
-    let apps = chosen(&caller, query.app.as_ref())?;
+    let apps = caller.chosen_apps(query.app.as_ref()).map_err(Problem)?;
     let place = status
         .streams
         .clone()

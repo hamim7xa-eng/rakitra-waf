@@ -4,19 +4,45 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-30
+
+The first release. It is new, and has not run for a long time on real servers yet, so start in detect mode.
+
 ### Added
 
+- A smaller image: a download of 25 MB instead of 40 MB, without a C library.
+- Install with one line: `curl -fsSL https://waf.rakitra.app/install.sh | sudo sh`. There are signed package repositories for `apt`, `dnf`, and `apk`, a new package for Alpine, an image at `ghcr.io/rakitra-apps/rakitra-waf`, and a Helm chart at `ghcr.io/rakitra-apps/charts`.
+- `rakitra-waf panel open waf.example.com` opens the web panel on your own domain, with a certificate from Let's Encrypt (`admin.remote.acme`). `panel status` and `panel close` belong to it. The same is in the web panel and the TUI, under Server, Remote access.
+- "Load the file again" in the web panel, under Settings, Configuration, after someone changed the file on the server.
+- Every package and the Docker image contain `THIRD-PARTY-LICENSES.txt`, with the licenses of all libraries and fonts that are part of the program.
+- A [security policy](SECURITY.md) with response times and what counts, a page to [get help](SUPPORT.md), the [governance](GOVERNANCE.md) of the project, and a [roadmap](ROADMAP.md).
+- New [documentation](docs/README.md) in the repository: background, installation, configuration, the HTTP API, development, and troubleshooting. Its tutorials explain every function of the command line, the TUI, and the web panel, with examples. It replaces the user guide.
+- The web panel and its reports in Indonesian, Chinese, Russian, and Hindi, next to English. The language of reports is a choice of its own (Settings, Language and time). The command line, the TUI, and the documentation stay in English.
+- Times in the panel, command line, TUI, and reports are in the time zone of the person who reads them. Choose another one in the panel, or with `--time-zone` or `RAKITRA_WAF_TIME_ZONE`. The server, its data, JSON output, and the API stay in UTC.
+- The menu of the panel can be made narrow, and shows the version at the bottom. The conversations of the AI chat are now on the right, and closed at first.
+- AI chat: ask in your own words what happened, such as "Which attacks were not blocked today?". It has its own menu in the panel, is under Activity in the TUI, and works with `rakitra-waf chat`. It looks things up, shows every look, and points to facts. It cannot change anything, only sees what you may see, and only you can read your conversations. It uses the company and key of the AI Advisor, and is off until an administrator turns it on. Tokens can get the right `advisor:chat`. No real model was measured yet. The database is upgraded.
+- Incidents: suspicious requests of one visitor are put together, so that you see how far an attack went, from looking around to leaking data. Under Activity in the panel and TUI, and with `rakitra-waf incident list` and `incident show`. They are made with fixed rules, without AI, and never block anything by themselves. The database is upgraded, and events from before the upgrade are included.
+- Reports of an incident as PDF, HTML, or Markdown, in plain words, with what to do now (`rakitra-waf incident report ID --output report.pdf`).
+- `--incident` for `events list` and `events export`.
+- AI Advisor: "Was this a real visitor?" on an event and in "Blocked by mistake?". A language model of OpenAI, Anthropic, Google Cloud, or DeepSeek explains what it thinks, with your own API key. It is off by default, sensitive data is masked before it leaves the server, and it cannot change anything. `deepseek-flash` was measured with made-up cases ([results](docs/development/testing.md#ai-advisor)). The database is upgraded, and a copy of the old one is kept.
+- "What should I do first?" on Home and the security check, with `rakitra-waf advisor next`, and with `i` in the TUI. The AI Advisor puts open tasks in order and says why. Rakitra WAF makes the list of tasks and decides what is urgent.
+- "Can this rule start to block?" on "Ready to block?", with `rakitra-waf advisor ready RULE` or `--app NAME`, and with `i` in the TUI. The AI Advisor reads what a rule found and says whether real visitors would be stopped. It can only be more careful than the page itself.
+- The AI Advisor on the command line (`rakitra-waf advisor event ID`, and `status`, `set`, `test`, `helped`, and `off`) and in the TUI (`i` on an event, and a tab under Settings).
+- `cargo xtask advisor` measures a model with made-up cases and, with `--question next` or `--question ready`, made-up servers or rules.
+- `rakitra-waf advisor event ID --show-facts` and `advisor next --show-facts`: the facts that the AI Advisor uses, with everything sensitive masked. Nothing is sent. Tokens can get the right `advisor:ask`.
+- People who may only use some applications: `user invite --app`, `user role --app` and `--all-apps`, and "Change access" in the panel and TUI. The database is upgraded, and a copy of the old one is kept.
 - Standard mode: a controller that sends the configuration to nodes over gRPC with mTLS (`cluster`), and PostgreSQL instead of SQLite (`storage.postgres_file`). Nodes keep serving when the controller or database is down.
 - Shared rate limits through Redis or Valkey (`shared_limits`).
 - WebAssembly rule plugins with memory and instruction limits (`plugins`).
-- Rule suggestions from a local model or the Claude API (`ai`, off by default), tried by replay and subject to approval. The `suggest` command and a panel page.
-- TCP observation with eBPF on Linux (`ebpf`).
-- A Helm chart (gateway and sidecar) and an Ingress and Gateway API controller (`kubernetes`).
+- TCP observation with eBPF on Linux (`ebpf`). The installed service needs `CAP_BPF` and `CAP_PERFMON` for it, and keeps running without it when they are missing.
+- A Helm chart (gateway and sidecar) and an Ingress and Gateway API controller (`kubernetes`). A stopped pod keeps serving while the cluster removes it (Kubernetes 1.30 or newer).
+- `tests/load.sh`, `tests/k8s/e2e.sh`, and `tests/k8s/external.sh` to measure delay and try Kubernetes.
 - The `cluster` command and a Cluster page in the panel.
 - OWASP CRS and ModSecurity rules through `rule_sets`, with paranoia level, score threshold, and a report of unsupported lines. An exception can target a single rule number, such as `crs:942100`.
 - GraphQL query limits, gRPC and WebSocket message inspection, and rejection of gRPC methods that are not in the descriptor.
 - API schema learning from successful requests, approval, and OpenAPI validation.
 - Signed virtual patch packages and threat address feeds through `feeds`. A patch never installs itself.
+- An "API protection" page, under Protection, that explains when it is needed, shows what was learned as a list, and leads from learning to blocking. The approved list can be read again through `GET /api/v1/apps/{name}/schema/approved`.
 - The `rule-set`, `feed`, and `schema` commands, with screens in the web panel and TUI.
 - HTTP proxy per domain.
 - Inspection of path, query, headers, cookies, and body (form, JSON, XML, multipart, gzip), with layered decoding and limits on size, depth, memory, and time.
@@ -58,6 +84,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - A block page per application: title, message, contact, logo, HTTP status, and your own HTML and JSON, with a preview in the panel.
 - A replay screen in the panel, with progress, cancel, sample requests, and a button to turn the rule on.
 - A home page with the state of every application, request and block counts, latency, things to do, and top attacks.
+- A country filter for events (panel, `--country`, and TUI). Countries on the map and in the statistics lead to their attacks, and a country can be blocked from there after its effect was shown.
+- New activity pages in the panel. Events are described in words and not by rule ID. False positives became one question for each group, with what the visitor sent. Exceptions show what gets through, until when, and how often it was needed. An event that matched in several places can now get an exception in the panel.
+- New application pages in the panel: a list with search, a wizard that explains each choice, and clearer settings with switches, tags, and units such as minutes and MB.
+- Extra rules for Symfony, CodeIgniter, plain PHP, Joomla, Drupal, Magento, Next.js, Node.js, Python, Ruby on Rails, Spring Boot, and ASP.NET. The wizard has a search for technologies instead of four types, choosing one is optional, and the application test suggests one when it recognizes the application. `app probe` shows it too.
+- A new home page in the panel: a world map of where requests and attacks come from, visitors, unique and attacking IPs, requests per second, the latest attacks, response status, popular pages, referring sites, browsers, and operating systems. The database moves to schema 6; a SQLite database is copied first.
 - Statistics per application from 1 hour to 90 days, with categories, countries, IPs, paths, and rule performance. They can be followed every second and downloaded as CSV or JSON. In the CLI: `rakitra-waf stats`.
 - Events can be searched by attack category.
 - Deleting an application also deletes the rules that exist only for it.
@@ -67,6 +98,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - `rakitra-waf login` and `logout`, and `--server` on every command. Programs use a token.
 - Prometheus metrics on their own address (`metrics`), with a token if needed: requests, blocks, matched rules, latency, upstreams, and certificates. Also through `rakitra-waf metrics show`.
 - Notifications to Telegram, Discord, and webhooks for block spikes, upstreams going down, certificates, and, if asked, every block, with a pause between messages. Recent notices also appear under the bell in the panel.
+- New protection pages in the panel: what every rule stops in one sentence, examples to start a rule from, which rules are ready to block and which may have matched real visitors, and the effect of a change in words. The arrow of selection lists has the same space as the text.
+- New server and settings pages in the panel. Each starts with its answer, such as when the newest backup was made. The security check (was "Doctor") puts the same problem of several applications together and leads to the setting. A configuration version shows what changed since the one before, token permissions are chosen in words, and the audit log reads as sentences and can be filtered by time.
+- Fixed: "+ Virtual patch" in the panel opened a rule that does not exist.
 - Events and audit log to a SIEM over syslog (RFC 5424) with TLS, TCP, or UDP, as JSON or CEF. They queue in memory while the syslog server is down.
 - Retention of events, recordings, and the audit log, sampling, disk limit, and extra masked names can be set from the panel, CLI, TUI, and API. Lowering a limit shows how much data will be deleted and needs approval.
 - Export of all matching events and audit entries as JSON Lines, streamed from the server and recorded in the audit log.
@@ -86,12 +120,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - Behavior detection (scanning and error spikes), a waiting room, and anti-replay.
 - An access gate in front of applications: shared password, OIDC, or LDAP.
 - Dynamic protection for HTML and JavaScript, off by default.
-- Limits, Bot, and Access tabs in the panel and TUI, and `app locks` and `app unlock` in the CLI.
+- Limits and logins, Bots, and Sign-in gate settings in the panel and TUI, and `app locks` and `app unlock` in the CLI.
 - Release gate: version 1.0.0 is refused while any business requirement item is unfinished.
 - Rust 1.100 as the minimum version.
 
 ### Fixed
 
+- The TUI ends normally when its window is closed. It crashed before.
+- The columns of `status`, `app list`, `events show`, `incident show`, `stats`, `metrics status`, `syslog status`, and `cluster status` are in line.
+- `completions`, `schema show`, and `rule-set check` no longer crash when only a part of their output is read, as with `| head`.
+- The backup list in the TUI shows the whole time zone, and the list of keys on Statistics, Rules has `r`.
+- Clearer messages: some were partly in Indonesian, a failed connection gave its reason twice, and `rule-set list` said nothing when there are none. The panel now translates a wrong IP, country, or network.
+- Answers of the AI Advisor about rules and applications lost what they were about at every restart, because two upgrades of the SQLite database ran again each time.
+- People who may read answers of the AI Advisor but not ask saw every task of "What should I do first?" as "Done".
+- On macOS, connections to other services, such as notifications and the AI Advisor, failed because the certificates of the system were not found.
+- The page of an event did not open when a rule matched the very beginning of a long value.
+- A request with quotes that do not belong together, such as `\"a"`, made masking fail. The events that waited to be stored at that moment were lost.
+- The message about an event told people with some applications that it exists in another one.
 - Attacks disguised with long numeric HTML entities (`&#000000060;`) are now recognized.
 - CRS rules inspect multipart bodies with `\n` line endings, entities, CDATA, and XML attributes, load three rules that were rejected before, and count repeated parameters.
 - GraphQL: cyclic fragments and queries in the URL of a POST request no longer get through.
@@ -101,4 +146,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - Nodes delete rule files that the controller no longer sends.
 - Statistics work on PostgreSQL.
 - GraphQL page sizes sent in variables count toward the complexity limit.
-- Cluster and AI suggestion screens in the TUI (Server menu).
+- A Servers screen in the TUI.
+- The TUI has the same menus, page names, and texts as the web panel, says on each page what it is for, and has its own API protection page. The number keys are now `1` to `6`; the old names still work in the command palette.

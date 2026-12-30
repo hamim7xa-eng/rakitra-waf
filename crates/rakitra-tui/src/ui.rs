@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use crossterm::event::{KeyCode, KeyEvent};
-use rakitra_client::text::{milliseconds, one_line, printable};
+use rakitra_client::text::{localize, milliseconds, one_line, printable};
 use rakitra_client::{Client, ClientError, Target};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
@@ -15,12 +15,18 @@ use tokio::sync::{Notify, oneshot};
 use tokio::task::AbortHandle;
 
 use crate::form::Input;
+use crate::screens::Place;
 use crate::theme::{Theme, Tone};
+use crate::words::Titles;
 
 pub type Keys = Vec<(&'static str, &'static str)>;
 
 pub trait Screen {
     fn title(&self) -> String;
+    /// What the screen is for, in a sentence or two under its title.
+    fn about(&self) -> &'static str {
+        ""
+    }
     /// The keys of this screen and what they do.
     fn keys(&self) -> Keys;
     /// Whether it is a window over the screen below.
@@ -56,8 +62,7 @@ pub enum Effect {
     Close,
     /// Closes the windows, and loads the screens again.
     Done,
-    /// One of the main screens, and its tab.
-    Go(usize, usize),
+    Go(Place),
     Edit {
         /// Ending of the file name, so that editors know the language.
         suffix: &'static str,
@@ -78,6 +83,8 @@ pub struct Cx {
     pub wake: Rc<Notify>,
     pub effects: Vec<Effect>,
     pub message: Option<(Tone, String)>,
+    /// What the rules are called.
+    pub titles: Titles,
 }
 
 impl Cx {
@@ -88,6 +95,25 @@ impl Cx {
             wake: Rc::default(),
             effects: Vec::new(),
             message: None,
+            titles: Titles::default(),
+        }
+    }
+
+    /// Without a server.
+    #[cfg(test)]
+    pub fn nowhere() -> Self {
+        let target = Target::Local("/does/not/exist.sock".into());
+        Self::new(target, Theme::without_colors())
+    }
+
+    /// Types into the screen that was opened last.
+    #[cfg(test)]
+    pub fn type_in(&mut self, codes: &[KeyCode]) {
+        let Some(Effect::Push(mut screen)) = self.effects.pop() else {
+            panic!("nothing was opened");
+        };
+        for code in codes {
+            screen.key((*code).into(), self);
         }
     }
 
@@ -100,7 +126,7 @@ impl Cx {
     }
 
     pub fn say(&mut self, tone: Tone, text: impl Into<String>) {
-        self.message = Some((tone, text.into()));
+        self.message = Some((tone, localize(&text.into())));
     }
 
     pub fn edit(
@@ -301,6 +327,11 @@ impl Text {
         }
     }
 
+    /// Other lines, at the same place.
+    pub fn replace(&mut self, lines: Vec<Line<'static>>) {
+        self.lines = lines;
+    }
+
     pub fn key(&mut self, key: KeyEvent) -> bool {
         self.top = match key.code {
             KeyCode::Up | KeyCode::Char('k') => self.top.saturating_sub(1),
@@ -349,9 +380,18 @@ pub struct List {
     page: usize,
     search: Input,
     searching: bool,
+    /// Keys do not belong to it, so no row is marked.
+    quiet: bool,
 }
 
 impl List {
+    pub fn quiet() -> Self {
+        Self {
+            quiet: true,
+            ..Self::default()
+        }
+    }
+
     /// The chosen row, counted without the search.
     pub fn selected(&self) -> Option<usize> {
         self.shown.get(self.state.selected()?).copied()
@@ -459,7 +499,7 @@ impl List {
             return;
         }
         let index = self.state.selected().unwrap_or(0).min(rows.len() - 1);
-        self.state.select(Some(index));
+        self.state.select((!self.quiet).then_some(index));
         let titled = columns.iter().any(|(title, _)| !title.is_empty());
         self.page = usize::from(area.height.saturating_sub(titled.into())).max(1);
         let rows = rows.into_iter().map(|row| {
@@ -497,6 +537,61 @@ pub fn window(frame: &mut Frame, area: Rect, theme: Theme, title: &str, size: (u
         width: inner.width.saturating_sub(2),
         ..inner
     }
+}
+
+/// Writes what a screen is for, and returns the space below it.
+pub fn intro(frame: &mut Frame, area: Rect, theme: Theme, text: &str) -> Rect {
+    /// A lower screen needs its lines for the content.
+    const LOW: u16 = 12;
+    if text.is_empty() || area.height < LOW {
+        return area;
+    }
+    let lines = wrap(
+        &[theme.span(text.to_owned(), Tone::Muted).into()],
+        area.width.min(110),
+    );
+    let [top, _, rest] = Layout::vertical([
+        Constraint::Length(u16::try_from(lines.len()).unwrap_or(1)),
+        Constraint::Length(1),
+        Constraint::Fill(1),
+    ])
+    .areas(area);
+    for (line, row) in lines.iter().zip(top.rows()) {
+        frame.render_widget(line, row);
+    }
+    rest
+}
+
+/// How something is, in one sentence, and what that means.
+pub fn verdict(
+    theme: Theme,
+    tone: Tone,
+    title: impl AsRef<str>,
+    text: impl AsRef<str>,
+) -> Vec<Line<'static>> {
+    let symbol = match tone {
+        Tone::Good => "✓",
+        Tone::Bad => "✕",
+        Tone::Attention => "⚠",
+        Tone::Note => "ℹ",
+        Tone::Plain | Tone::Muted | Tone::Brand => "○",
+    };
+    let title = theme.span(format!("{symbol} {}", clean(title.as_ref())), tone);
+    let mut all = vec![title.patch_style(ratatui::style::Modifier::BOLD).into()];
+    if !text.as_ref().is_empty() {
+        all.push(theme.span(clean(text.as_ref()), Tone::Muted).into());
+    }
+    all
+}
+
+/// Puts lines above something that takes the rest of the space, with an empty line between them.
+pub fn above(frame: &mut Frame, area: Rect, theme: Theme, lines: Vec<Line<'static>>) -> Rect {
+    let height = wrap(&lines, area.width).len() + 1;
+    let height = u16::try_from(height).unwrap_or(area.height);
+    let [top, rest] =
+        Layout::vertical([Constraint::Length(height), Constraint::Fill(1)]).areas(area);
+    Text::new(lines).draw(frame, top, theme);
+    rest
 }
 
 /// `─ To do ───`

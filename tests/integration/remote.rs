@@ -164,7 +164,7 @@ fn a_person_logs_in_with_a_code() {
     assert_eq!(changed["actor"], "ana@shop.test", "{changed}");
     assert_eq!(changed["interface"], "cli");
     let tty = visitor.terminal("tui --server");
-    tty.sees("● Online").sees("ana@shop.test(admin)");
+    tty.sees("● Online").sees("ana@shop.test (admin)");
     drop(tty);
 
     let output = visitor.run(&[], &["logout", &visitor.url]);
@@ -180,7 +180,7 @@ fn a_person_logs_in_with_a_code() {
         "wrong or already used code",
     );
     assert!(!tty.text().contains(PASSWORD));
-    tty.press(&format!("\u{15}{}\r", code(1)), "ana@shop.test(admin)");
+    tty.press(&format!("\u{15}{}\r", code(1)), "ana@shop.test (admin)");
     tty.press("2", "shop.test");
     // And again when the session is ended on the server.
     waf.ask(&["user", "reset", "ana@shop.test"]);
@@ -244,4 +244,44 @@ fn other_addresses_do_not_get_an_answer() {
     let idle = std::net::TcpStream::connect(address).unwrap();
     waf.stop();
     drop(idle);
+}
+
+#[test]
+fn one_command_opens_and_closes_the_panel() {
+    let [address] = free_addresses();
+    let waf = Waf::launch(|setup| {
+        format!(
+            "apps: [{{name: shop, domains: [shop.test], upstreams: ['{}'], mode: block}}]\n\
+             {TRAVERSAL_RULE}",
+            setup.upstream
+        )
+    });
+    assert!(eventually(|| waf
+        .cli(&["panel", "status"])
+        .status
+        .success()));
+    let listen = address.to_string();
+    let open = |more: &[&str]| {
+        let mut arguments = vec!["panel", "open", "waf.shop.test", "--listen", &listen];
+        arguments.extend(more);
+        waf.cli(&arguments)
+    };
+    let refused = open(&["--yes"]);
+    let error = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(error.contains("accept the terms"), "{error}");
+
+    let agreed = ["--accept-terms", "--allow", "127.0.0.1", "--yes"];
+    let done = open(&agreed);
+    assert!(done.status.success(), "{done:?}");
+    let yaml = std::fs::read_to_string(waf.config()).unwrap();
+    assert!(yaml.contains("waf.shop.test"), "{yaml}");
+    let status = waf.ask(&["panel", "status"]);
+    let url = format!("https://waf.shop.test:{}", address.port());
+    assert_eq!(status["urls"][0], url, "{status}");
+    assert_eq!(status["allow"][0], "127.0.0.1/32");
+    assert_eq!(status["acme"], true);
+
+    assert!(waf.cli(&["panel", "close", "--yes"]).status.success());
+    let status = String::from_utf8(waf.cli(&["panel", "status"]).stdout).unwrap();
+    assert!(status.starts_with("Closed"), "{status}");
 }

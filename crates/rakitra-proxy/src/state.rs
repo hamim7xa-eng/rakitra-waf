@@ -184,7 +184,7 @@ fn certificate(
     let Some(tls) = &app.tls else { return Ok(None) };
     let (Some(chain), Some(key)) = (&tls.certificate, &tls.key) else {
         let storage = snapshot.acme.as_ref().map(|acme| &acme.storage);
-        return Ok(storage.and_then(|storage| acme::load(storage, app)));
+        return Ok(storage.and_then(|storage| acme::load(storage, &app.name)));
     };
     let certificate = Certificate::from_files(chain, key)?;
     let mut warn =

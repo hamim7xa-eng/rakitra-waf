@@ -46,6 +46,12 @@ pub(crate) fn new_secret(prefix: &str) -> Result<(String, Hash), Refusal> {
     Ok((text, hash))
 }
 
+/// Names something without saying how many there are.
+pub(crate) fn new_id() -> Result<String, Refusal> {
+    let bytes = random::<16>()?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
 /// Codes of 80 bits, such as `k3md-...`.
 pub(super) fn recovery_codes() -> Result<Vec<String>, Refusal> {
     let code = |_| {

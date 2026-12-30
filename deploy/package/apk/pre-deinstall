@@ -1,0 +1,8 @@
+#!/bin/sh
+if [ -x /sbin/rc-service ]; then
+    /sbin/rc-service --quiet --ifstarted rakitra-waf stop
+    /sbin/rc-update --quiet delete rakitra-waf 2>/dev/null
+fi
+# Left behind by `rakitra-waf update`.
+rm -f /usr/bin/rakitra-waf.previous /usr/bin/rakitra-waf.refused
+exit 0

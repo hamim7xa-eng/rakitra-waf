@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "0.1.0-alpha.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.100"
 license = "AGPL-3.0-only"
@@ -25,8 +25,6 @@ rakitra-ebpf = { path = "crates/rakitra-ebpf" }
 rakitra-plugin = { path = "crates/rakitra-plugin" }
 rakitra-tui = { path = "crates/rakitra-tui" }
 
-# Official Claude client, for the rule suggestions (EZ-13). `native-tls` is the vendored OpenSSL.
-anthropic = { version = "0.5", default-features = false, features = ["native-tls", "rt-tokio"] }
 anyhow = "1"
 argon2 = "0.6"
 arc-swap = "1.9"
@@ -49,6 +47,9 @@ instant-acme = { version = "0.8.6", default-features = false, features = ["hyper
 ipnet = { version = "2", features = ["serde"] }
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
+# Time zones, for the times that people read. The list of zones is inside of the program, because
+# small containers have none.
+jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-zoneinfo", "tzdb-bundle-always"] }
 maxminddb = { version = "0.34", default-features = false }
 memchr = "2.8"
 openssl-probe = "0.2"
@@ -57,6 +58,8 @@ openssl = { version = "0.10", features = ["vendored"] }
 # 0.9.1 fixes a panic with Tokio 1.54+; do not go below it (BRD 11.1).
 prost = "0.14"
 pingora = { version = "0.9.1", default-features = false, features = ["proxy", "lb", "openssl"] }
+# Writes the PDF of an incident report.
+pdf-writer = "0.16"
 qrcode = { version = "0.15", default-features = false }
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 regex = "1.13"
@@ -64,6 +67,9 @@ rpassword = "8"
 rust-embed = { version = "8.14", features = ["include-exclude"] }
 semver = "1"
 sha2 = "0.11"
+# Puts the letters of Hindi together, and `subsetter` keeps only the letters that a report uses.
+harfrust = "0.16"
+subsetter = "0.2"
 # Only for the name of this computer.
 rustix = { version = "1.1", features = ["system"] }
 serde = { version = "1", features = ["derive"] }
@@ -101,8 +107,127 @@ expect_used = "deny"
 debug = "line-tables-only"
 
 [profile.release]
-lto = "thin"
-codegen-units = 4
+# Slower to build, but the program is smaller.
+lto = "fat"
+codegen-units = 1
 strip = "symbols"
 # The engine relies on unwinding to turn a panic into a rejected request.
 panic = "unwind"
+
+# Smaller instead of faster, for what does not inspect or forward requests.
+[profile.release.package.annotate-snippets]
+opt-level = "s"
+[profile.release.package.aya]
+opt-level = "s"
+[profile.release.package.aya-obj]
+opt-level = "s"
+[profile.release.package.brotli]
+opt-level = "s"
+[profile.release.package.clap]
+opt-level = "s"
+[profile.release.package.clap_builder]
+opt-level = "s"
+[profile.release.package.clap_complete]
+opt-level = "s"
+[profile.release.package.cranelift-assembler-x64]
+opt-level = "s"
+[profile.release.package.cranelift-bforest]
+opt-level = "s"
+[profile.release.package.cranelift-codegen]
+opt-level = "s"
+[profile.release.package.cranelift-entity]
+opt-level = "s"
+[profile.release.package.cranelift-frontend]
+opt-level = "s"
+[profile.release.package.cranelift-native]
+opt-level = "s"
+[profile.release.package.crossterm]
+opt-level = "s"
+[profile.release.package.gimli]
+opt-level = "s"
+[profile.release.package.globset]
+opt-level = "s"
+[profile.release.package.granit-parser]
+opt-level = "s"
+[profile.release.package.harfrust]
+opt-level = "s"
+[profile.release.package.icu_normalizer]
+opt-level = "s"
+[profile.release.package.icu_properties]
+opt-level = "s"
+[profile.release.package.instant-acme]
+opt-level = "s"
+[profile.release.package.jiff]
+opt-level = "s"
+[profile.release.package.kasuari]
+opt-level = "s"
+[profile.release.package.maxminddb]
+opt-level = "s"
+[profile.release.package.object]
+opt-level = "s"
+[profile.release.package.pdf-writer]
+opt-level = "s"
+[profile.release.package.petgraph]
+opt-level = "s"
+[profile.release.package.qrcode]
+opt-level = "s"
+[profile.release.package.rakitra-cli]
+opt-level = "s"
+[profile.release.package.rakitra-client]
+opt-level = "s"
+[profile.release.package.rakitra-cluster]
+opt-level = "s"
+[profile.release.package.rakitra-control]
+opt-level = "s"
+[profile.release.package.rakitra-tui]
+opt-level = "s"
+[profile.release.package.ratatui]
+opt-level = "s"
+[profile.release.package.ratatui-core]
+opt-level = "s"
+[profile.release.package.ratatui-crossterm]
+opt-level = "s"
+[profile.release.package.ratatui-widgets]
+opt-level = "s"
+[profile.release.package.rcgen]
+opt-level = "s"
+[profile.release.package.read-fonts]
+opt-level = "s"
+[profile.release.package.regalloc2]
+opt-level = "s"
+[profile.release.package.serde-saphyr]
+opt-level = "s"
+[profile.release.package.serde_yaml]
+opt-level = "s"
+[profile.release.package.skrifa]
+opt-level = "s"
+[profile.release.package.sqlx]
+opt-level = "s"
+[profile.release.package.sqlx-core]
+opt-level = "s"
+[profile.release.package.sqlx-postgres]
+opt-level = "s"
+[profile.release.package.sqlx-sqlite]
+opt-level = "s"
+[profile.release.package.subsetter]
+opt-level = "s"
+[profile.release.package.tonic]
+opt-level = "s"
+[profile.release.package.utoipa]
+opt-level = "s"
+[profile.release.package.wasmparser]
+opt-level = "s"
+[profile.release.package.wasmprinter]
+opt-level = "s"
+[profile.release.package.wasmtime]
+opt-level = "s"
+[profile.release.package.wasmtime-environ]
+opt-level = "s"
+[profile.release.package.wasmtime-internal-cranelift]
+opt-level = "s"
+[profile.release.package.wast]
+opt-level = "s"
+[profile.release.package.wat]
+opt-level = "s"
+[profile.release.package.write-fonts]
+opt-level = "s"

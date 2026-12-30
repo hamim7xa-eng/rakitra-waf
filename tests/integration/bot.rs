@@ -113,6 +113,26 @@ fn a_replayed_request_is_refused() {
     // Without a page to get a token from, the first one is never there.
     let token = "Cookie: rakitra_once=9999999999..00\r\n";
     assert!(waf.get("shop.test", "/", token).starts_with("HTTP/1.1 200"));
+
+    // Every HTML page brings a token, which works for one request.
+    let page = waf.get("shop.test", "/error", "");
+    let token = between(&page, "rakitra_once=", ";");
+    let pay = |token: &str| {
+        let request = format!(
+            "POST /bayar HTTP/1.1\r\nHost: shop.test\r\nCookie: rakitra_once={token}\r\n\
+             Content-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\
+             Connection: close\r\n\r\na=1"
+        );
+        exchange(connect(waf.proxy), request.as_bytes())
+    };
+    let forged = format!("9{token}");
+    assert!(pay(&forged).starts_with("HTTP/1.1 403"));
+    let paid = pay(token);
+    assert!(paid.starts_with("HTTP/1.1 200"), "{paid}");
+    assert!(pay(token).starts_with("HTTP/1.1 403"));
+    // The answer has a new one.
+    let next = between(&paid, "rakitra_once=", ";");
+    assert!(pay(next).starts_with("HTTP/1.1 200"));
 }
 
 #[test]

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //! Configuration file format, validation and compilation into engine policies.
 
+mod advisor;
 mod api;
+mod authorities;
 mod block_page;
 mod bot;
 mod compare;
@@ -13,14 +15,17 @@ mod edit;
 mod integrations;
 mod profile;
 mod standard;
+mod technology;
 mod trial;
 mod upstream;
 mod validate;
 
+pub use advisor::{AdvisorConfig, AdvisorProvider, ChatConfig, ChatMode};
 pub use api::{
     ApiConfig, FeedsConfig, GraphQlConfig, GrpcConfig, PatchFeedConfig, RuleSetConfig,
     SchemaConfig, ThreatFeedConfig, WebSocketConfig,
 };
+pub use authorities::system_authorities;
 pub use block_page::{BlockPageConfig, fill};
 pub use bot::{
     AntiReplayConfig, BehaviorConfig, BotAction, CaptchaConfig, CaptchaProvider, ChallengeConfig,
@@ -38,8 +43,8 @@ pub use config::{
 pub use custom::{ConditionConfig, parse_network};
 pub use day::Day;
 pub use edit::{
-    app_text, edit_acme, edit_app, edit_backup, edit_data, edit_geoip, edit_integrations,
-    edit_rule, rule_text,
+    app_text, edit_acme, edit_advisor, edit_app, edit_backup, edit_data, edit_geoip,
+    edit_integrations, edit_remote, edit_rule, rule_text,
 };
 pub use integrations::{
     AddressConfig, Integrations, MetricsConfig, NotificationsConfig, SyslogConfig, SyslogFormat,
@@ -48,9 +53,9 @@ pub use integrations::{
 pub use profile::Profile;
 pub use rakitra_seclang::Note as RuleNote;
 pub use standard::{
-    AiConfig, AiProvider, ClusterConfig, ClusterRole, EbpfConfig, KubernetesConfig, PluginConfig,
-    SharedConfig,
+    ClusterConfig, ClusterRole, EbpfConfig, KubernetesConfig, PluginConfig, SharedConfig,
 };
+pub use technology::{TECHNOLOGIES, Technology};
 pub use trial::{RuleSyntax, Trial};
 pub use upstream::UpstreamAddress;
 

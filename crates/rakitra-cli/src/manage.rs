@@ -13,7 +13,9 @@ use rakitra_client::{
     Judgement, NewException, Plan, ReplayRequest, Rollback, VersionDetail,
 };
 
-pub(crate) use rakitra_client::text::{date, describe_replay, hits, hours, one_line, printable};
+pub(crate) use rakitra_client::text::{
+    date, describe_replay, hits, hours, localize, one_line, printable,
+};
 
 use crate::{Server, ask, print, run};
 
@@ -73,8 +75,14 @@ pub struct Filter {
     /// Client IP address
     #[arg(long)]
     client: Option<String>,
+    /// Country of the client, two letters, e.g. ID
+    #[arg(long)]
+    country: Option<String>,
     #[arg(long)]
     action: Option<ActionName>,
+    /// Only events of this incident, e.g. INC-7F3A-91C2-04BD
+    #[arg(long)]
+    incident: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -90,6 +98,8 @@ impl Filter {
             rule: self.rule.clone(),
             category: self.category.clone(),
             client: self.client.clone(),
+            country: self.country.clone(),
+            incident: self.incident.clone(),
             action: self.action.map(|action| {
                 match action {
                     ActionName::Blocked => "blocked",
@@ -296,7 +306,7 @@ pub(crate) fn saved(server: &Server, path: &Path, written: Result<u64>, what: &s
     let to_file = path != Path::new("-");
     match written {
         Ok(count) if to_file => print(server, &serde_json::json!({ "written": count }), |out| {
-            writeln!(out, "✓ {count} {what} written to {}", path.display())
+            writeln!(out, "✓ {what} written: {count}, to {}", path.display())
         }),
         Ok(_) => Ok(()),
         Err(error) => {
@@ -350,7 +360,7 @@ pub fn events(command: &EventsCommand) -> Result<bool> {
                 let take = |bytes: &[u8]| file.write_all(bytes);
                 client.export_events(&query, take).await
             });
-            saved(server, output, written, "event")?;
+            saved(server, output, written, "Events")?;
         }
         EventsCommand::Tail { filter, server } => run(server, async |client| {
             tail(server, &client, filter.query()).await
@@ -415,12 +425,17 @@ fn explain(out: &mut dyn Write, detail: &EventDetail) -> io::Result<()> {
     let network = event.asn.map(|asn| format!("  AS{asn}"));
     writeln!(
         out,
-        "Client    {}{}{}",
+        "Client       {}{}{}",
         event.client.as_deref().unwrap_or("-"),
         country.unwrap_or_default(),
         network.unwrap_or_default()
     )?;
-    writeln!(out, "Request   {} {}", event.method, one_line(&event.path))?;
+    writeln!(
+        out,
+        "Request      {} {}",
+        event.method,
+        one_line(&event.path)
+    )?;
     writeln!(
         out,
         "Score        {} of a limit of {}",
@@ -507,7 +522,9 @@ pub fn false_positives(command: &FalsePositiveCommand) -> Result<bool> {
         verdict: verdict.into(),
     };
     let done = ask(server, async |client| client.judge(id, &judgement).await)?;
-    print(server, &done, |out| writeln!(out, "{}", done.message))?;
+    print(server, &done, |out| {
+        writeln!(out, "{}", localize(&done.message))
+    })?;
     Ok(true)
 }
 
@@ -543,7 +560,9 @@ pub fn exceptions(command: &ExceptionCommand) -> Result<bool> {
             (done, server)
         }
     };
-    print(server, &done, |out| writeln!(out, "{}", done.message))?;
+    print(server, &done, |out| {
+        writeln!(out, "{}", localize(&done.message))
+    })?;
     Ok(true)
 }
 
@@ -888,7 +907,7 @@ fn describe_finding(out: &mut dyn Write, finding: &Finding) -> io::Result<()> {
         ("Fix", &finding.fix),
     ];
     for (name, text) in parts.into_iter().filter(|(_, text)| !text.is_empty()) {
-        writeln!(out, "    {name:<9}  {}", one_line(text))?;
+        writeln!(out, "    {name:<9}  {}", localize(&one_line(text)))?;
     }
     Ok(())
 }

@@ -7,7 +7,7 @@
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
-    "version": "0.1.0-alpha.0"
+    "version": "1.0.0"
   },
   "paths": {
     "/api/v1/access": {
@@ -99,6 +99,721 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AccessPlan"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor": {
+      "get": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Whether the AI Advisor can be asked, how it is set up, and which companies there are.",
+        "operationId": "state",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvisorState"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "operationId": "set_state",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvisorChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/answers/{id}": {
+      "get": {
+        "tags": [
+          "advisor"
+        ],
+        "operationId": "answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Advice"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/answers/{id}/feedback": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Whether an answer helped. This stays on the server.",
+        "operationId": "rate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdviceFeedback"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/answers/{id}/stop": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Ends a question that the caller asked. Nothing more is sent.",
+        "operationId": "stop",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Advice"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/ask": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Asks the AI Advisor. The answer comes later, see `/api/v1/advisor/answers/{id}`.",
+        "operationId": "ask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Advice"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/chat-preview": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "What would be sent of a message to the AI chat, masked. Sends nothing.",
+        "operationId": "preview_chat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatPreview"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/chats": {
+      "get": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Conversations of the caller with the AI chat, the newest first. Nobody can see those of others.",
+        "operationId": "chats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChatSummary"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Starts a conversation. The answer comes later, see `/api/v1/advisor/chats/{id}`.",
+        "operationId": "start_chat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chat"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/chats/{id}": {
+      "get": {
+        "tags": [
+          "advisor"
+        ],
+        "operationId": "read_chat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chat"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Sends the next message of a conversation. All of it is sent again, masked.",
+        "operationId": "continue_chat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chat"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/chats/{id}/delete": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Deletes a conversation of the caller from this server. The company may keep what it received.",
+        "operationId": "delete_chat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/chats/{id}/stop": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Ends the answer to the last message. Nothing more is sent.",
+        "operationId": "stop_chat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chat"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/events/{id}": {
+      "get": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "The last answer about an event that the caller may read.",
+        "operationId": "about",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Advice"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/facts": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "What the AI Advisor would send about a question, masked. Sends nothing.",
+        "operationId": "facts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Facts"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/next": {
+      "get": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "The last answer to \"What should I do first?\", for someone with the rights of the caller.",
+        "operationId": "next",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Advice"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/ready": {
+      "get": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "The last answer to \"Can this rule start to block?\", for someone with the rights of the caller.",
+        "operationId": "ready",
+        "parameters": [
+          {
+            "name": "rule",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "app",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Advice"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisor/test": {
+      "post": {
+        "tags": [
+          "advisor"
+        ],
+        "summary": "Sends a fixed sentence with these settings, and no data. Saves nothing.",
+        "operationId": "test",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvisorChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
                 }
               }
             }
@@ -610,6 +1325,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SchemaFile"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{name}/schema/approved": {
+      "get": {
+        "tags": [
+          "api"
+        ],
+        "summary": "The OpenAPI document that requests are compared with, in `api.schema.file`.",
+        "operationId": "approved_schema",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
                 }
               }
             }
@@ -1673,7 +2427,24 @@
             }
           },
           {
+            "name": "country",
+            "in": "query",
+            "description": "Two letters.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "incident",
             "in": "query",
             "required": false,
             "schema": {
@@ -2214,6 +2985,153 @@
         }
       }
     },
+    "/api/v1/incidents/search": {
+      "post": {
+        "tags": [
+          "incidents_api"
+        ],
+        "summary": "Attack chains, the most serious first.",
+        "operationId": "incidents",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Incident"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{id}": {
+      "get": {
+        "tags": [
+          "incidents_api"
+        ],
+        "summary": "What happened in an attack chain, step by step.",
+        "operationId": "incident",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentDetail"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{id}/report": {
+      "get": {
+        "tags": [
+          "incidents_api"
+        ],
+        "summary": "A report for people who do not use Rakitra WAF.",
+        "operationId": "report",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "`pdf`, `html`, or `md`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "description": "Times are written for this time zone, such as `Asia/Jakarta` or `+07:00`. UTC when absent.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "`en`, `id`, `zh`, `ru`, or `hi`. English when absent.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integrations": {
       "get": {
         "tags": [
@@ -2423,6 +3341,70 @@
                   "items": {
                     "$ref": "#/components/schemas/Readiness"
                   }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/remote-access": {
+      "get": {
+        "tags": [
+          "integrations_api"
+        ],
+        "summary": "How the panel can be opened from other computers. `null` when it is closed.",
+        "operationId": "remote_access",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RemoteAccess"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "integrations_api"
+        ],
+        "summary": "Works after the service restarts.",
+        "operationId": "set_remote_access",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
                 }
               }
             }
@@ -2899,6 +3881,74 @@
         }
       }
     },
+    "/api/v1/statistics/audience": {
+      "get": {
+        "tags": [
+          "live"
+        ],
+        "summary": "Who visits, from where, and what they open.",
+        "operationId": "audience",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "description": "24 when nothing is chosen.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Audience"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/statistics/live": {
       "get": {
         "tags": [
@@ -2925,151 +3975,6 @@
                   "items": {
                     "$ref": "#/components/schemas/Pulse"
                   }
-                }
-              }
-            }
-          },
-          "4XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/suggestions": {
-      "get": {
-        "tags": [
-          "api"
-        ],
-        "operationId": "suggestions",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Suggestions"
-                }
-              }
-            }
-          },
-          "4XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "api"
-        ],
-        "summary": "Asks the model for rules and tries them on recorded requests. Nothing is applied.",
-        "operationId": "suggest",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SuggestionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Suggestions"
-                }
-              }
-            }
-          },
-          "4XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/suggestions/{id}/approve": {
-      "post": {
-        "tags": [
-          "api"
-        ],
-        "operationId": "approve_suggestion",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 0
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Plan"
-                }
-              }
-            }
-          },
-          "4XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/suggestions/{id}/remove": {
-      "post": {
-        "tags": [
-          "api"
-        ],
-        "operationId": "remove_suggestion",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 0
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Suggestions"
                 }
               }
             }
@@ -3940,6 +4845,429 @@
           }
         }
       },
+      "Advice": {
+        "type": "object",
+        "description": "A question to the Advisor, and the answer when there is one.",
+        "required": [
+          "id",
+          "state",
+          "question",
+          "time",
+          "person",
+          "provider",
+          "model",
+          "tested",
+          "looked",
+          "facts",
+          "names"
+        ],
+        "properties": {
+          "answer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdviceAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What went wrong and what to do, when it failed."
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ID of the event it is about, for the question `event`."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "description": "What was sent, masked."
+          },
+          "helped": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether it helped, if someone said so."
+          },
+          "id": {
+            "type": "string"
+          },
+          "looked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the model looked at so far."
+          },
+          "model": {
+            "type": "string"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnownAs"
+            },
+            "description": "Who is who. Never sent."
+          },
+          "person": {
+            "type": "string",
+            "description": "Who asked."
+          },
+          "provider": {
+            "type": "string",
+            "description": "The name of the company. Empty when there was nothing to ask, so that nothing was sent."
+          },
+          "question": {
+            "type": "string",
+            "description": "`event`, `next` or `ready`."
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The rule or the application it is about, for the question `ready`."
+          },
+          "state": {
+            "type": "string",
+            "description": "`thinking`, `done`, `failed` or `stopped`."
+          },
+          "tested": {
+            "type": "boolean",
+            "description": "Whether this model passed the tests of the plan."
+          },
+          "time": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdviceAnswer": {
+        "type": "object",
+        "required": [
+          "verdict",
+          "summary",
+          "reasons",
+          "steps"
+        ],
+        "properties": {
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Written by Rakitra WAF, for example why a step is not offered."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdviceReason"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdviceStep"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "description": "About an event: `attack`, `visitor` or `unsure`. About a rule: `ready`, `wait` or `unsure`.\nEmpty for the question `next`."
+          }
+        }
+      },
+      "AdviceFeedback": {
+        "type": "object",
+        "required": [
+          "helped"
+        ],
+        "properties": {
+          "helped": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AdviceReason": {
+        "type": "object",
+        "required": [
+          "text",
+          "facts"
+        ],
+        "properties": {
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "The numbers of the facts it is based on."
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "AdviceStep": {
+        "type": "object",
+        "required": [
+          "step",
+          "why"
+        ],
+        "properties": {
+          "step": {
+            "type": "string",
+            "description": "About an event: `let_through`, `mark_attack`, `block_ip`, `open_setting`, `ask_visitor` or\n`do_nothing`. What to do first: `open_finding`, `open_app`, `open_mistakes` or\n`open_readiness`. About a rule: `start_block`, `check_mistakes`, `try_replay` or\n`keep_recording`."
+          },
+          "task": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdviceTask",
+                "description": "What to do, for the question `next`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Written by Rakitra WAF from its own data, not by the model."
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      },
+      "AdviceTask": {
+        "type": "object",
+        "description": "Something that can be done. Rakitra WAF makes it from its own data, and a model only chooses.",
+        "required": [
+          "title",
+          "apps",
+          "facts",
+          "done"
+        ],
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The applications it is about. None when it is about the whole server."
+          },
+          "done": {
+            "type": "boolean",
+            "description": "Whether it was done since the answer was given."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "The numbers of the facts that `why` is based on."
+          },
+          "finding": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title in the security check, for `open_finding`."
+          },
+          "title": {
+            "type": "string",
+            "description": "For example `Turn on HTTPS for shop`."
+          }
+        }
+      },
+      "AdvisorChange": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "provider",
+          "model",
+          "questions_per_day",
+          "viewers_may_ask",
+          "send_marked_values"
+        ],
+        "properties": {
+          "accept_loosening": {
+            "type": "boolean",
+            "description": "Agrees that data goes to this company."
+          },
+          "chat": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChatChange",
+                "description": "The AI chat. It stays as it is when this is absent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Only show what would change."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The API key, or the JSON file of a service account. The present one stays when it is\nabsent, but not for another provider."
+          },
+          "model": {
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "$ref": "#/components/schemas/AdvisorProvider"
+          },
+          "questions_per_day": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "send_marked_values": {
+            "type": "boolean"
+          },
+          "viewers_may_ask": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AdvisorProvider": {
+        "type": "string",
+        "description": "Companies that offer their own models. Routers and resellers are left out on purpose.",
+        "enum": [
+          "openai",
+          "anthropic",
+          "google_vertex",
+          "deepseek"
+        ]
+      },
+      "AdvisorState": {
+        "type": "object",
+        "description": "Whether the Advisor can be asked, and how it is set up. Never contains the API key.",
+        "required": [
+          "enabled",
+          "may_ask",
+          "model",
+          "key",
+          "questions_per_day",
+          "questions_left",
+          "viewers_may_ask",
+          "send_marked_values",
+          "chat",
+          "providers"
+        ],
+        "properties": {
+          "chat": {
+            "$ref": "#/components/schemas/ChatState"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "boolean",
+            "description": "Whether there is an API key that can be read."
+          },
+          "may_ask": {
+            "type": "boolean",
+            "description": "Whether the person who asks this may ask the Advisor."
+          },
+          "model": {
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for Google Cloud, and only shown to people who may read the configuration."
+          },
+          "provider": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdvisorProvider"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderInfo"
+            },
+            "description": "Everyone who can be chosen."
+          },
+          "questions_left": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Until midnight, UTC.",
+            "minimum": 0
+          },
+          "questions_per_day": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "send_marked_values": {
+            "type": "boolean"
+          },
+          "viewers_may_ask": {
+            "type": "boolean"
+          }
+        }
+      },
       "Alert": {
         "type": "object",
         "description": "Something that people should know about. Kept in memory only.",
@@ -4237,9 +5565,9 @@
             "$ref": "#/components/schemas/AppSecrets",
             "description": "Passwords and secrets of the gate and the CAPTCHA. They are stored apart from the\nconfiguration, or only as a hash.",
             "default": {
+              "captcha_secret": null,
               "gate_password": null,
-              "gate_secret": null,
-              "captcha_secret": null
+              "gate_secret": null
             }
           },
           "settings": {
@@ -4479,6 +5807,7 @@
         "description": "What can be chosen for a new application.",
         "required": [
           "profiles",
+          "technologies",
           "http",
           "https",
           "acme"
@@ -4501,6 +5830,13 @@
             "items": {
               "$ref": "#/components/schemas/ProfileInfo"
             }
+          },
+          "technologies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TechnologyInfo"
+            },
+            "description": "Names that people know, each with the profile that fits."
           }
         }
       },
@@ -4593,6 +5929,129 @@
           "requests": {
             "type": "integer",
             "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "AskRequest": {
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "again": {
+            "type": "boolean",
+            "description": "Ask a model, also when there is an answer about the same facts."
+          },
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An application where no rule blocks, for the question `ready` in place of `rule`."
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ID of the event, for the question `event`."
+          },
+          "question": {
+            "type": "string",
+            "description": "`event`: was this a real visitor? `next`: what should I do first? `ready`: can this rule\nstart to block?"
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ID of a rule that only records, for the question `ready`."
+          }
+        }
+      },
+      "Audience": {
+        "type": "object",
+        "description": "Who visited and what they opened, exact to an hour.",
+        "required": [
+          "since",
+          "country_database",
+          "addresses",
+          "visitors",
+          "attackers",
+          "countries",
+          "statuses",
+          "browsers",
+          "systems",
+          "referrers",
+          "pages"
+        ],
+        "properties": {
+          "addresses": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Different IP addresses. An estimate, exact to about 3 percent.",
+            "minimum": 0
+          },
+          "attackers": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Different addresses that a rule was triggered by.",
+            "minimum": 0
+          },
+          "browsers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Counted"
+            }
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Counted"
+            },
+            "description": "All of them. The name is empty for addresses that are not in the database."
+          },
+          "country_database": {
+            "type": "boolean",
+            "description": "Whether a database for countries is installed. Without one, no request has a country."
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PopularPage"
+            },
+            "description": "Answered with success. Without images, scripts and styles."
+          },
+          "referrers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Counted"
+            },
+            "description": "Other sites that led here."
+          },
+          "since": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Counted"
+            },
+            "description": "Status codes of the answers."
+          },
+          "systems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Counted"
+            },
+            "description": "Operating systems."
+          },
+          "visitors": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Different combinations of address and browser. An estimate, like `addresses`.",
             "minimum": 0
           }
         }
@@ -5167,6 +6626,348 @@
           }
         }
       },
+      "Chat": {
+        "type": "object",
+        "description": "A conversation. It belongs to one person.",
+        "required": [
+          "id",
+          "title",
+          "state",
+          "started",
+          "ends",
+          "room",
+          "messages",
+          "names"
+        ],
+        "properties": {
+          "ends": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it can no longer be continued."
+          },
+          "id": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "description": "The oldest first."
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnownAs"
+            },
+            "description": "Who is who in the facts. Never sent."
+          },
+          "room": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Messages that still fit.",
+            "minimum": 0
+          },
+          "started": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "type": "string",
+            "description": "`open`, `full` or `ended`."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ChatChange": {
+        "type": "object",
+        "required": [
+          "mode",
+          "messages_per_day",
+          "messages_per_person",
+          "keep_days"
+        ],
+        "properties": {
+          "keep_days": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "messages_per_day": {
+            "type": "integer",
+            "format": "int32",
+            "description": "For everyone together.",
+            "minimum": 0
+          },
+          "messages_per_person": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ChatMode"
+          }
+        }
+      },
+      "ChatMessage": {
+        "type": "object",
+        "description": "What a person wrote, and the answer.",
+        "required": [
+          "number",
+          "time",
+          "text",
+          "sent",
+          "state",
+          "looked",
+          "facts",
+          "answer",
+          "provider",
+          "model",
+          "tested"
+        ],
+        "properties": {
+          "answer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatPart"
+            }
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What went wrong and what to do, when it failed."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "description": "What was sent for this message, masked. The numbers go on during a conversation."
+          },
+          "looked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the model looked at for this message."
+          },
+          "model": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Counted from 1.",
+            "minimum": 0
+          },
+          "provider": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "string",
+            "description": "The same as it was sent. For people who may only see some applications, it does not show which\nwords are names of something else, but those were replaced too."
+          },
+          "state": {
+            "type": "string",
+            "description": "`thinking`, `done`, `failed` or `stopped`."
+          },
+          "tested": {
+            "type": "boolean",
+            "description": "Whether this model passed the tests of the plan."
+          },
+          "text": {
+            "type": "string",
+            "description": "What the person wrote. Passwords and the like were not stored."
+          },
+          "time": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ChatMode": {
+        "type": "string",
+        "description": "What the AI chat may do. It is a choice of its own, also when the Advisor is on.",
+        "enum": [
+          "off",
+          "look"
+        ]
+      },
+      "ChatPart": {
+        "type": "object",
+        "description": "A part of an answer. Always plain text, without links.",
+        "required": [
+          "kind",
+          "text",
+          "facts"
+        ],
+        "properties": {
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "The numbers of the facts it is based on."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`found`: facts show it. `guess`: the model suspects it. `general`: what is true everywhere,\nnot only on this server. `advice`: what a person could do."
+          },
+          "text": {
+            "type": "string"
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Numbers in the text that are not in those facts. The model may have counted them itself."
+          }
+        }
+      },
+      "ChatPreview": {
+        "type": "object",
+        "description": "What would be sent of a message. Nothing was sent.",
+        "required": [
+          "sent",
+          "names"
+        ],
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnownAs"
+            },
+            "description": "Who is who. Never sent."
+          },
+          "sent": {
+            "type": "string"
+          }
+        }
+      },
+      "ChatPreviewRequest": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "chat": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The conversation that the message would be a part of."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChatRequest": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "At most 2,000 characters."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChatState": {
+        "type": "object",
+        "description": "Whether someone can chat, and what the limits are.",
+        "required": [
+          "on",
+          "mode",
+          "may_chat",
+          "messages_per_day",
+          "messages_per_person",
+          "messages_left",
+          "keep_days"
+        ],
+        "properties": {
+          "keep_days": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "may_chat": {
+            "type": "boolean",
+            "description": "Whether the person who asks this may chat."
+          },
+          "messages_left": {
+            "type": "integer",
+            "format": "int32",
+            "description": "For the person who asks this, until midnight, UTC.",
+            "minimum": 0
+          },
+          "messages_per_day": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "messages_per_person": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ChatMode"
+          },
+          "on": {
+            "type": "boolean",
+            "description": "Whether it works: it is turned on, and so is the Advisor."
+          }
+        }
+      },
+      "ChatSummary": {
+        "type": "object",
+        "description": "A conversation in a list.",
+        "required": [
+          "id",
+          "title",
+          "state",
+          "started",
+          "last",
+          "messages"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "last": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "started": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "type": "string",
+            "description": "`open`; `full` after the last message that fits; `ended` after 24 hours; or `locked` when it\nused something that this person may no longer see."
+          },
+          "title": {
+            "type": "string",
+            "description": "The beginning of the first message. Empty when it is locked."
+          }
+        }
+      },
       "ClientIpConfig": {
         "type": "object",
         "properties": {
@@ -5378,6 +7179,29 @@
           },
           "token": {
             "type": "string"
+          }
+        }
+      },
+      "Counted": {
+        "type": "object",
+        "required": [
+          "name",
+          "requests",
+          "blocked"
+        ],
+        "properties": {
+          "blocked": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -5722,6 +7546,13 @@
             "description": "The id visitors see.",
             "example": "RKT-7F3A-91C2"
           },
+          "incident": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The attack chain it belongs to. Absent for a moment after it happened."
+          },
           "method": {
             "type": "string"
           },
@@ -5834,6 +7665,22 @@
               "string",
               "null"
             ],
+            "default": null
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Two letters, for example `ID`.",
+            "default": null
+          },
+          "incident": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only events of this incident.",
             "default": null
           },
           "limit": {
@@ -5982,6 +7829,88 @@
             "format": "int32",
             "description": "Counted from now.",
             "minimum": 0
+          }
+        }
+      },
+      "Fact": {
+        "type": "object",
+        "required": [
+          "number",
+          "about",
+          "lines"
+        ],
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "An answer points to its facts with this.",
+            "minimum": 0
+          }
+        }
+      },
+      "Facts": {
+        "type": "object",
+        "description": "What a language model would get to see about a question. Everything sensitive is masked.",
+        "required": [
+          "facts",
+          "names"
+        ],
+        "properties": {
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            }
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnownAs"
+            },
+            "description": "Who is who. Only for the person who asks, never for a model."
+          }
+        }
+      },
+      "FactsRequest": {
+        "type": "object",
+        "description": "What the AI Advisor is asked.",
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An application where no rule blocks, for the question `ready` in place of `rule`."
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ID of the event, for the question `event`."
+          },
+          "question": {
+            "type": "string",
+            "description": "`event`: was this a real visitor? `next`: what should I do first? `ready`: can this rule\nstart to block?"
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ID of a rule that only records, for the question `ready`."
           }
         }
       },
@@ -6322,7 +8251,7 @@
         "properties": {
           "apps": {
             "type": "integer",
-            "description": "Number of configured applications.",
+            "description": "Number of applications that the caller may see. 0 without signing in.",
             "minimum": 0
           },
           "status": {
@@ -6390,9 +8319,17 @@
         "description": "Who is using the API, and what they may do.",
         "required": [
           "name",
-          "scopes"
+          "scopes",
+          "apps"
         ],
         "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The only applications they may use. All when empty."
+          },
           "name": {
             "type": "string",
             "description": "Email address, or a description when it is not a person with an account."
@@ -6419,6 +8356,259 @@
               "type": "string"
             },
             "description": "For example `events:read`."
+          }
+        }
+      },
+      "Incident": {
+        "type": "object",
+        "description": "Suspicious requests of one visitor with short pauses between them. Only what the caller may see\nis counted.",
+        "required": [
+          "id",
+          "client",
+          "first",
+          "last",
+          "level",
+          "events",
+          "not_blocked",
+          "stages",
+          "apps"
+        ],
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "asn": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "client": {
+            "type": "string",
+            "description": "IP address, or the `/64` network of an IPv6 address."
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "events": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "first": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "example": "INC-7F3A-91C2-04BD"
+          },
+          "last": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "level": {
+            "type": "string",
+            "description": "`critical`, `high`, `medium`, or `low`."
+          },
+          "not_blocked": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Events that were only recorded. That does not mean that the attack worked.",
+            "minimum": 0
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidentStage"
+            },
+            "description": "In the order of [`STAGES`]. Only those that were seen."
+          }
+        }
+      },
+      "IncidentDetail": {
+        "type": "object",
+        "required": [
+          "incident",
+          "steps",
+          "left_out"
+        ],
+        "properties": {
+          "incident": {
+            "$ref": "#/components/schemas/Incident"
+          },
+          "left_out": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Events that are not in `steps`, because there are too many or they were deleted already.",
+            "minimum": 0
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidentStep"
+            },
+            "description": "The oldest first."
+          }
+        }
+      },
+      "IncidentQuery": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "client": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IP address of the visitor.",
+            "default": null
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only this level and what is more serious: `critical`, `high`, `medium`, or `low`.",
+            "default": null
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null,
+            "minimum": 0
+          },
+          "since_hours": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "7 days when absent.",
+            "default": null,
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "IncidentStage": {
+        "type": "object",
+        "required": [
+          "stage",
+          "first",
+          "last",
+          "events",
+          "not_blocked"
+        ],
+        "properties": {
+          "events": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "first": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "not_blocked": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "stage": {
+            "type": "string",
+            "description": "`probe`, `sign_in`, `exploit`, `plant`, `leak`, or `other`."
+          }
+        }
+      },
+      "IncidentStep": {
+        "type": "object",
+        "description": "Events after each other that found the same thing.",
+        "required": [
+          "stage",
+          "first",
+          "last",
+          "app",
+          "title",
+          "action",
+          "events",
+          "method",
+          "path",
+          "pages",
+          "event"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`blocked` or `flagged`."
+          },
+          "app": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string",
+            "description": "Id of the first event."
+          },
+          "events": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "first": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "method": {
+            "type": "string",
+            "description": "Method and path of the first one."
+          },
+          "pages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many different pages were asked for.",
+            "minimum": 0
+          },
+          "path": {
+            "type": "string"
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Absent when the inspection failed."
+          },
+          "stage": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "What was found, in words."
           }
         }
       },
@@ -6535,6 +8725,23 @@
           "verdict": {
             "type": "string",
             "description": "`attack`, or `mistake` when a visitor reported it."
+          }
+        }
+      },
+      "KnownAs": {
+        "type": "object",
+        "description": "The real name of something that is masked.",
+        "required": [
+          "alias",
+          "name"
+        ],
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "For example `visitor 1`."
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -6834,6 +9041,22 @@
           "block"
         ]
       },
+      "ModelInfo": {
+        "type": "object",
+        "required": [
+          "id",
+          "tested"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tested": {
+            "type": "boolean",
+            "description": "Whether it passed the tests of the plan."
+          }
+        }
+      },
       "NewException": {
         "type": "object",
         "description": "Empty fields are taken from the event.",
@@ -6909,6 +9132,14 @@
         "type": "object",
         "description": "Leave email and name empty for the very first account.",
         "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The only applications they may use. All when empty, and always for an admin.",
+            "default": []
+          },
           "email": {
             "type": [
               "string",
@@ -7304,6 +9535,28 @@
           }
         }
       },
+      "PopularPage": {
+        "type": "object",
+        "required": [
+          "app",
+          "path",
+          "requests"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Ends with `*` when the rest differs between requests."
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "PreviewForm": {
         "type": "object",
         "description": "A form, because its answer is shown in a frame.",
@@ -7322,6 +9575,18 @@
         "enum": [
           "wordpress",
           "laravel",
+          "symfony",
+          "codeigniter",
+          "php",
+          "joomla",
+          "drupal",
+          "magento",
+          "nextjs",
+          "node",
+          "python",
+          "rails",
+          "spring",
+          "aspnet",
           "api",
           "general"
         ]
@@ -7346,6 +9611,65 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "ProviderInfo": {
+        "type": "object",
+        "description": "What an administrator should know before data goes to a company.",
+        "required": [
+          "id",
+          "name",
+          "host",
+          "models",
+          "training",
+          "kept",
+          "place",
+          "source",
+          "read_on"
+        ],
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Where the data goes. `REGION` stands for the region that was chosen at Google Cloud."
+          },
+          "id": {
+            "$ref": "#/components/schemas/AdvisorProvider"
+          },
+          "kept": {
+            "type": "string"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelInfo"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "place": {
+            "type": "string",
+            "description": "Where it is stored."
+          },
+          "read_on": {
+            "type": "string",
+            "description": "When that was read."
+          },
+          "source": {
+            "type": "string",
+            "description": "The page of the provider that says so."
+          },
+          "training": {
+            "type": "string",
+            "description": "Whether it uses what it receives to train models, by its own terms."
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Something that is worse than elsewhere."
           }
         }
       },
@@ -7595,6 +9919,115 @@
               "type": "string"
             },
             "description": "Problems that did not prevent the new configuration from being used."
+          }
+        }
+      },
+      "RemoteAccess": {
+        "type": "object",
+        "description": "The panel, for other computers.",
+        "required": [
+          "listen",
+          "urls",
+          "allow",
+          "acme",
+          "own_certificate"
+        ],
+        "properties": {
+          "acme": {
+            "type": "boolean",
+            "description": "Whether the certificate comes from Let's Encrypt."
+          },
+          "allow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who may connect. Everyone when it is empty."
+          },
+          "days_left": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fingerprint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SHA-256."
+          },
+          "listen": {
+            "type": "string"
+          },
+          "own_certificate": {
+            "type": "boolean",
+            "description": "Browsers warn about a certificate that the server made itself."
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What people open in the browser."
+          }
+        }
+      },
+      "RemoteChange": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "listen",
+          "names"
+        ],
+        "properties": {
+          "accept_loosening": {
+            "type": "boolean"
+          },
+          "acme": {
+            "type": "boolean",
+            "description": "Get a certificate from Let's Encrypt."
+          },
+          "allow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "consent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AcmeConsent",
+                "description": "Needed once per server for `acme`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Only show what would change."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "listen": {
+            "type": "string"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Domains or IPs that people use to open the panel."
           }
         }
       },
@@ -7893,6 +10326,16 @@
           "role"
         ],
         "properties": {
+          "apps": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The only applications they may use, or all when the list is empty. They stay the same when\nthis is absent."
+          },
           "role": {
             "type": "string"
           }
@@ -8509,90 +10952,6 @@
           }
         }
       },
-      "Suggestion": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64",
-            "default": 0,
-            "minimum": 0
-          },
-          "passed": {
-            "type": "boolean",
-            "description": "Whether it may be approved.",
-            "default": false
-          },
-          "problem": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Why it may not.",
-            "default": null
-          },
-          "reason": {
-            "type": "string",
-            "description": "Why the model proposes it. Written by the model, so it may be wrong.",
-            "default": ""
-          },
-          "replay": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Replay",
-                "description": "What it would have done to recorded requests if it blocked."
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rule": {
-            "type": "object",
-            "description": "The rule as it would be added: in detect mode."
-          }
-        }
-      },
-      "SuggestionRequest": {
-        "type": "object",
-        "properties": {
-          "app": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Only look at requests of this application.",
-            "default": null
-          }
-        }
-      },
-      "Suggestions": {
-        "type": "object",
-        "description": "Rules that a language model proposes. None of them has an effect.",
-        "properties": {
-          "enabled": {
-            "type": "boolean",
-            "default": false
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Suggestion"
-            },
-            "default": []
-          },
-          "model": {
-            "type": "string",
-            "default": ""
-          },
-          "provider": {
-            "type": "string",
-            "description": "`claude` or `local`.",
-            "default": ""
-          }
-        }
-      },
       "Syslog": {
         "type": "object",
         "required": [
@@ -8707,6 +11066,35 @@
           "waiting": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      },
+      "TechnologyInfo": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "also",
+          "profile",
+          "popular"
+        ],
+        "properties": {
+          "also": {
+            "type": "string",
+            "description": "Other names to find it by, separated by spaces."
+          },
+          "id": {
+            "type": "string"
+          },
+          "popular": {
+            "type": "boolean",
+            "description": "Worth showing before anybody searches."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -9129,6 +11517,13 @@
             "format": "int32",
             "description": "Absent when there was no answer.",
             "minimum": 0
+          },
+          "technology": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of what the application seems to be built with. A guess."
           }
         }
       },
@@ -9204,12 +11599,20 @@
           "name",
           "email",
           "role",
+          "apps",
           "state",
           "created",
           "recovery_codes",
           "sessions"
         ],
         "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The only applications they may use. All when empty."
+          },
           "created": {
             "type": "integer",
             "format": "int64"

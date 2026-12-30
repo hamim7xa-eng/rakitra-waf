@@ -33,6 +33,8 @@ use crate::standard::PluginConfig;
 pub struct Snapshot {
     pub apps: Vec<App>,
     pub acme: Option<AcmeConfig>,
+    /// Domains of the panel that need a certificate from `acme`.
+    pub panel_names: Vec<String>,
     pub masker: Masker,
     pub access_log: bool,
     pub https_port: u16,
@@ -106,6 +108,10 @@ impl Snapshot {
             geoip: config.geoip.clone(),
             body_memory_mb: config.proxy.body_memory_mb,
             acme: config.acme.clone(),
+            panel_names: (config.admin.remote.as_ref())
+                .filter(|remote| remote.acme)
+                .map(|remote| remote.names.clone())
+                .unwrap_or_default(),
             masker: Masker::new(&config.logging.mask),
             access_log: config.logging.access,
             https_port: config.proxy.https_port,

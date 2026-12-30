@@ -1,0 +1,39 @@
+# Alpine package, see build.sh. Paths start at the root of the repository.
+name: rakitra-waf
+arch: ${ARCH}
+version: ${VERSION}
+version_schema: none
+release: "0"
+maintainer: Rakitra WAF
+description: Self-hosted web application firewall
+homepage: https://github.com/rakitra-apps/rakitra-waf
+license: AGPL-3.0-only
+contents:
+  - src: target/release/rakitra-waf
+    dst: /usr/bin/rakitra-waf
+    file_info: { mode: 0755 }
+  - src: deploy/package/apk/rakitra-waf.initd
+    dst: /etc/init.d/rakitra-waf
+    file_info: { mode: 0755 }
+  - src: deploy/package/apk/rakitra-waf.logrotate
+    dst: /etc/logrotate.d/rakitra-waf
+    file_info: { mode: 0644 }
+  - src: deploy/package/rakitra-waf.yaml
+    dst: /usr/share/rakitra-waf/rakitra-waf.yaml
+    file_info: { mode: 0644 }
+  - src: examples/rakitra-waf.yaml
+    dst: /usr/share/doc/rakitra-waf/example.yaml
+    file_info: { mode: 0644 }
+  - src: LICENSE
+    dst: /usr/share/licenses/rakitra-waf/LICENSE
+    file_info: { mode: 0644 }
+  - src: target/THIRD-PARTY-LICENSES.txt
+    dst: /usr/share/licenses/rakitra-waf/THIRD-PARTY-LICENSES.txt
+    file_info: { mode: 0644 }
+scripts:
+  preinstall: deploy/package/apk/pre-install
+  postinstall: deploy/package/apk/post-install
+  preremove: deploy/package/apk/pre-deinstall
+apk:
+  scripts:
+    postupgrade: deploy/package/apk/post-upgrade

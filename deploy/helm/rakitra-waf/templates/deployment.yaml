@@ -8,9 +8,14 @@ metadata:
   labels: {{- include "rakitra-waf.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicas }}
+  # Always written, so that helm can change it on an upgrade.
   {{- if .Values.persistence.enabled }}
   # Only one pod can use the volume.
   strategy: { type: Recreate }
+  {{- else }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 25%, maxUnavailable: 25% }
   {{- end }}
   selector:
     matchLabels: {{- include "rakitra-waf.selector" . | nindent 6 }}
@@ -56,6 +61,12 @@ spec:
             exec: { command: [/usr/bin/rakitra-waf, status] }
             periodSeconds: 10
             timeoutSeconds: 5
+          {{- if and .Values.shutdownDelaySeconds (semverCompare ">=1.30-0" .Capabilities.KubeVersion.Version) }}
+          # Keeps serving while the cluster stops sending requests to this pod.
+          lifecycle:
+            preStop:
+              sleep: { seconds: {{ .Values.shutdownDelaySeconds }} }
+          {{- end }}
           resources: {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
             - { name: config, mountPath: /etc/rakitra-waf/rakitra-waf.yaml, subPath: rakitra-waf.yaml, readOnly: true }

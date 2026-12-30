@@ -10,6 +10,8 @@ dir="/tmp/$name"
 
 install -d "$dir" "$out"
 cp target/release/rakitra-waf LICENSE "$dir/"
+# Licenses of the libraries and fonts inside of the program. Made by licenses.sh.
+cp target/THIRD-PARTY-LICENSES.txt "$dir/"
 cp deploy/systemd/rakitra-waf.service "$dir/"
 cp deploy/systemd/rakitra-waf.sysusers.conf "$dir/sysusers.conf"
 cp deploy/package/rakitra-waf.yaml deploy/package/install.sh "$dir/"
