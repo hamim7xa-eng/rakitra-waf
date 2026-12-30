@@ -54,6 +54,54 @@ Example answer:
 | `name` | text | Name. |
 | `version` | text | Version of the program. |
 
+## See who can open the panel from other computers
+
+```
+GET /api/v1/remote-access
+```
+
+Permission: `config:read`. The answer is `null` when the panel is closed for other computers.
+
+| Field of the answer | Type | Meaning |
+|---|---|---|
+| `listen` | text | IP address and port. |
+| `urls` | list | Addresses to open in a browser. |
+| `allow` | list | Who may connect. Everyone when it is empty. |
+| `acme` | true or false | Whether the certificate comes from Let's Encrypt. |
+| `own_certificate` | true or false | Whether the server made the certificate itself. Browsers warn about it. |
+| `days_left` | number | Days until the certificate ends. |
+| `fingerprint` | text | SHA-256 of the certificate. |
+| `error` | text | What is wrong with the certificate, when something is. |
+
+## Open or close the panel for other computers
+
+Works after a restart of the service. The same task in the [CLI](../tutorial/cli/getting-started.md#panel-open).
+
+```
+POST /api/v1/remote-access
+```
+
+Permission: `config:write`.
+
+```sh
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"enabled": true, "listen": "0.0.0.0:9443", "names": ["waf.example.com"], "allow": ["203.0.113.7"], "acme": true, "consent": {"email": "", "accept_terms": true}, "dry_run": true}' \
+  "$WAF/api/v1/remote-access"
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `enabled` | true or false | `false` closes it, and the other settings do not matter. Required. |
+| `listen` | text | IP address and port. Required. |
+| `names` | list | Domains or IP addresses that people use. Required. |
+| `allow` | list | Who may connect. Everyone when it is empty. |
+| `acme` | true or false | Get a certificate from Let's Encrypt. |
+| `consent` | object | `email` and `accept_terms`. Needed once per server for `acme`. |
+| `dry_run` | true or false | Only show what would change. |
+| `accept_loosening` | true or false | Accept that more people can try to sign in. |
+
+The answer is a [plan](configuration.md), like for every change of the configuration.
+
 ## Run the security check
 
 Looks for ways around the protection, such as an application that can be reached without the firewall. It changes nothing. See the [CLI](../tutorial/cli/security-check-and-cluster.md#doctor), the [TUI](../tutorial/tui/security-check-and-cluster.md), or the [web panel](../tutorial/web/security-check-and-cluster.md).

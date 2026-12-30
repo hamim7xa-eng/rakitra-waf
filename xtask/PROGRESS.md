@@ -104,6 +104,12 @@ People can now sponsor the project through [GitHub Sponsors](https://github.com/
 
 The repository now has a [Code of Conduct](../CODE_OF_CONDUCT.md), and forms for bugs, normal requests that are blocked, and feature requests (December 30, 2026). The form for a new issue sends security problems to the private report.
 
+Installing gets easier (December 30, 2026). `https://waf.rakitra.app` will have an install script and signed repositories for `apt`, `dnf`, and `apk`. There is a new package for Alpine, and the image and Helm chart go to `ghcr.io`. The panel can be opened on a domain with one command, `rakitra-waf panel open`, and gets its certificate from Let's Encrypt. For now this command is only in the CLI and the API, not in the panel and the TUI. The website, the keys, and the first release do not exist yet, so the install line only works after the first release. Until then, CI installs from a copy of the website on Debian, Ubuntu, Fedora, AlmaLinux, and Alpine.
+
+The image is smaller (December 30, 2026): a download of 25 MB instead of 40 MB. It now has the static program. With the allocator of musl, the slowest 1% of 10 KB POST requests took 61 ms longer, so the static program uses `mimalloc`, which brings that to about 2 ms, as before. Memory in the same test stayed at about 51 MB. This was measured on a shared machine of GitHub with short runs, so only compare these numbers with each other.
+
+CI builds the packages in two jobs at the same time, one for each C library (December 30, 2026). Before, one job did everything and took 30 to 40 minutes. The libraries and tools also stay in a cache, which GitHub deletes after 7 days without use. A release is still built from the start. When this was merged, the new package jobs had not finished in CI yet, so how much time they save is not known.
+
 ## Next
 
 1. Require the CI checks for `main` on GitHub ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Both branches are already protected against direct pushes, force pushes, and deletion.

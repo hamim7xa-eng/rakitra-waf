@@ -1,0 +1,94 @@
+# Runs when a person publishes a release: makes https://waf.rakitra.app with the installer and the
+# package repositories, moves the tag "latest" of the image, and pushes the Helm chart.
+#
+# All of them have the newest stable version, or the newest pre-release until there is a stable one.
+name: publish
+
+on:
+  release:
+    types: [published]
+  # After a change of deploy/site, or to go back when a release was deleted.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 100 \
+            --json tagName,isPrerelease,publishedAt \
+            --jq 'sort_by(.isPrerelease == false, .publishedAt) | last | .tagName // empty')
+          [ -n "$tag" ] || { echo "::error::There is no published release"; exit 1; }
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+
+  image:
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, ref: "${{ needs.version.outputs.tag }}" }
+      - name: Move the tag "latest"
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$image:latest" "$image:${TAG#v}"
+      - name: Push the Helm chart
+        run: |
+          echo "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm package deploy/helm/rakitra-waf --version "${TAG#v}" --app-version "${TAG#v}"
+          helm push "rakitra-waf-${TAG#v}.tgz" "oci://ghcr.io/$GITHUB_REPOSITORY_OWNER/charts"
+
+  site:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Make the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          REPOSITORY_KEY: ${{ secrets.RAKITRA_WAF_REPOSITORY_KEY }}
+          APK_KEY: ${{ secrets.RAKITRA_WAF_APK_KEY }}
+        run: |
+          [ -n "$REPOSITORY_KEY" ] && [ -n "$APK_KEY" ] || {
+            echo "::error::The keys of the package repositories are not set"
+            exit 1
+          }
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq apt-utils createrepo-c
+          gh release download "$TAG" --dir files
+          sh deploy/site/build.sh files site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: site }
+
+  deploy:
+    needs: site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

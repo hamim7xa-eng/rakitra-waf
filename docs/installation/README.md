@@ -2,13 +2,28 @@
 
 [Rakitra WAF documentation](../README.md)
 
-There are no ready-made downloads yet. You build a package on a computer with Docker, then install it on your server. Building the first time takes a while, because everything is compiled.
+On most servers, one line is enough:
+
+```sh
+curl -fsSL https://waf.rakitra.app/install.sh | sudo sh
+```
+
+It needs an amd64 or arm64 processor. The [script](../../deploy/site/install.sh) looks at your system and does this:
+
+| Your system | What it does |
+|---|---|
+| Debian 12, Ubuntu 24.04, or newer | Adds the `apt` repository and installs the package |
+| Fedora, and others with `dnf` and glibc 2.36 or newer | Adds the `dnf` repository and installs the package |
+| Alpine | Adds the `apk` repository and installs the package |
+| Any other Linux, also older ones | Installs a program that needs no other libraries, and checks its checksum |
+
+It does not start the service, because ports 80 and 443 may still be in use. Run it again to upgrade.
 
 ## Choose a way to install
 
 | Your situation | Read |
 |---|---|
-| A server with Debian 12, Ubuntu 24.04, a recent Fedora, or newer | [Linux packages](linux-packages.md) |
+| A server with Debian 12, Ubuntu 24.04, Fedora, Alpine, or newer | [Linux packages](linux-packages.md) |
 | An older Linux, or a server without internet access | [Offline package](offline-package.md) |
 | You already use Docker Compose | [Docker](docker.md) |
 | A Kubernetes cluster | [Kubernetes](kubernetes.md) |
@@ -23,7 +38,7 @@ After installing, follow [First setup](first-setup.md). Later, [Upgrade and unin
 | | |
 |---|---|
 | Processor | x86-64 (amd64) or arm64 |
-| System | Linux with systemd for the packages |
+| System | Linux with systemd, or Alpine with OpenRC, for the packages |
 | Memory | At most 55 MB was used in our test with 1,000 requests per second. By default, up to 256 MB more can hold request bodies while they are inspected |
 | Disk | About 1 GB for the database with default settings, plus backups |
 

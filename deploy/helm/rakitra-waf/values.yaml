@@ -3,9 +3,7 @@
 mode: gateway
 
 image:
-  # There is no public image yet: build one with deploy/docker/Dockerfile and push it to
-  # your registry.
-  repository: rakitra-waf
+  repository: ghcr.io/rakitra-apps/rakitra-waf
   tag: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []

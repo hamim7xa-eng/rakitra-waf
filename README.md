@@ -88,27 +88,18 @@ An incident puts the requests of one attacker together, and shows how far the at
 
 ## Quick start
 
-You need a computer with Docker to build the packages, and a Linux server with systemd: Debian 12, Ubuntu 24.04, a recent Fedora, or newer. There are no ready-made downloads yet.
+You need a Linux server, amd64 or arm64. Ports 80 and 443 must be free there.
 
-**1. Build the packages**
-
-```sh
-git clone https://github.com/rakitra-apps/rakitra-waf.git
-cd rakitra-waf
-docker build -f deploy/docker/Dockerfile --target packages --output dist .
-```
-
-**2. Install**
-
-Copy the package from `dist/` to your server. Ports 80 and 443 must be free there.
+**1. Install**
 
 ```sh
-sudo apt install ./rakitra-waf_*.deb       # Debian, Ubuntu
-sudo dnf install ./rakitra-waf-*.rpm       # Fedora
+curl -fsSL https://waf.rakitra.app/install.sh | sudo sh
 sudo systemctl enable --now rakitra-waf
 ```
 
-**3. Create your account and add your application**
+The [script](deploy/site/install.sh) adds a signed package repository for `apt`, `dnf`, or `apk`, so that new versions come with the updates of your system. You can also [add it by hand](docs/installation/linux-packages.md).
+
+**2. Create your account and add your application**
 
 Replace the domain, and the address where your application runs:
 
@@ -118,15 +109,18 @@ sudo rakitra-waf app add shop --domain shop.example.com --upstream 127.0.0.1:300
 sudo rakitra-waf app check shop
 ```
 
-**4. Open the web panel**
+**3. Open the web panel on your own domain**
 
-The panel only accepts connections from the server itself. Open a tunnel from your own computer, then visit <http://127.0.0.1:9180>:
+Point a domain to the server, open port 9443 in its firewall, and use your own IP address for `--allow`. The certificate comes from Let's Encrypt.
 
 ```sh
-ssh -L 9180:127.0.0.1:9180 you@your-server
+sudo rakitra-waf panel open waf.example.com --accept-terms --allow 203.0.113.7
+sudo systemctl restart rakitra-waf
 ```
 
-**5. Start to block when you are ready**
+The panel is then at `https://waf.example.com:9443`. Without a domain, use an [SSH tunnel](docs/installation/first-setup.md#step-2-open-the-web-panel).
+
+**4. Start to block when you are ready**
 
 Your application starts in **detect** mode: attacks are recorded, and nothing is blocked. Look at what was found for a few days, then:
 
@@ -140,7 +134,7 @@ Read [Move from detect to block](docs/installation/first-setup.md#step-6-move-fr
 
 | Where | How |
 |---|---|
-| Docker Compose | [Docker](docs/installation/docker.md) |
+| Docker, with the image `ghcr.io/rakitra-apps/rakitra-waf` | [Docker](docs/installation/docker.md) |
 | Kubernetes | [Kubernetes](docs/installation/kubernetes.md) |
 | Older Linux, or a server without internet | [Offline package](docs/installation/offline-package.md) |
 | Your own computer, to try it or to develop | [Run from source](#run-from-source) |

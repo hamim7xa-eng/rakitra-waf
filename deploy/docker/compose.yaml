@@ -8,10 +8,8 @@
 # Status: docker compose exec rakitra-waf rakitra-waf status
 services:
   rakitra-waf:
-    image: rakitra-waf
-    build:
-      context: ../..
-      dockerfile: deploy/docker/Dockerfile
+    # Better on a server: a version instead of "latest", so that an upgrade is your decision.
+    image: ghcr.io/rakitra-apps/rakitra-waf:latest
     restart: unless-stopped
     ports: ["80:8080", "443:8443"]
     volumes:

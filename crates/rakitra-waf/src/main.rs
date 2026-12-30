@@ -12,6 +12,10 @@ use clap::Parser;
 use rakitra_cli::{Cli, Command, UpdateCommand};
 use rakitra_client::text;
 
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() -> ExitCode {
     let Cli { command, time_zone } = Cli::parse();
     // The server itself always uses UTC.

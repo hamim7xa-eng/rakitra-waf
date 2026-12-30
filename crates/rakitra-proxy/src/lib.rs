@@ -21,6 +21,7 @@ mod tls;
 
 use std::net::{SocketAddr, TcpListener};
 
+pub use acme::panel_certificate;
 pub use block_page::{Logo, preview_block_page};
 pub use gateway::{AppStatus, CertificateStatus, Gateway};
 pub use geo::{GeoDatabase, Origin, check_database};

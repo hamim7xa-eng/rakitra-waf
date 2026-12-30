@@ -22,6 +22,28 @@ cargo xtask release-key ~/rakitra-release-key
 
 The public key is built into the program. A program that was built without it cannot check updates.
 
+## Make the keys of the package repositories once
+
+`apt`, `dnf`, and `apk` only trust lists that are signed. These are other keys than the release key, because the workflow `publish` needs them. Make them in a folder outside of the repository, and keep a copy in a safe place:
+
+```sh
+export GNUPGHOME="$(mktemp -d)"
+gpg --batch --passphrase '' --quick-generate-key "Rakitra WAF packages" rsa4096 sign never
+gpg --armor --export-secret-keys > repository.key
+openssl genrsa -out apk.key 4096
+```
+
+In the settings of the GitHub repository, add two Actions secrets: `RAKITRA_WAF_REPOSITORY_KEY` with the contents of `repository.key`, and `RAKITRA_WAF_APK_KEY` with the contents of `apk.key`. When a key changes, people have to run the install script again.
+
+## Set up the website once
+
+`https://waf.rakitra.app` is GitHub Pages of this repository, and has the install script and the package repositories. The workflow `publish` makes it.
+
+1. In the settings of the repository, under Pages, choose "GitHub Actions" as the source, and enter `waf.rakitra.app` as the custom domain.
+2. At the DNS provider, add a `CNAME` record from `waf` to `rakitra-apps.github.io`. With Cloudflare, choose "DNS only", so that GitHub can get a certificate.
+3. When GitHub has the certificate, turn on "Enforce HTTPS".
+4. After the first release, make the packages `rakitra-waf` and `charts/rakitra-waf` public in the settings of the packages of the organization.
+
 ## Make a release
 
 This example releases version 0.2.0.
@@ -50,7 +72,8 @@ This example releases version 0.2.0.
    ```
 
 6. Open a pull request from `main` into `develop`, so both have the same version.
-7. The workflow `release` now builds the packages for Intel, AMD, and ARM, signs their checksums, and makes a draft release on GitHub with the notes of this version. A version such as `0.2.0-rc.1` is marked as a pre-release. Look at it, then publish it.
+7. The workflow `release` now builds the packages for Intel, AMD, and ARM, signs their checksums, and makes a draft release on GitHub with the notes of this version. A version such as `0.2.0-rc.1` is marked as a pre-release. It also pushes the image to `ghcr.io/rakitra-apps/rakitra-waf`, under the version. Look at the draft, then publish it.
+8. Publishing starts the workflow `publish`. It makes the website with the package repositories, moves the tag `latest` of the image, and pushes the Helm chart. They have the newest stable version, or the newest pre-release as long as there is no stable one.
 
 The workflow stops when the tag is not on `main`, differs from the version in `Cargo.toml`, when `CHANGELOG.md` has no text for the version, or when the variable with the release key is missing.
 
@@ -97,6 +120,14 @@ sha256sum --check --ignore-missing SHA256SUMS
 ```
 
 The first command checks who signed the list. The second compares your files with it.
+
+For the image, with the version that you use:
+
+```sh
+cosign verify ghcr.io/rakitra-apps/rakitra-waf:VERSION \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/rakitra-apps/rakitra-waf/\.github/workflows/release\.yml@refs/tags/v'
+```
 
 ---
 

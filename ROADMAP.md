@@ -8,7 +8,7 @@ Rakitra WAF is in pre-alpha. The planned features work in tests on developer mac
 
 ## Now: the first public alpha
 
-- Make the official release key, and publish the first signed release with ready-made packages
+- Make the official release key, and publish the first signed release, with packages for `apt`, `dnf`, and `apk`, and an image
 - Have new people install it and protect a first application, in less than 15 minutes
 - Try it with real services: Let's Encrypt, Telegram, Discord, Prometheus, and a SIEM
 - Have native speakers read the translations of the panel

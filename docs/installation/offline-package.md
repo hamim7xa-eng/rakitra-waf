@@ -4,17 +4,15 @@
 
 One archive with a program that needs no other libraries. It works on Linux with systemd, also with an old glibc, and downloads nothing during installation.
 
-## Step 1: build the archive
+## Step 1: get the archive
 
-On a computer with Docker, Git, and internet access:
+On a computer with internet access, open the [releases page](https://github.com/rakitra-apps/rakitra-waf/releases) and download the file that ends with `linux-x86_64-musl.tar.gz`, or `linux-aarch64-musl.tar.gz` for a server with an ARM processor. [Check the download](../development/releasing.md#check-a-download).
+
+To build it yourself, you need Docker and the code. The result is in `dist/offline`:
 
 ```sh
-git clone https://github.com/rakitra-apps/rakitra-waf.git
-cd rakitra-waf
 docker build -f deploy/docker/Dockerfile --target offline --output dist/offline .
 ```
-
-`dist/offline` now has a file such as `rakitra-waf-0.1.0-alpha.0-linux-x86_64-musl.tar.gz`. Add `--platform linux/arm64` after `docker build` for a server with an ARM processor.
 
 ## Step 2: copy it to the server
 
@@ -32,7 +30,7 @@ The script puts the program, the service, and a first configuration file in the 
 
 ## Step 4: start the service
 
-Make sure that ports 80 and 443 are free, as in [Linux packages, step 4](linux-packages.md#step-4-free-the-ports). Then:
+Make sure that ports 80 and 443 are free, as in [Linux packages, step 3](linux-packages.md#step-3-free-the-ports). Then:
 
 ```sh
 sudo systemctl enable --now rakitra-waf

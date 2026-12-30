@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! Types for metrics, notifications and syslog. Secrets are only sent to the server, except for a
+//! Types for metrics, notifications, syslog and the panel for other computers. Secrets are only sent to the server, except for a
 //! new token, which is shown once.
 
 use rakitra_rules::{SyslogFormat, SyslogProtocol};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::Plan;
+use crate::{AcmeConsent, Plan};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Integrations {
@@ -33,6 +33,45 @@ pub struct MetricsChange {
     pub listen: String,
     /// `keep`, `new` or `none`.
     pub token: String,
+    /// Only show what would change.
+    #[serde(default)]
+    pub dry_run: bool,
+    #[serde(default)]
+    pub accept_loosening: bool,
+}
+
+/// The panel, for other computers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct RemoteAccess {
+    pub listen: String,
+    /// What people open in the browser.
+    pub urls: Vec<String>,
+    /// Who may connect. Everyone when it is empty.
+    pub allow: Vec<String>,
+    /// Whether the certificate comes from Let's Encrypt.
+    pub acme: bool,
+    /// Browsers warn about a certificate that the server made itself.
+    pub own_certificate: bool,
+    pub days_left: Option<i32>,
+    /// SHA-256.
+    pub fingerprint: Option<String>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct RemoteChange {
+    pub enabled: bool,
+    pub listen: String,
+    /// Domains or IPs that people use to open the panel.
+    pub names: Vec<String>,
+    #[serde(default)]
+    pub allow: Vec<String>,
+    /// Get a certificate from Let's Encrypt.
+    #[serde(default)]
+    pub acme: bool,
+    /// Needed once per server for `acme`.
+    #[serde(default)]
+    pub consent: Option<AcmeConsent>,
     /// Only show what would change.
     #[serde(default)]
     pub dry_run: bool,

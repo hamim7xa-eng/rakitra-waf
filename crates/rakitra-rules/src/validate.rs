@@ -6,10 +6,11 @@ use std::net::IpAddr;
 use ipnet::IpNet;
 
 use crate::config::{
-    AccessDefault, AppConfig, BackupSchedule, Config, DetectorName, RuleAction, RuleConfig,
-    TlsConfig,
+    AccessDefault, AppConfig, BackupSchedule, Config, DetectorName, RemoteConfig, RuleAction,
+    RuleConfig, TlsConfig,
 };
 use crate::custom::CustomRule;
+use crate::standard::{ClusterConfig, ClusterRole};
 use crate::upstream::{UpstreamAddress, is_domain};
 
 pub(crate) fn problems(config: &Config) -> Vec<String> {
@@ -321,6 +322,9 @@ fn general(config: &Config, problems: &mut Vec<String>) {
         if remote.certificate.is_some() != remote.key.is_some() {
             problems.push("admin.remote: set both certificate and key, or neither".into());
         }
+        if remote.acme {
+            remote_acme(remote, config, problems);
+        }
     }
     config.integrations().problems(problems);
     config.advisor.problems(problems);
@@ -334,6 +338,37 @@ fn general(config: &Config, problems: &mut Vec<String>) {
         }
         if !acme.directory.starts_with("https://") {
             problems.push("acme.directory must start with https://".into());
+        }
+    }
+}
+
+fn remote_acme(remote: &RemoteConfig, config: &Config, problems: &mut Vec<String>) {
+    if remote.certificate.is_some() {
+        problems.push("admin.remote: set certificate and key, or acme: true, not both".into());
+    }
+    if config.acme.is_none() {
+        problems.push("admin.remote.acme needs an acme section".into());
+    }
+    if config.proxy.listen.is_empty() {
+        problems.push(
+            "admin.remote.acme needs proxy.listen, because the issuer checks the domain over \
+             HTTP on port 80"
+                .into(),
+        );
+    }
+    let controller = |cluster: &ClusterConfig| cluster.role == ClusterRole::Controller;
+    if config.cluster.as_ref().is_some_and(controller) {
+        problems.push(
+            "admin.remote.acme does not work on a controller, because it serves no visitors. \
+             Use certificate and key"
+                .into(),
+        );
+    }
+    for name in &remote.names {
+        if name.parse::<IpAddr>().is_ok() || name.contains('*') {
+            problems.push(format!(
+                "admin.remote.acme: \"{name}\" must be a full domain, not an IP or a wildcard"
+            ));
         }
     }
 }

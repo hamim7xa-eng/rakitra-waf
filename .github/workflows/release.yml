@@ -1,5 +1,6 @@
 # Builds the packages for a tag, signs them with cosign, and puts them in a draft GitHub
-# release. A person publishes the release after checking it.
+# release. A person publishes the release after checking it, which starts publish.yml.
+# The image is on ghcr.io right away, under its version.
 #
 # Keyless cosign signing records the repository and workflow name in the public Rekor log.
 name: release
@@ -43,16 +44,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      # Without a cache on purpose, so that a release does not depend on earlier runs.
       - name: Build the packages
         env:
           # Public key that checks updates. See docs/development/releasing.md.
           RELEASE_KEY: ${{ vars.RAKITRA_WAF_RELEASE_KEY }}
         run: |
           [ -n "$RELEASE_KEY" ] || { echo "::error::The RAKITRA_WAF_RELEASE_KEY variable is not set"; exit 1; }
-          for target in packages offline; do
+          for target in packages offline apk; do
             docker build -f deploy/docker/Dockerfile --target "$target" \
               --build-arg RAKITRA_WAF_RELEASE_KEY="$RELEASE_KEY" --output "dist/$target" .
           done
@@ -61,16 +64,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$GITHUB_REF_NAME" dist/packages/*.deb dist/packages/*.rpm \
-            dist/offline/*.tar.gz dist/offline/*.json
+            dist/offline/*.tar.gz dist/offline/*.json dist/apk/*.apk
+      - name: Push the image of this processor
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_KEY: ${{ vars.RAKITRA_WAF_RELEASE_KEY }}
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY:${GITHUB_REF_NAME#v}-$(dpkg --print-architecture)"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker build -f deploy/docker/Dockerfile --build-arg RAKITRA_WAF_RELEASE_KEY="$RELEASE_KEY" \
+            --tag "$image" .
+          docker push "$image"
 
   sign:
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: write
       id-token: write
     steps:
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Join the images of both processors, and sign the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repository="ghcr.io/$GITHUB_REPOSITORY"
+          version="${GITHUB_REF_NAME#v}"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$repository:$version" \
+            "$repository:$version-amd64" "$repository:$version-arm64"
+          digest=$(docker buildx imagetools inspect "$repository:$version" \
+            --format '{{.Manifest.Digest}}')
+          cosign sign --yes "$repository@$digest"
       - name: Sign the checksums of all files
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1325,6 +1325,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/remote-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the panel can be opened from other computers. `null` when it is closed. */
+        get: operations["remote_access"];
+        put?: never;
+        /** Works after the service restarts. */
+        post: operations["set_remote_access"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/replay": {
         parameters: {
             query?: never;
@@ -3793,6 +3811,36 @@ export interface components {
             apps: number;
             /** @description Problems that did not prevent the new configuration from being used. */
             warnings: string[];
+        };
+        /** @description The panel, for other computers. */
+        RemoteAccess: {
+            /** @description Whether the certificate comes from Let's Encrypt. */
+            acme: boolean;
+            /** @description Who may connect. Everyone when it is empty. */
+            allow: string[];
+            /** Format: int32 */
+            days_left?: number | null;
+            error?: string | null;
+            /** @description SHA-256. */
+            fingerprint?: string | null;
+            listen: string;
+            /** @description Browsers warn about a certificate that the server made itself. */
+            own_certificate: boolean;
+            /** @description What people open in the browser. */
+            urls: string[];
+        };
+        RemoteChange: {
+            accept_loosening?: boolean;
+            /** @description Get a certificate from Let's Encrypt. */
+            acme?: boolean;
+            allow?: string[];
+            consent?: components["schemas"]["AcmeConsent"] | null;
+            /** @description Only show what would change. */
+            dry_run?: boolean;
+            enabled: boolean;
+            listen: string;
+            /** @description Domains or IPs that people use to open the panel. */
+            names: string[];
         };
         /** @description Recorded requests under the active and another configuration. No request is sent anywhere. */
         Replay: {
@@ -6939,6 +6987,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"][];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    remote_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteAccess"] | null;
+                };
+            };
+        };
+    };
+    set_remote_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
                 };
             };
             "4XX": {

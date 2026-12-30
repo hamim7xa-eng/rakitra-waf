@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+# The service writes its own configuration when changed from the panel or CLI.
+if [ ! -e /etc/rakitra-waf/rakitra-waf.yaml ]; then
+    install -d -m 0750 /etc/rakitra-waf
+    install -m 0640 /usr/share/rakitra-waf/rakitra-waf.yaml /etc/rakitra-waf/rakitra-waf.yaml
+    chown rakitra-waf:rakitra-waf /etc/rakitra-waf /etc/rakitra-waf/rakitra-waf.yaml
+fi

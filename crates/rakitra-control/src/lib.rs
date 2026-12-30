@@ -158,6 +158,8 @@ pub use store::{Recorder, Store, StoreError};
         integrations_api::alerts,
         integrations_api::integrations,
         integrations_api::set_metrics,
+        integrations_api::remote_access,
+        integrations_api::set_remote_access,
         integrations_api::set_notifications,
         integrations_api::set_syslog,
         integrations_api::test_integration,
@@ -588,6 +590,11 @@ impl Api {
             .route(
                 "/integrations",
                 read_config(get(integrations_api::integrations)),
+            )
+            .route(
+                "/remote-access",
+                read_config(get(integrations_api::remote_access))
+                    .merge(write_config(post(integrations_api::set_remote_access))),
             )
             .route(
                 "/integrations/metrics",

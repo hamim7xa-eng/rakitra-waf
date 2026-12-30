@@ -255,6 +255,9 @@ async fn find(
     id: &str,
 ) -> Outcome<(StoredChat, Vec<StoredMessage>)> {
     let store = status.manager.store()?;
+    // The messages first. An answer that ends in between would otherwise have names and rights that
+    // the older conversation does not know.
+    let messages = store.chat_messages(id).await?;
     let chat = store.chat(&key_of(caller), id).await?.ok_or_else(no_chat)?;
     if !may_read(&chat, caller) {
         return Err(Refusal::Forbidden(
@@ -262,7 +265,6 @@ async fn find(
                 .into(),
         ));
     }
-    let messages = store.chat_messages(id).await?;
     Ok((chat, messages))
 }
 

@@ -303,6 +303,50 @@ The session on https://waf.example.com:9443 has ended.
 
 If the server cannot be reached, the session is still removed from your computer. On the server it ends by itself.
 
+## panel open
+
+Opens the web panel on a domain, for other computers. It is not needed for an SSH tunnel.
+
+```
+rakitra-waf panel open [OPTIONS] <NAMES>...
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `<NAMES>...` | required | Domains that point to this server. An IP address works too, but then without Let's Encrypt |
+| `--allow <ALLOW>` | the current ones | IP or network that may connect. Can be used more than once |
+| `--allow-everyone` | off | Let every address connect |
+| `--listen <LISTEN>` | the current one, or `0.0.0.0:9443` | IP and port |
+| `--accept-terms` | off | Accept the terms of Let's Encrypt. Needed once per server |
+| `--email <EMAIL>` | empty | Email address for Let's Encrypt |
+| `--own-certificate` | off | Do not use Let's Encrypt. The server makes a certificate, or keeps the one that is in the configuration. Browsers warn about the first kind |
+
+It also has the [common options](#common-options) and [asks before it changes something](#how-a-change-is-confirmed). With `--yes`, add `--accept-loosening`, because more people can try to sign in.
+
+```sh
+sudo rakitra-waf panel open waf.example.com --accept-terms --allow 203.0.113.7
+sudo systemctl restart rakitra-waf
+```
+
+Without `--allow`, everyone on the internet can try to sign in. The panel opens after the restart.
+
+## panel status
+
+Shows the address of the panel, who may connect, and the state of the certificate.
+
+```sh
+sudo rakitra-waf panel status
+```
+
+## panel close
+
+Closes the panel for other computers. An SSH tunnel still works.
+
+```sh
+sudo rakitra-waf panel close
+sudo systemctl restart rakitra-waf
+```
+
 ## tui
 
 Opens the terminal interface, which has its own [tutorial](../tui/README.md).

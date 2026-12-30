@@ -6,7 +6,7 @@ The panel runs in your browser. The same topic for the [CLI](../cli/getting-star
 
 ## Open the panel
 
-The panel listens on port 9180 of the server itself, so only the server can open it. From your own computer, make an SSH tunnel:
+The panel listens on port 9180 of the server itself, so only the server can open it. You can [open it on your own domain](../../installation/first-setup.md#on-your-own-domain), or make an SSH tunnel from your own computer:
 
 ```sh
 ssh -L 9180:127.0.0.1:9180 alex@waf.example.com

@@ -9,7 +9,7 @@ use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use rakitra_client::{
     Alert, Done, Failure, IntegrationTest, Integrations, MetricsChange, MetricsPlan,
-    NotificationsChange, Plan, SyslogChange,
+    NotificationsChange, Plan, RemoteAccess, RemoteChange, SyslogChange,
 };
 
 use crate::Status;
@@ -90,6 +90,35 @@ pub(crate) async fn set_syslog(
     let address = &request.address;
     status
         .audited_with(&caller, "syslog.change", address, change, describe_plan)
+        .await
+}
+
+/// How the panel can be opened from other computers. `null` when it is closed.
+#[utoipa::path(get, path = "/api/v1/remote-access", responses((status = 200, body = Option<RemoteAccess>)))]
+pub(crate) async fn remote_access(State(status): Shared) -> Json<Option<RemoteAccess>> {
+    Json(status.manager.remote_access().await)
+}
+
+/// Works after the service restarts.
+#[utoipa::path(post, path = "/api/v1/remote-access", request_body = RemoteChange, responses((status = 200, body = Plan), (status = "4XX", body = Failure)))]
+pub(crate) async fn set_remote_access(
+    State(status): Shared,
+    Extension(caller): Extension<Caller>,
+    Json(request): Json<RemoteChange>,
+) -> Answer<Plan> {
+    let change = status.manager.set_remote_access(&request, &caller.name);
+    if request.dry_run {
+        return change.await.map(Json).map_err(Problem);
+    }
+    let names = request.names.join(", ");
+    status
+        .audited_with(
+            &caller,
+            "remote-access.change",
+            &names,
+            change,
+            describe_plan,
+        )
         .await
 }
 

@@ -17,13 +17,16 @@
 
 ## Upgrade a Linux package
 
-Build the new package as in [Linux packages](linux-packages.md), then install it over the old one:
+Run the [install script](README.md) again, or use the tool of your system:
 
 ```sh
-sudo apt install ./rakitra-waf_*.deb       # Debian, Ubuntu
-sudo dnf install ./rakitra-waf-*.rpm       # Fedora
+sudo apt update && sudo apt install --only-upgrade rakitra-waf   # Debian, Ubuntu
+sudo dnf upgrade --refresh rakitra-waf                           # Fedora
+apk add --update-cache --upgrade rakitra-waf                     # Alpine
 sudo rakitra-waf status
 ```
+
+A normal update of all packages, such as `apt upgrade`, also takes the new version. To decide yourself, hold it with `sudo apt-mark hold rakitra-waf`.
 
 The installation restarts the service when it runs. Your configuration file and data stay. Visitors cannot reach your site for a moment.
 
@@ -33,8 +36,8 @@ Unpack the new archive and run `sudo ./install.sh` in it. This also restarts the
 
 ## Upgrade Docker or Kubernetes
 
-- [Docker](docker.md#data-and-updates): build again with `docker compose up --detach --build`.
-- [Kubernetes](kubernetes.md): push a new image, change `image.tag`, and run `helm upgrade`.
+- [Docker](docker.md#data-and-updates): `docker compose pull`, then `docker compose up --detach`.
+- [Kubernetes](kubernetes.md): run `helm upgrade` with the new `--version`.
 
 ## Signed updates
 
@@ -49,7 +52,7 @@ sudo /usr/bin/rakitra-waf.previous update rollback
 sudo systemctl restart rakitra-waf
 ```
 
-After an upgrade with a package, install the old package again. With `apt`, add `--allow-downgrades`. When the old version does not start with the new database, restore your backup:
+After an upgrade with a package, download the old package from the [releases page](https://github.com/rakitra-apps/rakitra-waf/releases) and install it. With `apt`, add `--allow-downgrades`. When the old version does not start with the new database, restore your backup:
 
 ```sh
 sudo systemctl stop rakitra-waf
@@ -65,6 +68,7 @@ Let visitors reach your application directly first, or your site is down. Change
 |---|---|---|
 | Debian, Ubuntu | `sudo apt remove rakitra-waf` | `sudo apt purge rakitra-waf` |
 | Fedora | `sudo dnf remove rakitra-waf` | Also `sudo rm -r /etc/rakitra-waf /var/lib/rakitra-waf /var/log/rakitra-waf` |
+| Alpine | `apk del rakitra-waf` | Also `rm -r /etc/rakitra-waf /var/lib/rakitra-waf /var/log/rakitra-waf` |
 | Offline package | `sudo ./install.sh remove` | `sudo ./install.sh purge` |
 | Docker | `docker compose down` | `docker compose down --volumes` |
 | Kubernetes | `helm uninstall waf` | Also delete the volume claim |

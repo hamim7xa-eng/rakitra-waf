@@ -1,0 +1,39 @@
+#!/sbin/openrc-run
+
+name="Rakitra WAF"
+description="Self-hosted web application firewall"
+extra_started_commands="reload"
+description_reload="Use a changed configuration file without a restart"
+
+supervisor=supervise-daemon
+command=/usr/bin/rakitra-waf
+command_args=run
+command_user=rakitra-waf:rakitra-waf
+# Allows ports 80 and 443 without running as root.
+capabilities="^cap_net_bind_service"
+no_new_privs=yes
+respawn_delay=2
+rc_ulimit="-n 1048576"
+output_log=/var/log/rakitra-waf/rakitra-waf.log
+error_log=/var/log/rakitra-waf/rakitra-waf.log
+# Less memory, at the same speed.
+export MIMALLOC_ALLOW_THP=0
+
+depend() {
+    use net
+    after firewall
+}
+
+start_pre() {
+    checkpath --directory --owner rakitra-waf:rakitra-waf --mode 0750 \
+        /run/rakitra-waf /var/lib/rakitra-waf /var/log/rakitra-waf || return 1
+    # Installs an update that was prepared, if any, after checking its signature.
+    /usr/bin/rakitra-waf update install-staged || return 1
+    /usr/bin/rakitra-waf config check
+}
+
+reload() {
+    ebegin "Reloading $name"
+    /usr/bin/rakitra-waf reload
+    eend $?
+}

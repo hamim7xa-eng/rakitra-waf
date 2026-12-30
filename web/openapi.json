@@ -3357,6 +3357,70 @@
         }
       }
     },
+    "/api/v1/remote-access": {
+      "get": {
+        "tags": [
+          "integrations_api"
+        ],
+        "summary": "How the panel can be opened from other computers. `null` when it is closed.",
+        "operationId": "remote_access",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RemoteAccess"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "integrations_api"
+        ],
+        "summary": "Works after the service restarts.",
+        "operationId": "set_remote_access",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/replay": {
       "post": {
         "tags": [
@@ -9855,6 +9919,115 @@
               "type": "string"
             },
             "description": "Problems that did not prevent the new configuration from being used."
+          }
+        }
+      },
+      "RemoteAccess": {
+        "type": "object",
+        "description": "The panel, for other computers.",
+        "required": [
+          "listen",
+          "urls",
+          "allow",
+          "acme",
+          "own_certificate"
+        ],
+        "properties": {
+          "acme": {
+            "type": "boolean",
+            "description": "Whether the certificate comes from Let's Encrypt."
+          },
+          "allow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who may connect. Everyone when it is empty."
+          },
+          "days_left": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fingerprint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SHA-256."
+          },
+          "listen": {
+            "type": "string"
+          },
+          "own_certificate": {
+            "type": "boolean",
+            "description": "Browsers warn about a certificate that the server made itself."
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What people open in the browser."
+          }
+        }
+      },
+      "RemoteChange": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "listen",
+          "names"
+        ],
+        "properties": {
+          "accept_loosening": {
+            "type": "boolean"
+          },
+          "acme": {
+            "type": "boolean",
+            "description": "Get a certificate from Let's Encrypt."
+          },
+          "allow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "consent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AcmeConsent",
+                "description": "Needed once per server for `acme`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Only show what would change."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "listen": {
+            "type": "string"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Domains or IPs that people use to open the panel."
           }
         }
       },

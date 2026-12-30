@@ -26,9 +26,10 @@ getent passwd rakitra-waf >/dev/null || fail "user was not created"
 config=/etc/rakitra-waf/rakitra-waf.yaml
 [ "$(stat -c '%U %a' $config)" = "rakitra-waf 640" ] || fail "configuration owner: $(stat -c '%U %a' $config)"
 rakitra-waf config check
+# Asks the package, because the Debian image leaves out documentation when it installs.
 if [ "$kind" != offline ]; then
-    find /usr/share/doc/rakitra-waf /usr/share/licenses/rakitra-waf -name THIRD-PARTY-LICENSES.txt \
-        -size +0 2>/dev/null | grep -q . || fail "the licenses of the libraries are missing"
+    if command -v dpkg-query >/dev/null; then dpkg-query -L rakitra-waf; else rpm -ql rakitra-waf; fi |
+        grep -q /THIRD-PARTY-LICENSES.txt || fail "the licenses of the libraries are missing"
 fi
 
 # As the service user, on high ports because there are no systemd capabilities.

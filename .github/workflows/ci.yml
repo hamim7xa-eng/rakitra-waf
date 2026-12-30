@@ -124,6 +124,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
 
+  # The program is built twice, for two C libraries, so at the same time in two jobs. Only the
+  # libraries come from a cache. The workflow "release" builds everything from the start.
   packages:
     strategy:
       fail-fast: false
@@ -133,22 +135,95 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the libraries, or take them from the cache
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: glibc-cache
+          cache-from: type=gha,scope=glibc-${{ matrix.os }}
+          cache-to: type=gha,scope=glibc-${{ matrix.os }},mode=max,ignore-error=true
       - name: Build the .deb and .rpm packages
-        run: docker build -f deploy/docker/Dockerfile --target packages --output dist .
-      - name: Build the image
-        run: docker build -f deploy/docker/Dockerfile -t rakitra-waf .
+        run: docker buildx build -f deploy/docker/Dockerfile --target packages --output dist .
       - name: Install, run and remove the packages
         run: |
           for image in debian:bookworm-slim ubuntu:24.04 fedora:latest; do
             docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/deploy/package:/test:ro" \
               "$image" sh /test/test.sh
           done
+          mkdir files && cp dist/*.deb dist/*.rpm files/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.os }}
+          path: files
+          retention-days: 1
+          if-no-files-found: error
+
+  # The static program: the image, the offline package, and the package for Alpine.
+  static:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the libraries, or take them from the cache
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: musl-cache
+          cache-from: type=gha,scope=musl-${{ matrix.os }}
+          cache-to: type=gha,scope=musl-${{ matrix.os }},mode=max,ignore-error=true
+      - name: Build the image
+        run: |
+          docker buildx build -f deploy/docker/Dockerfile --load -t rakitra-waf .
+          docker run --rm rakitra-waf --version
+          size=$(docker save rakitra-waf | gzip | wc -c)
+          echo "Download size: $((size / 1000000)) MB"
+          [ "$size" -le 28000000 ] || { echo "::error::The image is larger than 28 MB"; exit 1; }
       - name: Build the offline package
-        run: docker build -f deploy/docker/Dockerfile --target offline --output dist/offline .
+        run: docker buildx build -f deploy/docker/Dockerfile --target offline --output dist/offline .
       - name: Install it without a network, on an older C library
         run: |
           docker run --rm --network none -v "$PWD/dist/offline:/dist:ro" \
             -v "$PWD/deploy/package:/test:ro" almalinux:9 sh /test/test.sh offline
+      - name: Build the Alpine package
+        run: |
+          docker buildx build -f deploy/docker/Dockerfile --target apk --output dist/apk .
+          mkdir files && cp dist/offline/*.tar.gz dist/apk/*.apk files/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: static-${{ matrix.os }}
+          path: files
+          retention-days: 1
+          if-no-files-found: error
+
+  # Like a person would, from a copy of the website.
+  install:
+    needs: [packages, static]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-${{ matrix.os }}"
+          path: files
+          merge-multiple: true
+      - name: Install from the package repositories
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq apt-utils createrepo-c
+          sh deploy/site/test.sh files
 
   release-check:
     runs-on: ubuntu-latest

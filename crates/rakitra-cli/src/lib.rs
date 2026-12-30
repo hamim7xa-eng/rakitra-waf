@@ -13,6 +13,7 @@ mod data;
 mod incidents;
 mod integrations;
 mod manage;
+mod panel;
 mod protocols;
 mod rules;
 mod statistics;
@@ -41,6 +42,7 @@ pub use integrations::{MetricsCommand, NotificationCommand, SyslogCommand};
 pub use manage::{
     EventsCommand, ExceptionCommand, FalsePositiveCommand, HistoryCommand, ReplayArgs,
 };
+pub use panel::PanelCommand;
 pub use protocols::{FeedCommand, RuleSetCommand, SchemaCommand};
 pub use rules::RuleCommand;
 pub use statistics::StatisticsArgs;
@@ -199,6 +201,11 @@ pub enum Command {
         #[command(subcommand)]
         command: UpdateCommand,
     },
+    /// Open the web panel on a domain, for other computers
+    Panel {
+        #[command(subcommand)]
+        command: PanelCommand,
+    },
     /// Set up and view metrics for Prometheus
     Metrics {
         #[command(subcommand)]
@@ -295,6 +302,7 @@ pub fn execute(command: &Command) -> Result<bool> {
         Command::Data { command } => data::execute(command),
         Command::Backup { command } => backup::execute(command),
         Command::Update { command } => update::execute(command),
+        Command::Panel { command } => panel::panel(command),
         Command::Metrics { command } => integrations::metrics(command),
         Command::Notification { command } => integrations::notifications(command),
         Command::Syslog { command } => integrations::syslog(command),

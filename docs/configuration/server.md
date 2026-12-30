@@ -58,17 +58,18 @@ admin:
 | `remote.listen` | required | Address and port |
 | `remote.names` | required | Domains or IP addresses that you use to open it, without a port. Other names are refused |
 | `remote.allow` | `[]` | Addresses that may connect. Everyone when it is empty |
+| `remote.acme` | `false` | Get and renew a certificate from Let's Encrypt. Needs [`acme`](#acme), full domains in `names`, and port 80 |
 | `remote.certificate` | absent | PEM file with a certificate and its intermediates |
 | `remote.key` | absent | PEM file with the private key |
 
-To set it up:
+The command [`panel open`](../tutorial/cli/getting-started.md#panel-open) writes this section for you. To set it up by hand:
 
 1. Add the section and put the address of your office or VPN in `allow`. Without it, everyone on the internet can try to sign in, and can delay your account by entering wrong passwords.
 2. Restart: `sudo systemctl restart rakitra-waf`
 3. Open the port in the firewall of the server.
 4. Open `https://waf.example.com:9443`.
 
-Without `certificate` and `key`, the server makes its own certificate. The browser warns about it, because nobody has confirmed it. `sudo rakitra-waf doctor` on the server shows its fingerprint, so you can compare it with the one in the browser. To avoid the warning, use a certificate that another tool renews. The server notices a renewed file by itself.
+Without `acme`, `certificate`, and `key`, the server makes its own certificate. The browser warns about it, because nobody has confirmed it. `sudo rakitra-waf doctor` on the server shows its fingerprint, so you can compare it with the one in the browser. To avoid the warning, set `acme: true`, or use a certificate that another tool renews. The server notices a renewed file by itself.
 
 ## logging
 

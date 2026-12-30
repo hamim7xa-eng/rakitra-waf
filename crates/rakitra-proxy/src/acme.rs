@@ -20,13 +20,15 @@ use openssl::pkey::{PKey, Private};
 use openssl::stack::Stack;
 use openssl::x509::X509ReqBuilder;
 use openssl::x509::extension::SubjectAlternativeName;
-use rakitra_rules::{AcmeConfig, AppConfig};
+use rakitra_rules::AcmeConfig;
 use tokio::time::Instant;
 
 use crate::gateway::Gateway;
 use crate::tls::Certificate;
 
 pub(crate) const CHALLENGE_PATH: &[u8] = b"/.well-known/acme-challenge/";
+/// Not a valid name of an application, so that it cannot be the same as one.
+const PANEL: &str = "_panel";
 const FIRST_RETRY: Duration = Duration::from_secs(5 * 60);
 const LONGEST_RETRY: Duration = Duration::from_secs(12 * 60 * 60);
 const ORDER_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -64,6 +66,8 @@ impl Challenges {
 pub(crate) struct Manager {
     /// When a failed application may be tried again, to stay within the authority's limits.
     retries: HashMap<String, (Instant, Duration)>,
+    /// The control plane reads it from the file.
+    panel: Option<Certificate>,
 }
 
 impl Manager {
@@ -90,52 +94,87 @@ impl Manager {
                 continue;
             }
             // A reload may have replaced the state while the certificate was being saved.
-            if let Some(stored) = load(&acme.storage, config).filter(|stored| usable(stored)) {
+            if let Some(stored) = load(&acme.storage, &config.name).filter(|stored| usable(stored))
+            {
                 app.runtime.certificate.store(Some(Arc::new(stored)));
                 continue;
             }
-            let retry = self.retries.get(&config.name).copied();
-            if retry.is_some_and(|(at, _)| at > Instant::now()) {
-                continue;
-            }
-
-            let ordered = tokio::time::timeout(ORDER_TIMEOUT, order(acme, config, gateway)).await;
-            gateway.challenges().clear();
-            let error = match ordered.unwrap_or_else(|_| Err("timed out".into())) {
-                Ok(certificate) => {
-                    tracing::info!(target: "rakitra_waf::tls", app = config.name,
-                        days = certificate.days_left(), "certificate issued");
+            let ordered = self.order(acme, &config.name, &config.domains, gateway);
+            let error = match ordered.await {
+                Some(Ok(certificate)) => {
                     app.runtime.certificate.store(Some(Arc::new(certificate)));
-                    self.retries.remove(&config.name);
                     None
                 }
-                Err(error) => {
-                    let delay =
-                        retry.map_or(FIRST_RETRY, |(_, delay)| (delay * 2).min(LONGEST_RETRY));
-                    tracing::error!(target: "rakitra_waf::tls", app = config.name, error,
-                        retry_seconds = delay.as_secs(), "certificate could not be issued");
-                    self.retries
-                        .insert(config.name.clone(), (Instant::now() + delay, delay));
-                    Some(error)
-                }
+                Some(Err(error)) => Some(error),
+                None => continue,
             };
             *app.runtime
                 .acme_error
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner) = error;
         }
+        self.renew_panel(acme, &state.snapshot.panel_names, gateway)
+            .await;
+    }
+
+    async fn renew_panel(&mut self, acme: &AcmeConfig, names: &[String], gateway: &Gateway) {
+        let usable = |certificate: &Certificate| {
+            !certificate.is_due() && names.iter().all(|name| certificate.covers(name))
+        };
+        if names.is_empty() || self.panel.as_ref().is_some_and(usable) {
+            return;
+        }
+        self.panel = load(&acme.storage, PANEL).filter(usable);
+        if self.panel.is_none()
+            && let Some(Ok(certificate)) = self.order(acme, PANEL, names, gateway).await
+        {
+            self.panel = Some(certificate);
+        }
+    }
+
+    /// `None` when it is too early to try again.
+    async fn order(
+        &mut self,
+        acme: &AcmeConfig,
+        name: &str,
+        domains: &[String],
+        gateway: &Gateway,
+    ) -> Option<Result<Certificate, String>> {
+        let retry = self.retries.get(name).copied();
+        if retry.is_some_and(|(at, _)| at > Instant::now()) {
+            return None;
+        }
+        let ordered = order(acme, name, domains, gateway);
+        let ordered = tokio::time::timeout(ORDER_TIMEOUT, ordered).await;
+        gateway.challenges().clear();
+        let ordered = ordered.unwrap_or_else(|_| Err("timed out".into()));
+        match &ordered {
+            Ok(certificate) => {
+                tracing::info!(target: "rakitra_waf::tls", app = name,
+                    days = certificate.days_left(), "certificate issued");
+                self.retries.remove(name);
+            }
+            Err(error) => {
+                let delay = retry.map_or(FIRST_RETRY, |(_, delay)| (delay * 2).min(LONGEST_RETRY));
+                tracing::error!(target: "rakitra_waf::tls", app = name, error,
+                    retry_seconds = delay.as_secs(), "certificate could not be issued");
+                self.retries
+                    .insert(name.into(), (Instant::now() + delay, delay));
+            }
+        }
+        Some(ordered)
     }
 }
 
 async fn order(
     acme: &AcmeConfig,
-    app: &AppConfig,
+    name: &str,
+    domains: &[String],
     gateway: &Gateway,
 ) -> Result<Certificate, String> {
     let failed = |error: instant_acme::Error| error.to_string();
     let account = account(acme).await?;
-    let names: Vec<_> = app
-        .domains
+    let names: Vec<_> = domains
         .iter()
         .map(|name| name.to_ascii_lowercase())
         .collect();
@@ -185,7 +224,7 @@ async fn order(
     // Key and certificate share one file, so that they can never be out of step.
     let mut content = key;
     content.extend_from_slice(chain.as_bytes());
-    write_private(&certificate_path(&acme.storage, &app.name), &content)
+    write_private(&certificate_path(&acme.storage, name), &content)
         .map_err(|error| format!("cannot save the certificate: {error}"))?;
     Ok(certificate)
 }
@@ -251,13 +290,18 @@ fn signing_request(names: &[String]) -> Result<(Vec<u8>, Vec<u8>), openssl::erro
     Ok((key.private_key_to_pem_pkcs8()?, request.build().to_der()?))
 }
 
-fn certificate_path(storage: &Path, app: &str) -> PathBuf {
-    storage.join(format!("{app}.pem"))
+fn certificate_path(storage: &Path, name: &str) -> PathBuf {
+    storage.join(format!("{name}.pem"))
 }
 
-/// The stored certificate of an application, if there is a readable one.
-pub(crate) fn load(storage: &Path, app: &AppConfig) -> Option<Certificate> {
-    let path = certificate_path(storage, &app.name);
+/// The file with the key and certificate of the panel, once there is one.
+pub fn panel_certificate(storage: &Path) -> PathBuf {
+    certificate_path(storage, PANEL)
+}
+
+/// The stored certificate of an application or the panel, if there is a readable one.
+pub(crate) fn load(storage: &Path, name: &str) -> Option<Certificate> {
+    let path = certificate_path(storage, name);
     let content = fs::read(&path).ok()?;
     Certificate::from_pem(&content, &content)
         .inspect_err(|error| {

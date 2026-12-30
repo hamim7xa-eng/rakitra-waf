@@ -18,6 +18,7 @@ mod kubernetes;
 mod metrics;
 mod observe;
 mod onboarding;
+mod remote;
 mod rules;
 mod schema;
 mod statistics;
