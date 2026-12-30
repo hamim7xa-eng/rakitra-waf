@@ -132,6 +132,8 @@ The first attempt of the release workflow failed, because GitHub denied the firs
 
 The image and the Helm chart on `ghcr.io` are public (December 30, 2026), and can be read without signing in. They were not started from there yet.
 
+There is a new page about [what an application knows about its visitors](../docs/configuration/visitor-information.md) (December 30, 2026). A test checks the headers that it promises. The examples for the frameworks have not been run yet.
+
 ## Next
 
 1. Ask someone new to install it, and repair what they stumble over.
