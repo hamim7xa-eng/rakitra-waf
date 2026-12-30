@@ -5,7 +5,7 @@
 For maintainers. A branch `release/X.Y.Z` is merged into `main`, and the tag `vX.Y.Z` on `main` starts the workflow that builds the packages. The [branch rules](../../CONTRIBUTING.md#branches) explain why.
 
 > [!NOTE]
-> There has been no release yet, and there is no official release key. The steps below are written and have not been run from start to end.
+> Signing can be tried without a release: start CI by hand with `gh workflow run ci.yml --ref <branch>`, and look at the job `signing`.
 
 ## Make the release key once
 
@@ -73,7 +73,7 @@ This example releases version 0.2.0.
    ```
 
 6. Open a pull request from `main` into `develop`, so both have the same version.
-7. The workflow `release` now builds the packages for Intel, AMD, and ARM, signs their checksums, and makes a draft release on GitHub with the notes of this version. A version such as `0.2.0-rc.1` is marked as a pre-release. It also pushes the image to `ghcr.io/rakitra-apps/rakitra-waf`, under the version. Look at the draft, then publish it.
+7. The workflow `release` now builds the packages for Intel, AMD, and ARM, signs their checksums, checks the signatures, and makes a draft release on GitHub with the notes of this version. A version such as `0.2.0-rc.1` is marked as a pre-release. It also pushes the image to `ghcr.io/rakitra-apps/rakitra-waf`, under the version. Look at the draft, then publish it.
 8. Publishing starts the workflow `publish`. It makes the website with the package repositories, moves the tag `latest` of the image, and pushes the Helm chart. They have the newest stable version, or the newest pre-release as long as there is no stable one.
 
 The workflow stops when the tag is not on `main`, differs from the version in `Cargo.toml`, when `CHANGELOG.md` has no text for the version, or when the variable with the release key is missing.

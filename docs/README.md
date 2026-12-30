@@ -2,8 +2,8 @@
 
 Rakitra WAF is a web application firewall that you run on your own server. It stands in front of your website or API, stops attacks, and passes the other requests on.
 
-> [!WARNING]
-> Rakitra WAF is in pre-alpha. Try it on a test server. Do not use it to protect a production application yet.
+> [!IMPORTANT]
+> Version 1.0 is new, and has not run for a long time on real servers yet. Try it on a test server first, and start in detect mode, which only records.
 
 ## Find what you need
 

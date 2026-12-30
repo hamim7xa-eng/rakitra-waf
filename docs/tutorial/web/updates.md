@@ -5,7 +5,7 @@
 New versions repair mistakes and recognize new attacks. Choose Server, Updates. Only admins see it. The same topic for the [CLI](../cli/updates.md) and the [TUI](../tui/updates.md).
 
 > [!NOTE]
-> There is no official release yet. A program that you build yourself has no key to check releases, so it cannot update itself, and the page says so. Update it the way you installed it, see [Upgrade and uninstall](../../installation/upgrade-and-uninstall.md).
+> A program that you build yourself has no key to check releases, so it cannot update itself, and the page says so. Update it the way you installed it, see [Upgrade and uninstall](../../installation/upgrade-and-uninstall.md).
 
 The first line says which version runs now. Only versions with a valid signature can be installed, and nothing installs itself.
 

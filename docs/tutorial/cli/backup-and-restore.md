@@ -137,7 +137,7 @@ rakitra-waf backup restore [OPTIONS] <NAME>
 
 ```console
 $ rakitra-waf backup restore rakitra-waf-20261229-174049.rkbak --passphrase-file pass.txt --yes
-Restore pending: rakitra-waf-20261229-174049.rkbak (created 2026-12-30 00:40 +07:00, version 0.1.0-alpha.0, applications: 2)
+Restore pending: rakitra-waf-20261229-174049.rkbak (created 2026-12-30 00:40 +07:00, version 1.0.0, applications: 2)
 Restart the service to apply it: sudo systemctl restart rakitra-waf
 ```
 
@@ -181,7 +181,7 @@ rakitra-waf restore [OPTIONS] <FILE>
 
    ```console
    $ rakitra-waf restore backup.rkbak --check --passphrase-file pass.txt
-   ✓ The backup is intact: created 2026-12-30 00:40 +07:00, version 0.1.0-alpha.0, applications: 2.
+   ✓ The backup is intact: created 2026-12-30 00:40 +07:00, version 1.0.0, applications: 2.
    ```
 
 3. Stop the service, restore, and start it:

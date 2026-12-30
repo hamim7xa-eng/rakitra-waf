@@ -132,7 +132,7 @@ Add `--json` to get data that a program can read. Times are milliseconds since 1
 
 ```console
 $ rakitra-waf status --json
-{"status":"ok","version":"0.1.0-alpha.0","uptime_seconds":19,"apps":1}
+{"status":"ok","version":"1.0.0","uptime_seconds":19,"apps":1}
 ```
 
 With [jq](https://jqlang.github.io/jq/) you can pick out what you need. This prints each application that is not in block mode:
@@ -184,7 +184,7 @@ It has no options of its own.
 ```console
 $ rakitra-waf status
 ● Online
-Version       0.1.0-alpha.0
+Version       1.0.0
 Applications  1
 Uptime        19 seconds
 ```

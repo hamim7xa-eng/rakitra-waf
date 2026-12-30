@@ -14,10 +14,10 @@ A Helm chart installs Rakitra WAF in a cluster. It was tested on `kind` and on `
 
 ## Step 1: choose a version
 
-The chart is at `oci://ghcr.io/rakitra-apps/charts/rakitra-waf`, and uses the image `ghcr.io/rakitra-apps/rakitra-waf` of the same version. Take one from the [releases page](https://github.com/rakitra-apps/rakitra-waf/releases), without the `v`. Helm needs it for a pre-release, such as `0.1.0-alpha.1`:
+The chart is at `oci://ghcr.io/rakitra-apps/charts/rakitra-waf`, and uses the image `ghcr.io/rakitra-apps/rakitra-waf` of the same version. Take one from the [releases page](https://github.com/rakitra-apps/rakitra-waf/releases), without the `v`. For example:
 
 ```sh
-VERSION=0.1.0-alpha.1
+VERSION=1.0.0
 ```
 
 ## Step 2, as a gateway

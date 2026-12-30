@@ -2,7 +2,7 @@
 
 [Rakitra WAF documentation](../README.md) › [HTTP API](README.md)
 
-An update is a signed package. The server only installs packages with a valid signature, at the next start of the service. There is no official release yet, so today these calls are only useful with [your own release key](../development/releasing.md).
+An update is a signed package. The server only installs packages with a valid signature, at the next start of the service. There is no official address with such packages yet, so today these calls are only useful with [your own release key](../development/releasing.md). [Upgrade and uninstall](../installation/upgrade-and-uninstall.md) says how to upgrade an ordinary installation.
 
 The same tasks in the [CLI](../tutorial/cli/updates.md), the [TUI](../tutorial/tui/updates.md), and the [web panel](../tutorial/web/updates.md).
 
@@ -24,7 +24,7 @@ Example answer:
 
 ```json
 {
-  "version": "0.1.0-alpha.0",
+  "version": "1.0.0",
   "target": "linux-x86_64",
   "trusted": false,
   "source": null,

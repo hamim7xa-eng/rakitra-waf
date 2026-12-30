@@ -85,7 +85,7 @@ Press `5`, then Tab.
  Fine for most websites. More servers help when there is too much traffic for one, or when it must go on when one
  stops. See Cluster in the documentation.
 
- Version       0.1.0-alpha.0
+ Version       1.0.0
  Applications  2
  Running for   27 min
 

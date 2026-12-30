@@ -78,7 +78,7 @@ On Alpine, use `rc-update add rakitra-waf` and `rc-service rakitra-waf start` in
 
 ```console
 ● Online
-Version       0.1.0-alpha.0
+Version       1.0.0
 Applications  0
 Uptime        3 seconds
 ```

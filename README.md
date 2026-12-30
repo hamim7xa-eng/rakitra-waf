@@ -16,7 +16,7 @@ See why a request was flagged, try a change on recorded traffic first, and undo 
 [![CI](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rakitra-apps/rakitra-waf/actions/workflows/ci.yml?query=branch%3Amain)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/19031/badge)](https://www.bestpractices.dev/projects/19031)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rakitra-apps/rakitra-waf/badge)](https://scorecard.dev/viewer/?uri=github.com/rakitra-apps/rakitra-waf)
-[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](xtask/PROGRESS.md)
+[![Release](https://img.shields.io/github/v/release/rakitra-apps/rakitra-waf?color=orange)](https://github.com/rakitra-apps/rakitra-waf/releases)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 [![Rust 1.100](https://img.shields.io/badge/rust-1.100-b7410e?logo=rust&logoColor=white)](rust-toolchain.toml)
 [![Linux: amd64 and arm64](https://img.shields.io/badge/linux-amd64%20%7C%20arm64-555?logo=linux&logoColor=white)](#quick-start)
@@ -25,8 +25,8 @@ See why a request was flagged, try a change on recorded traffic first, and undo 
 
 </div>
 
-> [!WARNING]
-> **Rakitra WAF is in pre-alpha. Do not use it to protect a production application yet.** The features work in tests, but have not been proven on real servers. [Progress](xtask/PROGRESS.md) says what was measured and what was not.
+> [!IMPORTANT]
+> **Version 1.0 is new, and has not run for a long time on real servers yet.** Every required feature has a test or a report. Try it on a test server first, and start in detect mode, which only records. There has been no outside security audit. [Progress](xtask/PROGRESS.md) says what was measured and what was not.
 
 ## What it does
 

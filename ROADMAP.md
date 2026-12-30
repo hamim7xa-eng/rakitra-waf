@@ -4,34 +4,24 @@ What we plan for Rakitra WAF, in order. There are no dates, because safety comes
 
 ## Where we are
 
-Rakitra WAF is in pre-alpha. The planned features work in tests on developer machines, but have not been proven on real servers. [Progress](xtask/PROGRESS.md) has the details and the measurements.
+Version 1.0 is the first release. Every required feature has a test or a report, but it has not run for a long time on real servers. [Progress](xtask/PROGRESS.md) has the details and the measurements.
 
-## Now: the first public alpha
-
-- Make the official release key, and publish the first signed release, with packages for `apt`, `dnf`, and `apk`, and an image
-- Have new people install it and protect a first application, in less than 15 minutes
-- Try it with real services: Let's Encrypt, Telegram, Discord, Prometheus, and a SIEM
-- Have native speakers read the translations of the panel
-
-## Next: beta
+## Next
 
 - Try it for a longer time on real servers, and in front of real applications
+- Have more new people install it, and repair what they stumble over
+- Try it with the real services of Telegram, Discord, Prometheus, a SIEM, and sign-in providers
+- Have native speakers read the translations of the panel
 - Repeat the speed tests on rented and physical servers
 - Close the [gaps in the detection](docs/development/architecture.md#detection) that matter most
 - Test PostgreSQL and larger clusters more
-- Prove every feature in [features.toml](xtask/features.toml) with a test or a report
-
-## Version 1.0
-
 - Longer tests with random input
-- Every required feature is done. The release tool refuses version 1.0.0 before that
-- A promise that the configuration format and the API stay compatible
 
 ## Ideas for later
 
 Not decided. Tell us in the [Discussions](https://github.com/rakitra-apps/rakitra-waf/discussions) what you need.
 
-- An outside security audit. It has not been done, and version 1.0 does not wait for it
+- An outside security audit. It has not been done
 - Response rules of the OWASP Core Rule Set
 - Login locks, tokens, and the queue shared between servers, not only rate limits
 - Searching for accounts and limiting groups with LDAP

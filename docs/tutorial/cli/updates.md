@@ -40,7 +40,7 @@ It has no options of its own.
 
 ```console
 $ rakitra-waf update status
-Running   0.1.0-alpha.0 (linux-x86_64)
+Running   1.0.0 (linux-x86_64)
 ! This program was built without a release key, so it does not install updates.
 Source    not set (update.url)
 ```
