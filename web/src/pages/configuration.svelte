@@ -7,6 +7,7 @@
   import Review, { type Send } from '$lib/components/review.svelte';
   import Button from '$lib/components/ui/button.svelte';
   import Choice from '$lib/components/ui/choice.svelte';
+  import Confirm from '$lib/components/ui/confirm.svelte';
   import Dialog from '$lib/components/ui/dialog.svelte';
   import Field from '$lib/components/ui/field.svelte';
   import Load from '$lib/components/ui/load.svelte';
@@ -28,6 +29,7 @@
   let shown = $state.raw<{ now: Schemas['VersionDetail']; before?: string }>();
   let view = $state('changes');
   let writing = $state(false);
+  let loading = $state(false);
   let yaml = $state('');
   let note = $state('');
   let change = $state.raw<Change>();
@@ -70,6 +72,13 @@
   const keep = ({ version, yaml }: Schemas['VersionDetail']) =>
     download(`rakitra-waf-${version.id}.yaml`, yaml, 'text/yaml');
 
+  async function reload() {
+    done = error = '';
+    const { apps, warnings } = await ask(api.POST('/api/v1/config/reload'));
+    done = [t('The file was loaded. Applications: {apps}.', { apps }), ...warnings.map(said)].join(' ');
+    await versions.refresh();
+  }
+
   const edit = () =>
     attempt(async () => {
       done = note = '';
@@ -110,6 +119,7 @@
   about={t('All settings of this server are in one file. Every change, also one made elsewhere in this panel, becomes a new version. You can always go back.')}
 >
   <Button variant="outline" onclick={save} disabled={busy || !versions.data?.length}>{t('Download')}</Button>
+  {#if mayWrite}<Button variant="outline" onclick={() => (loading = true)}>{t('Load the file again')}</Button>{/if}
   {#if mayWrite}<Button onclick={edit} disabled={busy || !versions.data}>{t('Edit as text')}</Button>{/if}
 </Title>
 {#if done}<Notice kind="success" class="mb-4">{done}</Notice>{/if}
@@ -211,6 +221,18 @@
       {/if}
     </div>
   </Dialog>
+{/if}
+{#if loading}
+  <Confirm
+    title={t('Load the file again')}
+    action={t('Load')}
+    onclose={() => (loading = false)}
+    onconfirm={reload}
+  >
+    <p>
+      {t('Do this after someone changed the file on the server. No connection is dropped. If the file has a mistake, the old settings stay in use.')}
+    </p>
+  </Confirm>
 {/if}
 {#if writing}
   <Dialog title={t('Edit as text')} onclose={() => (writing = false)} drawer>

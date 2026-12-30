@@ -14,7 +14,7 @@ ssh -L 9180:127.0.0.1:9180 alex@waf.example.com
 
 Leave that terminal open, and go to `http://localhost:9180` in your browser. Traffic goes through the encrypted SSH connection.
 
-To open the panel without a tunnel, an admin turns on [remote access](../../configuration/server.md#remote-access).
+To open the panel without a tunnel, an admin turns on [remote access](#open-the-panel-for-other-computers).
 
 ## Create the first account
 
@@ -33,6 +33,20 @@ You need an authenticator app on your phone, such as Google Authenticator, Aegis
 6. **Save your recovery codes.** Each code works once in place of your phone. You will not see them again. Use `Copy all` or `Download`, and store them in a password manager. Tick `I have saved them` and choose `Open the panel`.
 
 If someone invited you, open the address that you received, and paste your code in `Invitation token`. The other steps are the same. Your admin already chose your email address and role.
+
+## Open the panel for other computers
+
+An admin does this once, through the tunnel. Later, everybody opens the panel at its own address.
+
+1. Choose Server, Remote access, and turn on `Allow other computers`.
+2. Fill in `Domains of this panel`, such as `waf.example.com`. It has to point to this server, and must not be a domain of an application.
+3. Fill in `Who may connect`: the addresses of your office or VPN, such as `203.0.113.0/24`. Include your own.
+4. Choose the certificate. `Automatic (Let's Encrypt)` is free and renewed for you, and needs port 80 to be open to the internet.
+5. Choose `Review and save`. You see the lines that change, and have to agree when more people can reach the panel.
+6. Restart the service: `sudo systemctl restart rakitra-waf`
+7. Open port 9443 in the firewall, and go to `https://waf.example.com:9443`.
+
+The page then shows whether the certificate is there and how long it is valid. To close the panel again, turn `Allow other computers` off. If you came in through that address, you can no longer use it after the restart.
 
 ## Sign in
 

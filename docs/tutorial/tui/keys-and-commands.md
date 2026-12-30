@@ -157,6 +157,7 @@ Each change still shows the approval window first.
 | Monitoring | `monitoring`, `metrics` |
 | Backup | `backup` |
 | Updates | `updates`, `update` |
+| Remote access | `remote access`, `panel` |
 | Users | `settings`, `users` |
 | API tokens | `tokens`, `api tokens` |
 | Notifications | `notifications` |

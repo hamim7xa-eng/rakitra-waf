@@ -41,6 +41,10 @@ Some settings, such as the ports, need a restart of the service. The [configurat
 
 `Download` saves the active configuration as a file. It contains no passwords of users, but it does tell how your network is built, so keep it private.
 
+## Load the file again
+
+Someone changed the file on the server with an editor. Choose `Load the file again`, then `Load`. No connection is dropped. If the file has a mistake, the page shows it, and the old settings stay in use.
+
 ---
 
 Previous: [Updates in the web panel](updates.md) · Next: [Security check and cluster in the web panel](security-check-and-cluster.md)

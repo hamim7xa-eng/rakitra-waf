@@ -28,6 +28,7 @@ Read [Getting started](getting-started.md) first, and keep [Keys and commands](k
 | Install rules from others | [Rule packages and feeds](rule-packages-and-feeds.md) | `4` Protection, Rule packages |
 | Find weak spots, and see all servers | [Security check and cluster](security-check-and-cluster.md) | `5` Server, Security check and Servers |
 | Make and restore a backup | [Backup and restore](backup-and-restore.md) | `5` Server, Backup |
+| Let other computers connect | [Getting started](getting-started.md#allow-other-computers) | `5` Server, Remote access |
 | Install a new version | [Updates](updates.md) | `5` Server, Updates |
 | Manage people and programs, and see who did what | [Users, tokens, and audit](users-tokens-and-audit.md) | `6` Settings, Users, API tokens, and Audit log |
 | Get alerts, and connect Prometheus or a log server | [Notifications, metrics, and syslog](notifications-metrics-and-syslog.md) | `6` Settings, Notifications, and `5` Server, Monitoring |

@@ -9,6 +9,10 @@
   let { text, label, class: className }: Props = $props();
   let result = $state<'copied' | 'blocked'>();
 
+  const said = $derived(
+    { copied: t('Copied'), blocked: t('Select and copy it'), none: '' }[result ?? 'none'],
+  );
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
@@ -26,7 +30,7 @@
   {:else}
     <Copy class="size-4" aria-hidden="true" />
   {/if}
-  <span role="status">
-    {result === 'copied' ? t('Copied') : result === 'blocked' ? t('Select and copy it') : label}
-  </span>
+  {said || label}
 </Button>
+<!-- Outside the button: inside, browsers leave its text out of the name of the button. -->
+<span role="status" class="sr-only">{said}</span>

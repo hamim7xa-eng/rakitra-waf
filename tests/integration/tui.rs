@@ -387,6 +387,23 @@ fn sets_metrics_and_syslog() {
 }
 
 #[test]
+fn opens_the_panel_for_other_computers() {
+    let waf = Waf::start("detect");
+    let [address] = free_addresses();
+    let mut tty = Tty::open(&waf, 80, "");
+    tty.sees("● Online");
+    tty.press(":panel\r", "Closed for other computers");
+    tty.press("e", "Allow other computers");
+    let form = format!("waf.shop.test{DOWN}127.0.0.1{DOWN}\u{15}{address}{DOWN}{DOWN}{RIGHT}\r");
+    tty.press(&form, "+  accept_terms: true");
+    tty.press("\r", "Applied as version");
+    tty.press("\r", "https://waf.shop.test")
+        .sees("127.0.0.1/32");
+    let status = waf.ask(&["panel", "status"]);
+    assert_eq!(status["acme"], true, "{status}");
+}
+
+#[test]
 fn shows_the_cluster() {
     let waf = Waf::start("detect");
     let mut tty = Tty::open(&waf, 80, "");

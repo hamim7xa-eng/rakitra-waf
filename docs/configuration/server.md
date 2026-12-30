@@ -19,7 +19,7 @@ proxy:
 | `https_port` | `443` | The port that visitors see for HTTPS. Change it only when it differs from `listen_tls`, for example behind Docker |
 | `body_memory_mb` | `256` | Memory for all request bodies that are being inspected at the same time. When it is full, new requests with a body get status `503` |
 
-`0.0.0.0` means all IPv4 addresses of the server. Use `"[::]:80"` for IPv6. A change here needs a restart.
+`0.0.0.0` means all IPv4 addresses of the server. Use `"[::]:80"` for IPv6. On Linux, that normally accepts IPv4 too, so do not list both. A change here needs a restart.
 
 ## admin
 

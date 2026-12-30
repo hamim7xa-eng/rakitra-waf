@@ -24,10 +24,12 @@ mod safety;
 mod scale;
 mod smuggling;
 mod statistics;
+mod streams;
 mod tls;
 mod tui;
 mod update;
 mod upstreams;
+mod visitors;
 
 use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
@@ -140,6 +142,18 @@ fn status_uses_the_private_socket() {
     let health: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(health["status"], "ok");
     assert_eq!(health["apps"], 2);
+}
+
+#[test]
+fn the_panel_can_be_turned_off() {
+    let mut waf = Waf::start("block");
+    assert!(std::net::TcpStream::connect(waf.panel).is_ok());
+    waf.edit_config("admin: {", "admin: {web_ui: false, ");
+    waf.restart();
+    assert!(std::net::TcpStream::connect(waf.panel).is_err());
+    // Everything else goes on, and the command line still works.
+    assert!(waf.get("shop.test", "/", "").starts_with("HTTP/1.1 200"));
+    assert!(waf.cli(&["app", "list"]).status.success());
 }
 
 #[test]

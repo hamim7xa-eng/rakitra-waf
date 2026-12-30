@@ -18,7 +18,7 @@ If you see an error about the connection, check that the service is running with
 
 ## Open it for another server
 
-This works after [remote access](../../configuration/server.md#remote-access) is on:
+This works after [remote access](#allow-other-computers) is on:
 
 ```sh
 rakitra-waf tui --server https://waf.example.com:9443
@@ -35,6 +35,25 @@ If you signed in before with [`rakitra-waf login`](../cli/getting-started.md#log
 Press Tab to go to the next field and Enter to sign in. `Ctrl+S` chooses another server, and `Ctrl+C` quits. The same window comes back when your session has ended. What you may do depends on the [role](../../concepts.md) of your account.
 
 If the server uses its own certificate, run `rakitra-waf login` first. That command shows the fingerprint and asks if you trust it.
+
+## Allow other computers
+
+The web panel, the command line, and the TUI can only be used on the server itself until an admin allows more.
+
+1. Press `5` for Server, and go to the tab Remote access.
+2. Press `e`, and fill in the form:
+
+   | Field | What to type |
+   |---|---|
+   | Domains | The name for the panel, such as `waf.example.com`. It has to point to this server |
+   | Who may connect | IPs or networks, such as `203.0.113.0/24`. `everyone` allows all |
+   | Address | IP and port to listen on. `0.0.0.0:9443` is every address of the server |
+   | Use Let's Encrypt | A free certificate. Port 80 has to be open to the internet |
+
+3. Look at the lines that change, and press Enter.
+4. Restart the service: `sudo systemctl restart rakitra-waf`
+
+The tab then shows the address, who may connect, and how long the certificate is valid. `d` closes it again.
 
 ## The home screen
 

@@ -3,7 +3,11 @@
 
 mod crs;
 mod measure;
+#[cfg(test)]
+mod outside;
 mod package;
+#[cfg(test)]
+mod parity;
 mod release;
 mod wire;
 
@@ -187,7 +191,9 @@ fn release_check(root: &Path, as_version: Option<Version>) -> Result<ExitCode> {
     };
     let brd = std::fs::read_to_string(root.join("xtask/BUSINESS-REQUIREMENTS.md"))?;
     let features = std::fs::read_to_string(root.join("xtask/features.toml"))?;
-    let report = release::check(&brd, &features, &version, &|path| root.join(path).is_file())?;
+    let report = release::check(&brd, &features, &version, &|path, test| {
+        std::fs::read_to_string(root.join(path)).is_ok_and(|text| text.contains(test))
+    })?;
 
     println!(
         "Version {version}: {} of {} items done.",
