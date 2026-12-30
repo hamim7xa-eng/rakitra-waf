@@ -839,8 +839,13 @@ evidence = [
 [items.SC-06]
 title = "Signed releases and rule packages"
 milestone = "M4"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  ".github/scripts/sign.sh#The image was accepted with a wrong signer",
+  ".github/workflows/release.yml#sign.sh files files",
+  "crates/rakitra-control/src/update/mod.rs#only_what_was_signed_is_accepted",
+  "tests/integration/streams.rs#only_signed_patches_are_offered_and_a_person_applies_them",
+]
 
 [items.SC-07]
 title = "Role-based access control"
