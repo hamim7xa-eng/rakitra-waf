@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+### Added
+
+- Documentation: [what your application knows about a visitor](docs/configuration/visitor-information.md), such as the IP address, with examples for web servers and frameworks.
+
 ## [1.0.0] - 2026-12-30
 
 The first release. It is new, and has not run for a long time on real servers yet, so start in detect mode.
