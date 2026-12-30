@@ -102,7 +102,9 @@ admin: {{socket: '{socket}', listen: '{panel}'{admin}}}
     fn wait_until_ready(&self) {
         let ready = eventually(|| {
             let open = |address: &SocketAddr| TcpStream::connect(address).is_ok();
-            [self.proxy, self.tls, self.panel].iter().all(open) && self.socket().exists()
+            let config = std::fs::read_to_string(self.config()).unwrap();
+            let panel = config.contains("web_ui: false") || open(&self.panel);
+            [self.proxy, self.tls].iter().all(open) && panel && self.socket().exists()
         });
         assert!(ready, "rakitra-waf did not start: {}", self.logs());
         // The database is opened after the ports, and commands need it. A test that brings its

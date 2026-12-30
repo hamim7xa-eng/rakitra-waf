@@ -5687,6 +5687,7 @@ dependencies = [
  "rakitra-engine",
  "rakitra-rules",
  "rakitra-seclang",
+ "regex",
  "semver",
  "serde",
  "serde-saphyr",

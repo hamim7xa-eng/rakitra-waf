@@ -39,12 +39,13 @@ pub struct Report {
 }
 
 /// Every item in the BRD must be tracked, and nothing else. From 1.0.0 on, every item must also
-/// be done. Items that claim to be done always need evidence that exists.
+/// be done. Items that claim to be done always need evidence that exists: `exists` gets a file and
+/// the name of a test in it, which may be empty.
 pub fn check(
     brd: &str,
     features: &str,
     version: &Version,
-    exists: &dyn Fn(&str) -> bool,
+    exists: &dyn Fn(&str, &str) -> bool,
 ) -> Result<Report> {
     let required = brd_ids(brd);
     ensure!(!required.is_empty(), "no IDs found in the BRD");
@@ -69,7 +70,8 @@ pub fn check(
                 problems.push(format!("{id} is done without test evidence"));
             }
             for evidence in &item.evidence {
-                if !exists(evidence.split('#').next().unwrap_or_default()) {
+                let (file, test) = evidence.split_once('#').unwrap_or((evidence, ""));
+                if !exists(file, test) {
                     problems.push(format!("{id}: evidence {evidence} was not found"));
                 }
             }
@@ -117,9 +119,11 @@ mod tests {
 
     fn problems(features: &str, version: &str) -> Vec<String> {
         let version = Version::parse(version).unwrap();
-        check(BRD, features, &version, &|path| path == "tests/a.rs")
-            .unwrap()
-            .problems
+        check(BRD, features, &version, &|path, test| {
+            path == "tests/a.rs" && ["", "x"].contains(&test)
+        })
+        .unwrap()
+        .problems
     }
 
     fn item(id: &str, status: &str, evidence: &str) -> String {
@@ -155,5 +159,11 @@ mod tests {
     fn done_needs_existing_evidence() {
         let features = item("G1", "done", "") + &item("PX-01", "done", "\"tests/b.rs\"");
         assert_eq!(problems(&features, "0.1.0").len(), 2);
+        // A test that was renamed or removed proves nothing.
+        let features = item("G1", "done", "\"tests/a.rs#y\"") + &item("PX-01", "planned", "");
+        assert_eq!(
+            problems(&features, "0.1.0"),
+            ["G1: evidence tests/a.rs#y was not found"]
+        );
     }
 }

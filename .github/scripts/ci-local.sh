@@ -43,7 +43,8 @@ web() {
 
 packages() {
     docker build -f deploy/docker/Dockerfile --target packages --output dist . &&
-        docker build -f deploy/docker/Dockerfile -t rakitra-waf . || return 1
+        docker build -f deploy/docker/Dockerfile -t rakitra-waf . &&
+        sh deploy/docker/test.sh docker || return 1
     for image in debian:bookworm-slim ubuntu:24.04 fedora:latest; do
         docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/deploy/package:/test:ro" \
             "$image" sh /test/test.sh || return 1
@@ -73,6 +74,12 @@ check clippy cargo clippy --workspace --all-targets --locked -- -D warnings
 wait
 # Alone: some tests are about time, and fail on a busy computer.
 check test sh .github/scripts/test.sh "$@"
+# Uses the panel and the program that were built above.
+if [ -n "${CHROME:-}" ] || [ -e /usr/bin/google-chrome ] || [ -e "/Applications/Google Chrome.app" ]; then
+    check pages node web/scripts/check-pages.js target/debug/rakitra-waf ${CHROME:+"$CHROME"}
+else
+    left_out="$left_out, pages of the panel in a browser (no Chrome, or its path in CHROME)"
+fi
 check release-check cargo xtask release-check
 if [ "$with_packages" = --packages ]; then
     check packages packages

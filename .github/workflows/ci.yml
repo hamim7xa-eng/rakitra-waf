@@ -186,6 +186,20 @@ jobs:
           size=$(docker save rakitra-waf | gzip | wc -c)
           echo "Download size: $((size / 1000000)) MB"
           [ "$size" -le 28000000 ] || { echo "::error::The image is larger than 28 MB"; exit 1; }
+      - name: Run the image with Compose, and with Podman without root
+        run: |
+          sh deploy/docker/test.sh docker
+          docker save rakitra-waf | podman load
+          podman tag docker.io/library/rakitra-waf:latest rakitra-waf
+          sh deploy/docker/test.sh podman
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      # Chrome is only on the machines with an Intel or AMD processor.
+      - name: Open every page of the panel in a browser
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          docker cp "$(docker create rakitra-waf)":/usr/bin/rakitra-waf program
+          node web/scripts/check-pages.js ./program
       - name: Build the offline package
         run: docker buildx build -f deploy/docker/Dockerfile --target offline --output dist/offline .
       - name: Install it without a network, on an older C library
@@ -224,6 +238,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq apt-utils createrepo-c
           sh deploy/site/test.sh files
+      - name: Run it as a service of systemd
+        run: sh deploy/systemd/test.sh files
 
   release-check:
     runs-on: ubuntu-latest

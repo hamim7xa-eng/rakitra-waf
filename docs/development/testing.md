@@ -20,6 +20,7 @@ It keeps going after a failure, prints `ok` or `FAILED` for each check, and name
 | `web` | The panel: API types, type check, tests, and build | In `web/`: `pnpm check && pnpm test && pnpm build` |
 | `clippy` | Common mistakes in Rust | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | `test` | All Rust tests | `sh .github/scripts/test.sh` |
+| `pages` | Every page of the panel in Chrome, on a phone and a computer, light and dark: width, keyboard, contrast, names for screen readers, and that nothing comes from another server | `node web/scripts/check-pages.js target/debug/rakitra-waf`, after `pnpm build` in `web/` and `cargo build` |
 | `release-check` | `xtask/features.toml` against the requirements | `cargo xtask release-check` |
 
 Some checks need more than your computer has. The script says at the end what it left out:
@@ -29,6 +30,8 @@ Some checks need more than your computer has. The script says at the end what it
 | Limits that two servers share | Start Redis or Valkey, and set `RAKITRA_WAF_TEST_REDIS=redis://127.0.0.1:6379` |
 | Certificates from Let's Encrypt | Download [Pebble](https://github.com/letsencrypt/pebble), its test server, and set `RAKITRA_WAF_TEST_PEBBLE` to the folder with `pebble` and `pebble-challtestsrv` |
 | Packages | Add `--packages`. It builds them with Docker, and installs, runs, and removes them on Debian, Ubuntu, and Fedora |
+| Pages of the panel | Install Chrome or Chromium. If it is not found, put its path in `CHROME` |
+| The image, and the service of systemd | `sh deploy/docker/test.sh docker` or `podman`, and `sh deploy/systemd/test.sh <folder>` on a test machine with Linux. CI runs both |
 | eBPF | Only on Linux. Start CI by hand: `gh workflow run ci.yml --ref <branch>` |
 
 CI on GitHub only runs for releases and hotfixes. Two more workflows look at security, also once a week:
@@ -97,6 +100,15 @@ tests/measure.sh ~/blazehttp/testcases ~/gotestwaf
 Attacks that still get through most often are email injection, some NoSQL and shell commands, Windows network paths (UNC), and XXE in UTF-7.
 
 When you improve a detector, use only the folders `00` to `7f` of BlazeHTTP. The other half is for measuring, so the result stays honest. `--list` only shows the first half for this reason. A rule may not name a host, path, or value from a single sample.
+
+## Speed
+
+```sh
+cargo run --release -p xtask -- bench    # inspection only
+tests/load.sh <image of rakitra-waf>     # delay and memory at 1,000 requests per second
+```
+
+Inspecting a small GET request took 9.1 µs on average (p99 12.7 µs) on an Apple Silicon Mac on December 30, 2026. The target is below 0.5 ms. A JSON body of 10 KB took 0.32 ms.
 
 ## OWASP CRS
 
