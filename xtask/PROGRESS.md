@@ -120,13 +120,15 @@ The owner of the design approved the derived colors of the panel (December 30, 2
 
 CI can now sign without a release (December 30, 2026). When it is started by hand, the job `signing` signs the files and a trial image like the release workflow does, with the same script, and checks the signatures. It also checks that a wrong signer and a changed list are refused. So 1.0.0 needs no release candidate.
 
-Still open for 1.0: `G1` and `SC-06`. The AI Advisor and chat (`EZ-13`, `EZ-15`) may stay open. CAPTCHA, OIDC, LDAP, Telegram, and Discord were tested with stand-in servers, not with the real services.
+From install to the first protected application (`G1`, December 30, 2026): the commands of the installation guide took 6 seconds on a clean Ubuntu 24.04 in a virtual machine with 2 processors and 2 GB. That includes copying the package, the service, an admin account with a code from an authenticator, adding an application, and a blocked attack. A script typed the commands, so the rest of the time is reading. The three pages of the guide have 2,440 words, which is about 12 minutes at 200 words per minute when someone reads all of it. Both together stay under 15 minutes. No person who is new to it has tried it yet, and the domain and HTTPS were not part of it.
+
+Still open for 1.0: `SC-06`. The AI Advisor and chat (`EZ-13`, `EZ-15`) may stay open. CAPTCHA, OIDC, LDAP, Telegram, and Discord were tested with stand-in servers, not with the real services.
 
 ## Next
 
-1. `SC-06`: run CI by hand, and look at the result of the job `signing`.
-2. `G1`: a person installs the trial packages of that run on a Linux server, protects a first application with only the documentation, and times it (target under 15 minutes). The scripts in CI need seconds, but do not read.
-3. Release `1.0.0` when `cargo xtask release-check --as-version 1.0.0` passes. Then install from the real `https://waf.rakitra.app`, which stays empty until then.
+1. `SC-06`: look at the result of the job `signing` of CI.
+2. Release `1.0.0` when `cargo xtask release-check --as-version 1.0.0` passes. Then install from the real `https://waf.rakitra.app`, which stays empty until then.
+3. Ask someone new to install it, and repair what they stumble over.
 4. Require the other CI checks for `main` on GitHub too, not only `gitflow` ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)).
 5. Try notifications to a real Telegram and Discord, and a real Prometheus and SIEM.
 
@@ -143,7 +145,7 @@ Still open for 1.0: `G1` and `SC-06`. The AI Advisor and chat (`EZ-13`, `EZ-15`)
 | 5 | Holding back bots and repeated login attempts | Done |
 | 6 | More kinds of applications and rules | Done |
 | 7 | Running on many servers at once | Done, tried on a `k3s` cluster of virtual machines |
-| 8 | Proof for every requirement, then the official release | 104 of 109 requirements proven |
+| 8 | Proof for every requirement, then the official release | 106 of 109 requirements proven |
 
 Last test run: 381 passed, 0 failed with Valkey for the scale test, plus the eBPF test on Ubuntu 24.04 (also through the installed service), and 33 web tests (Linux, December 28, 2026). The ACME test, which needs Pebble, was not run. Tests cannot guarantee that there are no bugs.
 

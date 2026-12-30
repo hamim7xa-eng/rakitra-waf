@@ -83,7 +83,7 @@ Applications  0
 Uptime        3 seconds
 ```
 
-If it does not start, read the reason with `journalctl -u rakitra-waf -n 50`, or in `/var/log/rakitra-waf/rakitra-waf.log` on Alpine, and see [Troubleshooting](../troubleshooting.md).
+Right after the start, `status` can say that it cannot connect. Wait a second, and try again. If it does not start, read the reason with `journalctl -u rakitra-waf -n 50`, or in `/var/log/rakitra-waf/rakitra-waf.log` on Alpine, and see [Troubleshooting](../troubleshooting.md).
 
 ## Step 5: set it up
 

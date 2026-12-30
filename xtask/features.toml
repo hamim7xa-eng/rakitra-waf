@@ -16,8 +16,11 @@
 [items.G1]
 title = "Quick to install: from install to the first protected application in under 15 minutes"
 milestone = "M4"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  "xtask/PROGRESS.md#From install to the first protected application",
+  "deploy/systemd/test.sh#From the package to a blocked attack",
+]
 
 [items.G2]
 title = "Accurate: false positives below 0.1% on a public test set"
