@@ -38,6 +38,10 @@ if [ "$engine" = docker ]; then
     (cd "$work" && docker compose up --detach)
     waf() { (cd "$work" && docker compose exec -T rakitra-waf rakitra-waf "$@"); }
 else
+    # Podman passes IPv6 on as IPv6, so the program has to listen there too.
+    sed 's/"0.0.0.0:8080"/"[::]:8080"/' "$work/rakitra-waf.yaml" >"$work/new"
+    mv "$work/new" "$work/rakitra-waf.yaml"
+    chmod 0644 "$work/rakitra-waf.yaml"
     [ "$(id -u)" != 0 ] || fail "this has to run without root"
     [ "$(podman info --format '{{.Host.Security.Rootless}}')" = true ] || fail "podman runs as root"
     podman run --detach --name waf --publish 18080:8080 --read-only --cap-drop all \
@@ -61,11 +65,16 @@ waf config check
 waf init --web --json >/dev/null || fail "init"
 waf reload
 
-status() { curl -s -o /dev/null -w '%{http_code}' "http://localhost:18080/?$1"; }
-for query in 'file=../../etc/passwd' 'q=1%27%20OR%20%271%27%3D%271' 'q=%3Cscript%3Ealert(1)%3C/script%3E'; do
-    code=$(status "$query")
-    [ "$code" = 403 ] || fail "attack was not blocked ($code): $query"
+for host in 127.0.0.1 '[::1]'; do
+    # Without an answer the code is 000.
+    status() {
+        curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost' "http://$host:18080/?$1" || true
+    }
+    for query in 'file=../../etc/passwd' 'q=1%27%20OR%20%271%27%3D%271' 'q=%3Cscript%3Ealert(1)%3C/script%3E'; do
+        code=$(status "$query")
+        [ "$code" = 403 ] || fail "attack was not blocked on $host ($code): $query"
+    done
+    code=$(status 'q=shoes')
+    [ "$code" = 502 ] || fail "an ordinary request was not sent on from $host ($code)"
 done
-code=$(status 'q=shoes')
-[ "$code" = 502 ] || fail "an ordinary request was not sent on ($code)"
 echo "PASSED: $engine"

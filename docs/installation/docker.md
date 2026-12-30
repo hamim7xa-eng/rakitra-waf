@@ -38,6 +38,8 @@ Inside a container, `127.0.0.1` means the container itself, so it cannot be the 
 
 Leave the ports in the file at 8080 and 8443. Compose connects them to ports 80 and 443 of the computer. For HTTPS, remove the `#` in front of `listen_tls`.
 
+With Podman without root, write `[::]` instead of `0.0.0.0` in `listen` and `listen_tls`, such as `listen: ["[::]:8080"]`. That accepts IPv4 and IPv6. Podman passes IPv6 on as it is, so with `0.0.0.0` visitors with IPv6 lose their connection.
+
 ## Step 3: start it
 
 ```sh
