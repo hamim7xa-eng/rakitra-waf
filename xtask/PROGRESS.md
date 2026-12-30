@@ -104,22 +104,28 @@ People can now sponsor the project through [GitHub Sponsors](https://github.com/
 
 The repository now has a [Code of Conduct](../CODE_OF_CONDUCT.md), and forms for bugs, normal requests that are blocked, and feature requests (December 30, 2026). The form for a new issue sends security problems to the private report.
 
-Installing gets easier (December 30, 2026). `https://waf.rakitra.app` will have an install script and signed repositories for `apt`, `dnf`, and `apk`. There is a new package for Alpine, and the image and Helm chart go to `ghcr.io`. The panel can be opened on a domain with one command, `rakitra-waf panel open`, and gets its certificate from Let's Encrypt. For now this command is only in the CLI and the API, not in the panel and the TUI. GitHub Pages is on for this domain, and the DNS record exists, but the first release does not yet, so the install line only works after the first release. Until then, CI installs from a copy of the website on Debian, Ubuntu, Fedora, AlmaLinux, and Alpine.
+Installing gets easier (December 30, 2026). `https://waf.rakitra.app` will have an install script and signed repositories for `apt`, `dnf`, and `apk`. There is a new package for Alpine, and the image and Helm chart go to `ghcr.io`. The panel can be opened on a domain with one command, `rakitra-waf panel open`, and gets its certificate from Let's Encrypt. The panel and the TUI can do it too, under Server, Remote access. GitHub Pages is on for this domain, and the DNS record exists, but the first release does not yet, so the install line only works after the first release. Until then, CI installs from a copy of the website on Debian, Ubuntu, Fedora, AlmaLinux, and Alpine.
 
 The image is smaller (December 30, 2026): a download of 25 MB instead of 40 MB. It now has the static program. With the allocator of musl, the slowest 1% of 10 KB POST requests took 61 ms longer, so the static program uses `mimalloc`, which brings that to about 2 ms, as before. Memory in the same test stayed at about 51 MB. This was measured on a shared machine of GitHub with short runs, so only compare these numbers with each other.
 
-CI builds the packages in two jobs at the same time, one for each C library (December 30, 2026). Before, one job did everything and took 30 to 40 minutes. The libraries and tools also stay in a cache, which GitHub deletes after 7 days without use. A release is still built from the start. When this was merged, the new package jobs had not finished in CI yet, so how much time they save is not known.
+CI builds the packages in two jobs at the same time, one for each C library (December 30, 2026). Before, one job did everything and took 30 to 40 minutes. The libraries and tools also stay in a cache, which GitHub deletes after 7 days without use. A release is still built from the start. The first run, with an empty cache, passed and took 31 minutes instead of 32 to 39. A run with a filled cache was not measured yet.
 
 The default branch on GitHub is `main` again (December 30, 2026). Pull requests go into `develop`, and `main` only gets code that is released. The check `gitflow` is now required for `main`, so other branches cannot be merged there. Until the first release, visitors see the first import there: an old README, no issue forms, and no settings for Dependabot. The weekly security checks do not run either.
 
 Version 1.0 no longer waits for an outside security audit (December 30, 2026). It is now an idea for later in the [roadmap](../ROADMAP.md). The rule that every feature has to be done stays.
 
+Every requirement in `features.toml` was checked against its proof (December 30, 2026). 104 of 109 are done now, and each names the tests or reports that prove it. The release check also looks whether a named test still exists. What was missing got built: tests for CAPTCHA, sign-in with OIDC and LDAP, the waiting room, dynamic pages, tokens that work once, gRPC, WebSocket, API schemas, threat feeds, signed patches, and turning the panel off. A new check opens every page of the panel in a real browser, on a phone and a computer, light and dark. It found one mistake: "Copy" buttons had no name for screen readers. That is repaired. CI now also runs the image with Compose and with Podman without root, and the package as a service of systemd.
+
+Still open for 1.0: `G1`, `SC-06`, and `UI-01`. The AI Advisor and chat (`EZ-13`, `EZ-15`) may stay open. CAPTCHA, OIDC, LDAP, Telegram, and Discord were tested with stand-in servers, not with the real services.
+
 ## Next
 
-1. Require the other CI checks for `main` on GitHub too, not only `gitflow` ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)). Both branches are already protected against direct pushes, force pushes, and deletion.
-2. Ask someone new to install it and protect a first website, and time it (target under 15 minutes).
-3. Try HTTPS certificates from Let's Encrypt, and notifications to a real Telegram, Discord, Prometheus, and SIEM.
-4. Review the status of every feature in `xtask/features.toml`. Only `G4`, `NF-08`, `OP-18`, and `OP-19` are `done`.
+1. `UI-01`: the owner of the design has to approve the colors `card`, `border`, and `muted-foreground` in `web/src/app.css`.
+2. `SC-06`: publish a release candidate (`v1.0.0-rc.1`), and check the signatures of its files and image. The release workflow has never run.
+3. `G1`: ask someone new to install it from the website and protect a first application, and time it (target under 15 minutes). This needs the release candidate.
+4. Release `1.0.0` when `cargo xtask release-check --as-version 1.0.0` passes.
+5. Require the other CI checks for `main` on GitHub too, not only `gitflow` ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)).
+6. Try notifications to a real Telegram and Discord, and a real Prometheus and SIEM.
 
 ## Where we are
 
@@ -134,7 +140,7 @@ Version 1.0 no longer waits for an outside security audit (December 30, 2026). I
 | 5 | Holding back bots and repeated login attempts | Done |
 | 6 | More kinds of applications and rules | Done |
 | 7 | Running on many servers at once | Done, tried on a `k3s` cluster of virtual machines |
-| 8 | Security audit, then the official release | Not started |
+| 8 | Proof for every requirement, then the official release | 104 of 109 requirements proven |
 
 Last test run: 381 passed, 0 failed with Valkey for the scale test, plus the eBPF test on Ubuntu 24.04 (also through the installed service), and 33 web tests (Linux, December 28, 2026). The ACME test, which needs Pebble, was not run. Tests cannot guarantee that there are no bugs.
 
@@ -149,6 +155,7 @@ Last test run: 381 passed, 0 failed with Valkey for the scale test, plus the eBP
 | Load of 1,000 requests per second (Mac) | all served, 42 MB of memory | memory below 256 MB |
 | Added p99 delay at 1,000 requests per second (reference size, see below) | GET 0.34 ms, HTTPS GET 2.47 ms, 10 KB JSON POST 1.80 ms; worst round 4.76 ms (HTTPS) | below 5 ms |
 | Memory in that test | 55 MB at most | below 256 MB |
+| Inspecting a small GET request (Apple M1, December 30, 2026) | 9.1 µs on average, p99 12.7 µs | below 0.5 ms |
 | Install the `.deb` to the first blocked attack, by script | 3 seconds | a person: under 15 minutes, not measured |
 | Kubernetes test inside the cluster (`tests/k8s/e2e.sh`) | 24 of 24, on `k3s` 1.37.4 (3 nodes) and on `kind` | all pass |
 | Kubernetes test from outside (`tests/k8s/external.sh`) | see below | pods and a node can go away |
@@ -205,8 +212,8 @@ Cluster: `k3s` 1.37.4 in virtual machines, one control plane and three workers, 
 - eBPF needs two more capabilities than the installed service has, see [ebpf/README.md](../ebpf/README.md).
 - The "how many IPs would be affected" simulation for rate limits does not exist yet.
 - LDAP cannot search for accounts or restrict groups yet.
-- There is no release key or official release source yet. The offline package, SBOM, and `cosign` signing are written but have not been run.
-- The design team still needs to approve the `card`, `border`, and `muted-foreground` colors.
+- The release key exists, but nothing was signed with it yet. The SBOM and `cosign` signing are written but have not been run.
+- The owner of the design still needs to approve the `card`, `border`, and `muted-foreground` colors.
 
 More limits are listed in the [architecture](../docs/development/architecture.md#known-limits).
 

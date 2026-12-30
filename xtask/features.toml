@@ -22,14 +22,20 @@ evidence = []
 [items.G2]
 title = "Accurate: false positives below 0.1% on a public test set"
 milestone = "M2"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  "docs/development/testing.md#Normal requests wrongly blocked (BlazeHTTP) | 0.042%",
+  "xtask/src/measure.rs#the_example_configuration_tells_attacks_apart",
+]
 
 [items.G3]
 title = "Effective: detection rate of at least 70% on the same public test set"
 milestone = "M2"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  "docs/development/testing.md#Attacks caught (BlazeHTTP) | 92.25%",
+  "xtask/src/measure.rs#the_example_configuration_tells_attacks_apart",
+]
 
 [items.G4]
 title = "Light: added p99 latency below 5 ms on the reference test machine"
@@ -40,311 +46,499 @@ evidence = ["tests/load.sh", "xtask/PROGRESS.md"]
 [items.G5]
 title = "Trustworthy: anyone can reproduce the test results"
 milestone = "M2"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  "docs/development/testing.md#afc88a94d03db1cd52156c34c3c9c58053c9f658",
+  "tests/measure.sh",
+  "tests/load.sh",
+  "xtask/src/measure.rs",
+]
 
 [items.PX-01]
 title = "Reverse proxy for HTTP/1.1 and HTTP/2"
 milestone = "M1"
-status = "in_progress"
-evidence = ["tests/integration/main.rs", "tests/integration/tls.rs"]
+status = "done"
+evidence = [
+  "tests/integration/main.rs#forwards_ordinary_requests",
+  "tests/integration/smuggling.rs#ambiguous_http1_requests_are_refused",
+  "tests/integration/smuggling.rs#http2_requests_cannot_smuggle_http1_requests",
+  "tests/integration/tls.rs#verifies_upstream_certificates",
+]
 
 [items.PX-02]
 title = "Many applications and domains without license limits"
 milestone = "M1"
-status = "in_progress"
-evidence = ["tests/integration/tls.rs", "tests/integration/apps.rs#applications_are_changed_while_running_and_comments_stay"]
+status = "done"
+evidence = [
+  "tests/integration/tls.rs#serves_each_name_its_own_certificate",
+  "tests/integration/apps.rs#applications_are_changed_while_running_and_comments_stay",
+  "tests/integration/tui.rs#duplicates_an_application_and_writes_what_it_shows_to_files",
+  "web/tests/apps.test.ts#the list finds applications by name, domain and state",
+]
 
 [items.PX-03]
 title = "TLS, certificate upload, Let's Encrypt (ACME)"
 milestone = "M1"
-status = "in_progress"
-evidence = ["tests/integration/tls.rs", "tests/integration/acme.rs"]
+status = "done"
+evidence = [
+  "tests/integration/tls.rs#serves_each_name_its_own_certificate",
+  "tests/integration/tls.rs#old_protocol_versions_are_refused",
+  "tests/integration/acme.rs#obtains_and_keeps_a_certificate",
+  "crates/rakitra-control/src/manager/onboarding.rs#a_certificate_is_checked_before_it_is_used",
+  "web/tests/apps.test.ts#uploads a certificate, and forgets the key afterwards",
+]
 
 [items.PX-04]
 title = "Upstream health checks"
 milestone = "M1"
-status = "in_progress"
-evidence = ["tests/integration/upstreams.rs"]
+status = "done"
+evidence = [
+  "tests/integration/upstreams.rs#health_checks_switch_to_the_backup",
+  "tests/integration/upstreams.rs#an_unreachable_upstream_is_skipped",
+]
 
 [items.PX-05]
 title = "Real client IP handling with a trusted proxy list"
 milestone = "M1"
-status = "in_progress"
-evidence = ["tests/integration/upstreams.rs"]
+status = "done"
+evidence = [
+  "tests/integration/upstreams.rs#only_trusted_proxies_can_name_the_client",
+  "crates/rakitra-proxy/src/client_ip.rs#ignores_headers_from_untrusted_peers",
+  "crates/rakitra-proxy/src/client_ip.rs#takes_the_last_address_no_proxy_vouches_for",
+]
 
 [items.PX-06]
 title = "WebSocket proxy"
 milestone = "M1"
-status = "in_progress"
-evidence = ["tests/integration/upstreams.rs"]
+status = "done"
+evidence = [
+  "tests/integration/upstreams.rs#websocket_connections_pass_through",
+  "tests/integration/upstreams.rs#other_upgrades_do_not_become_tunnels",
+]
 
 [items.PX-07]
 title = "Load balancing"
 milestone = "M1"
-status = "in_progress"
-evidence = ["tests/integration/upstreams.rs"]
+status = "done"
+evidence = [
+  "crates/rakitra-proxy/src/pool.rs#round_robin_follows_the_weights",
+  "crates/rakitra-proxy/src/pool.rs#least_connections_counts_requests_in_progress",
+  "crates/rakitra-proxy/src/pool.rs#ip_hash_only_moves_clients_of_a_lost_endpoint",
+  "crates/rakitra-proxy/src/pool.rs#backup_is_the_last_resort",
+  "tests/integration/upstreams.rs#an_unreachable_upstream_is_skipped",
+]
 
 [items.PX-08]
 title = "gRPC proxy and inspection"
 milestone = "M6"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/streams.rs#grpc_calls_and_messages_are_inspected",
+]
 
 [items.PX-09]
 title = "WebSocket message inspection"
 milestone = "M6"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/streams.rs#attacks_in_websocket_messages_do_not_pass",
+]
 
 [items.DT-01]
 title = "Input normalization and decoding (URL, Unicode, layered encoding)"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-engine/src/decode.rs#decodes_nested_layers",
+  "crates/rakitra-engine/src/decode.rs#reports_input_nested_beyond_the_limit",
+  "crates/rakitra-engine/src/decode.rs#normalizes_what_servers_accept",
+]
 
 [items.DT-02]
 title = "Query, form, JSON, and multipart parsers"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-engine/src/input.rs#reads_forms",
+  "crates/rakitra-engine/src/input.rs#reads_json",
+  "crates/rakitra-engine/src/input.rs#reads_multipart",
+  "crates/rakitra-engine/src/input.rs#ambiguous_multipart_is_malformed",
+  "tests/integration/inspection.rs#attacks_in_bodies_do_not_reach_the_application",
+  "tests/integration/inspection.rs#chunked_bodies_are_inspected_as_a_whole",
+]
 
 [items.DT-03]
 title = "Detection of SQLi, XSS, RCE, path traversal, SSRF"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-detect/src/sql.rs#detects_injection",
+  "crates/rakitra-detect/src/xss.rs#detects_scripting",
+  "crates/rakitra-detect/src/command.rs#detects_commands_and_code",
+  "crates/rakitra-detect/src/traversal.rs#detects_traversal",
+  "crates/rakitra-detect/src/ssrf.rs#detects_internal_addresses",
+  "tests/integration/inspection.rs#attacks_in_bodies_do_not_reach_the_application",
+]
 
 [items.DT-04]
 title = "Detection of XXE, LDAP, XPath, CRLF injection"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-detect/src/injection.rs#external_entities",
+  "crates/rakitra-detect/src/injection.rs#ldap",
+  "crates/rakitra-detect/src/injection.rs#xpath",
+  "crates/rakitra-detect/src/injection.rs#header_injection",
+]
 
 [items.DT-05]
 title = "Custom rules (conditions, operators, actions)"
 milestone = "M2"
-status = "in_progress"
-evidence = ["tests/integration/rules.rs#a_virtual_patch_from_test_to_removal"]
+status = "done"
+evidence = [
+  "tests/integration/rules.rs#a_virtual_patch_from_test_to_removal",
+  "crates/rakitra-rules/tests/config.rs#custom_rules_compare_fields",
+  "tests/integration/tui.rs#adds_an_application_and_rules",
+  "web/tests/rules.test.ts#a new rule starts by only recording, and is tried as if it blocked",
+]
 
 [items.DT-06]
 title = "Anomaly score with a threshold per application"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-engine/src/lib.rs#blocks_only_at_the_threshold",
+  "crates/rakitra-engine/src/lib.rs#block_and_allow_ignore_the_score",
+  "web/tests/apps.test.ts#changes settings only after they were shown",
+]
 
 [items.DT-07]
 title = "Manual virtual patching"
 milestone = "M2"
-status = "in_progress"
-evidence = ["tests/integration/rules.rs#a_virtual_patch_from_test_to_removal"]
+status = "done"
+evidence = [
+  "tests/integration/rules.rs#a_virtual_patch_from_test_to_removal",
+  "tests/integration/inspection.rs#virtual_patches_block_one_parameter",
+  "web/tests/rules.test.ts#a known hole is closed from an example",
+]
 
 [items.DT-08]
 title = "IP and CIDR allow and deny lists"
 milestone = "M2"
-status = "in_progress"
-evidence = ["tests/integration/access.rs#addresses_are_refused_until_someone_changes_that"]
+status = "done"
+evidence = [
+  "tests/integration/access.rs#addresses_are_refused_until_someone_changes_that",
+  "tests/integration/tui.rs#follows_events_and_blocks_an_address",
+  "crates/rakitra-engine/src/access.rs#lists_of_addresses",
+  "web/tests/access.test.ts#an address is only refused after its effect was shown",
+]
 
 [items.DT-09]
 title = "Size limits for headers, body, parameter count, and JSON depth"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/inspection.rs#limits_apply_to_every_kind_of_body",
+  "crates/rakitra-engine/src/input.rs#enforces_limits",
+  "crates/rakitra-engine/src/lib.rs#exceeded_limits_block",
+]
 
 [items.DT-10]
 title = "File upload checks (type, size, extension)"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-detect/src/upload.rs#refuses_programs",
+  "crates/rakitra-detect/src/upload.rs#follows_the_policy",
+  "crates/rakitra-detect/src/upload.rs#compares_the_type_with_the_name",
+]
 
 [items.DT-11]
 title = "Response inspection (data leaks, stack traces)"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/inspection.rs#error_details_do_not_leave_the_application",
+  "crates/rakitra-detect/src/response.rs#detects_secrets",
+  "crates/rakitra-detect/src/response.rs#detects_lists_of_cards",
+  "crates/rakitra-detect/src/response.rs#detects_errors",
+]
 
 [items.DT-12]
 title = "Country and ASN blocking"
 milestone = "M2"
-status = "in_progress"
-evidence = ["tests/integration/access.rs#countries_and_networks_need_a_database"]
+status = "done"
+evidence = [
+  "tests/integration/access.rs#countries_and_networks_need_a_database",
+  "crates/rakitra-engine/src/access.rs#countries_and_networks",
+  "crates/rakitra-proxy/src/geo.rs#reads_country_and_network",
+  "web/tests/access.test.ts#a country is refused from its attacks, after the effect was shown",
+]
 
 [items.DT-13]
 title = "Import of ModSecurity rules (SecRule)"
 milestone = "M6"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/protocols.rs#seclang_rules_block_and_report_what_is_not_supported",
+  "crates/rakitra-seclang/src/eval.rs#xml_is_read_as_a_backend_reads_it",
+  "crates/rakitra-seclang/src/eval.rs#multipart_is_inspected_whatever_its_line_ends",
+]
 
 [items.DT-14]
 title = "Signed CVE virtual patch packages"
 milestone = "M6"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/streams.rs#only_signed_patches_are_offered_and_a_person_applies_them",
+]
 
 [items.DT-15]
 title = "Threat intelligence feeds"
 milestone = "M6"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/streams.rs#addresses_of_a_threat_feed_are_refused_also_without_it",
+]
 
 [items.DT-16]
 title = "OWASP CRS compatibility"
 milestone = "M6"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "docs/development/testing.md#With version 4.28.0, 4766 tests passed and 54 failed",
+  "tests/integration/protocols.rs#seclang_rules_block_and_report_what_is_not_supported",
+]
 
 [items.DT-17]
 title = "WASM-based rule plugins"
 milestone = "M7"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/scale.rs#a_plugin_refuses_what_it_recognises",
+  "crates/rakitra-plugin/src/lib.rs#a_plugin_that_never_ends_is_stopped",
+  "crates/rakitra-plugin/src/lib.rs#memory_stops_at_the_limit",
+  "crates/rakitra-plugin/src/lib.rs#nothing_of_the_server_can_be_imported",
+]
 
 [items.DT-18]
 title = "Backdoor and webshell detection"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-detect/src/webshell.rs#detects_use",
+  "crates/rakitra-detect/src/webshell.rs#detects_content",
+]
 
 [items.AB-01]
 title = "Rate limiting per IP, path, and header"
 milestone = "M5"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/bot.rs#limits_requests_and_failed_logins",
+  "crates/rakitra-bot/src/rate.rs#refuses_what_is_over_the_quota_and_recovers",
+  "crates/rakitra-tui/src/screens/app.rs#limits_can_be_added",
+]
 
 [items.AB-02]
 title = "Brute force protection for login endpoints"
 milestone = "M5"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/bot.rs#limits_requests_and_failed_logins",
+  "crates/rakitra-bot/src/login.rs#locks_after_failures_and_opens_again",
+]
 
 [items.AB-03]
 title = "Anti-bot challenge (proof of work)"
 milestone = "M5"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/bot.rs#a_challenge_cannot_be_skipped_or_used_twice",
+  "crates/rakitra-bot/src/challenge.rs#cannot_be_bypassed",
+]
 
 [items.AB-04]
 title = "CAPTCHA with a choice of providers"
 milestone = "M5"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/visitors.rs#a_captcha_is_checked_with_its_provider",
+  "tests/integration/visitors.rs#proof_of_work_stands_in_for_a_captcha_that_is_away",
+]
 
 [items.AB-05]
 title = "Behavior detection (scanning, error spikes)"
 milestone = "M5"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/visitors.rs#addresses_that_cause_many_errors_are_held",
+  "crates/rakitra-bot/src/behavior.rs#holds_what_is_over_the_quota",
+]
 
 [items.AB-06]
 title = "Waiting room"
 milestone = "M5"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/visitors.rs#visitors_wait_until_there_is_room",
+  "crates/rakitra-bot/src/room.rs#lets_in_in_order_of_arrival",
+]
 
 [items.AB-07]
 title = "Authentication in front of applications (OIDC, LDAP)"
 milestone = "M5"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/visitors.rs#people_sign_in_with_their_company_account",
+  "tests/integration/visitors.rs#accounts_of_other_companies_do_not_get_in",
+  "tests/integration/visitors.rs#an_ldap_server_decides_who_gets_in",
+]
 
 [items.AB-08]
 title = "Simple password in front of an application"
 milestone = "M5"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/bot.rs#a_shared_password_guards_the_application",
+]
 
 [items.AB-09]
 title = "Dynamic protection (HTML/JS differs on every visit), per application"
 milestone = "M5"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/visitors.rs#pages_look_different_on_every_visit",
+  "crates/rakitra-bot/src/dynamic.rs#differs_every_time_and_hides_the_content",
+]
 
 [items.AB-10]
 title = "Anti-replay"
 milestone = "M5"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/bot.rs#a_replayed_request_is_refused",
+  "crates/rakitra-bot/src/once.rs#a_value_counts_once",
+]
 
 [items.EZ-01]
 title = "rakitra-waf doctor: finds an exposed origin, fake IP headers, weak TLS"
 milestone = "M3"
-status = "in_progress"
-evidence = ["tests/integration/safety.rs#finds_false_positives_and_ways_around"]
+status = "done"
+evidence = [
+  "tests/integration/safety.rs#finds_false_positives_and_ways_around",
+  "crates/rakitra-control/src/doctor.rs#finds_weak_settings",
+  "web/tests/server-pages.test.ts#the security check leads to the setting",
+]
 
 [items.EZ-02]
 title = "Detect mode per rule and per endpoint"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/inspection.rs#endpoints_can_be_relaxed",
+  "crates/rakitra-engine/src/lib.rs#detect_mode_never_blocks",
+  "crates/rakitra-engine/src/lib.rs#endpoints_have_their_own_modes",
+]
 
 [items.EZ-03]
 title = "Rule replay against recorded traffic"
 milestone = "M3"
-status = "in_progress"
-evidence = ["tests/integration/safety.rs#a_change_is_tried_applied_and_rolled_back_without_restart"]
+status = "done"
+evidence = [
+  "tests/integration/safety.rs#a_change_is_tried_applied_and_rolled_back_without_restart",
+  "crates/rakitra-tui/src/screens/replay.rs#the_form_starts_a_replay",
+  "web/tests/replay.test.ts#a rule is tried as if it blocks, and then activated",
+]
 
 [items.EZ-04]
 title = "Explanation of why a request was blocked"
 milestone = "M3"
-status = "in_progress"
-evidence = ["tests/integration/safety.rs#exceptions_are_narrow_and_survive_a_restart"]
+status = "done"
+evidence = [
+  "tests/integration/safety.rs#exceptions_are_narrow_and_survive_a_restart",
+  "crates/rakitra-engine/src/lib.rs#evidence_is_the_smallest_part_that_matches",
+  "web/tests/activity.test.ts#asks about a possible mistake with what was sent, and lets it through after its effect",
+]
 
 [items.EZ-05]
 title = "Block ID on the error page"
 milestone = "M2"
-status = "in_progress"
-evidence = ["tests/integration/apps.rs#blocked_visitors_see_the_page_of_the_application"]
+status = "done"
+evidence = [
+  "tests/integration/main.rs#blocks_traversal_with_a_reportable_id",
+  "tests/integration/apps.rs#blocked_visitors_see_the_page_of_the_application",
+  "crates/rakitra-rules/src/block_page.rs#the_id_is_always_there_and_rules_never",
+]
 
 [items.EZ-06]
 title = "False positive inbox"
 milestone = "M3"
-status = "in_progress"
+status = "done"
 evidence = [
   "tests/integration/safety.rs#finds_false_positives_and_ways_around",
   "tests/integration/safety.rs#exceptions_are_narrow_and_survive_a_restart",
+  "web/tests/activity.test.ts#asks about a possible mistake with what was sent, and lets it through after its effect",
 ]
 
 [items.EZ-07]
 title = "Configuration history, diff, and rollback"
 milestone = "M3"
-status = "in_progress"
+status = "done"
 evidence = [
-    "tests/integration/safety.rs#a_change_is_tried_applied_and_rolled_back_without_restart",
-    "tests/integration/tui.rs#loosening_needs_the_name",
+  "tests/integration/safety.rs#a_change_is_tried_applied_and_rolled_back_without_restart",
+  "tests/integration/tui.rs#loosening_needs_the_name",
+  "web/tests/settings.test.ts#a version shows what changed since the one before",
+  "web/tests/settings.test.ts#a file that was changed on the server is loaded again",
 ]
 
 [items.EZ-08]
 title = "Setup wizard and application profiles (WordPress, Laravel, API)"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = [
-    "tests/integration/apps.rs#an_application_is_tested_added_and_checked",
-    "tests/integration/tui.rs#adds_an_application_and_rules",
+  "tests/integration/apps.rs#an_application_is_tested_added_and_checked",
+  "tests/integration/tui.rs#adds_an_application_and_rules",
+  "crates/rakitra-rules/src/profile.rs#profiles_leave_ordinary_requests_alone",
+  "web/tests/apps.test.ts#the wizard tests the upstream, and adds an application that it then checks",
 ]
 
 [items.EZ-09]
 title = "'Ready to block' recommendation"
 milestone = "M3"
-status = "in_progress"
-evidence = ["tests/integration/safety.rs#finds_false_positives_and_ways_around"]
+status = "done"
+evidence = [
+  "tests/integration/safety.rs#finds_false_positives_and_ways_around",
+  "web/tests/replay.test.ts#a rule that is ready can start to block, and others say why not",
+]
 
 [items.EZ-10]
 title = "API schema learning and OpenAPI export"
 milestone = "M6"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/streams.rs#a_learned_schema_is_approved_and_then_enforced",
+  "crates/rakitra-tui/src/screens/api.rs#what_is_left_out_is_not_approved",
+  "web/tests/api-protection.test.ts#what was learned is checked, approved, and only recorded at first",
+]
 
 [items.EZ-11]
 title = "Request validation against OpenAPI"
 milestone = "M6"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/streams.rs#a_learned_schema_is_approved_and_then_enforced",
+  "web/tests/api-protection.test.ts#says what does not fit, and starts to block",
+]
 
 [items.EZ-12]
 title = "GraphQL protection (depth, complexity)"
 milestone = "M6"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/protocols.rs#graphql_depth_is_limited",
+  "tests/integration/protocols.rs#graphql_page_sizes_count_however_they_are_given",
+]
 
 [items.EZ-13]
 title = "AI Advisor: explains what was found and what to do next"
@@ -365,7 +559,7 @@ evidence = [
 [items.EZ-14]
 title = "Incidents: attack chains, and reports of them"
 milestone = "M7"
-status = "in_progress"
+status = "done"
 evidence = [
     "tests/integration/incidents.rs#an_attack_becomes_a_chain_with_reports",
     "tests/integration/incidents.rs#people_only_see_incidents_of_their_applications",
@@ -391,26 +585,42 @@ evidence = [
 [items.OP-01]
 title = "One command install (binary or Docker Compose)"
 milestone = "M4"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  "deploy/site/test.sh",
+  "deploy/docker/test.sh",
+  ".github/workflows/ci.yml#sh deploy/site/test.sh files",
+]
 
 [items.OP-15]
 title = "Single binary with no other service dependencies (Lite mode, SQLite)"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/main.rs#status_uses_the_private_socket",
+  "tests/integration/safety.rs#protects_without_storage",
+  "deploy/package/test.sh",
+  "deploy/docker/test.sh",
+]
 
 [items.OP-16]
 title = "systemd service, .deb and .rpm packages"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "deploy/systemd/test.sh",
+  "deploy/package/test.sh",
+  ".github/workflows/ci.yml#sh deploy/systemd/test.sh files",
+]
 
 [items.OP-17]
 title = "OCI image for Docker and Podman (rootless included)"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "deploy/docker/test.sh",
+  ".github/workflows/ci.yml#sh deploy/docker/test.sh podman",
+]
 
 [items.OP-18]
 title = "Kubernetes Helm chart (gateway and sidecar)"
@@ -427,122 +637,169 @@ evidence = ["tests/k8s/e2e.sh", "tests/k8s/external.sh"]
 [items.OP-20]
 title = "Offline (air-gapped) install"
 milestone = "M4"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  "deploy/package/test.sh#offline",
+  ".github/workflows/ci.yml#Install it without a network, on an older C library",
+]
 
 [items.OP-02]
 title = "YAML configuration with validation"
 milestone = "M1"
-status = "in_progress"
-evidence = ["tests/integration/reload.rs"]
+status = "done"
+evidence = [
+  "tests/integration/reload.rs#applies_changes_without_interrupting_requests",
+  "tests/integration/reload.rs#a_broken_configuration_changes_nothing",
+  "tests/integration/main.rs#config_check_reports_problems",
+  "crates/rakitra-rules/tests/config.rs#reports_every_problem",
+]
 
 [items.OP-03]
 title = "Full CLI for every administration task, with JSON output for automation"
 milestone = "M4"
-status = "in_progress"
-evidence = ["tests/integration/apps.rs#applications_are_changed_while_running_and_comments_stay"]
+status = "done"
+evidence = [
+  "tests/integration/apps.rs#applications_are_changed_while_running_and_comments_stay",
+  "xtask/src/parity.rs#the_command_line_and_the_tui_do_the_same",
+]
 
 [items.OP-21]
 title = "TUI (interactive terminal interface): applications, live events, rules, exceptions, false positives, cluster"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = [
-    "tests/integration/tui.rs#follows_events_and_blocks_an_address",
-    "tests/integration/tui.rs#changes_an_application_as_a_draft",
-    "tests/integration/tui.rs#adds_an_application_and_rules",
+  "tests/integration/tui.rs#follows_events_and_blocks_an_address",
+  "tests/integration/tui.rs#changes_an_application_as_a_draft",
+  "tests/integration/tui.rs#adds_an_application_and_rules",
+  "tests/integration/tui.rs#shows_the_cluster",
+  "tests/integration/tui.rs#opens_the_panel_for_other_computers",
+  "tests/integration/safety.rs#exceptions_are_narrow_and_survive_a_restart",
+  "xtask/src/parity.rs#the_command_line_and_the_tui_do_the_same",
 ]
 
 [items.OP-22]
 title = "The web UI is optional and can be turned off completely"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = ["tests/integration/main.rs#the_panel_can_be_turned_off"]
 
 [items.OP-23]
 title = "Signed backup, restore, and updates (online and offline)"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = ["crates/rakitra-control/src/backup/archive.rs#notices_changes_and_missing_ends", "tests/integration/backup.rs#a_restore_is_applied_at_the_next_start", "tests/integration/backup.rs#a_backup_file_brings_back_a_lost_server", "tests/integration/update.rs#an_uploaded_package_is_installed_at_the_next_start", "tests/integration/update.rs#a_release_is_found_and_downloaded"]
 
 [items.OP-04]
 title = "Dashboard: applications, events, rules, exceptions"
 milestone = "M4"
-status = "in_progress"
-evidence = ["tests/integration/apps.rs#applications_are_changed_while_running_and_comments_stay", "web/tests/home.test.ts#shows the state, the numbers and the applications"]
+status = "done"
+evidence = [
+  "tests/integration/apps.rs#applications_are_changed_while_running_and_comments_stay",
+  "web/tests/home.test.ts#shows the state, the numbers and the applications",
+  "xtask/src/parity.rs#the_panel_uses_everything_that_the_api_offers",
+  "web/scripts/check-pages.js",
+]
 
 [items.OP-05]
 title = "Management API with scoped tokens"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = [
-    "crates/rakitra-control/src/accounts/tests.rs#tokens_only_do_what_they_were_made_for",
-    "tests/integration/remote.rs#programs_need_the_right_certificate_and_a_token",
+  "crates/rakitra-control/src/accounts/tests.rs#tokens_only_do_what_they_were_made_for",
+  "tests/integration/remote.rs#programs_need_the_right_certificate_and_a_token",
+  "tests/integration/tui.rs#shows_a_token_until_it_is_saved",
+  "web/tests/settings.test.ts#a token for some applications gets nothing of the whole server",
 ]
 
 [items.OP-06]
 title = "Attack log, search, JSON export"
 milestone = "M4"
-status = "in_progress"
-evidence = ["tests/integration/data.rs#an_export_has_everything_that_matches"]
+status = "done"
+evidence = [
+  "tests/integration/data.rs#an_export_has_everything_that_matches",
+  "web/tests/data.test.ts#the export has everything that matches the filter",
+]
 
 [items.OP-07]
 title = "Configurable log retention"
 milestone = "M4"
-status = "in_progress"
-evidence = ["crates/rakitra-control/src/store/tests.rs#deletes_what_is_too_old", "tests/integration/data.rs#retention_and_masking_change_without_a_restart"]
+status = "done"
+evidence = [
+  "crates/rakitra-control/src/store/tests.rs#deletes_what_is_too_old",
+  "crates/rakitra-control/src/store/tests.rs#stays_below_the_size_limit",
+  "tests/integration/data.rs#retention_and_masking_change_without_a_restart",
+  "tests/integration/tui.rs#sets_retention_and_exports",
+  "web/tests/data.test.ts#keeping less shows what is deleted and needs agreement",
+]
 
 [items.OP-08]
 title = "Custom block page"
 milestone = "M4"
-status = "in_progress"
-evidence = ["tests/integration/apps.rs#blocked_visitors_see_the_page_of_the_application"]
+status = "done"
+evidence = [
+  "tests/integration/apps.rs#blocked_visitors_see_the_page_of_the_application",
+  "crates/rakitra-proxy/src/block_page.rs#texts_cannot_become_html",
+  "web/tests/apps.test.ts#the block page is previewed by the server, with the changes that are not applied yet",
+]
 
 [items.OP-09]
 title = "Prometheus metrics"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = ["tests/integration/integrations.rs#prometheus_reads_the_metrics", "tests/integration/integrations.rs#metrics_are_not_opened_to_others_by_accident", "tests/integration/integrations.rs#slow_scrapers_do_not_block_others"]
 
 [items.OP-10]
 title = "Webhook, Telegram, and Discord notifications"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = ["tests/integration/integrations.rs#people_are_told_about_blocked_requests_and_upstreams", "tests/integration/integrations.rs#channels_are_set_and_tried"]
 
 [items.OP-11]
 title = "Advanced statistics and a live dashboard"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = ["tests/integration/statistics.rs#every_request_is_counted_and_the_numbers_stay", "tests/integration/statistics.rs#live_numbers_do_not_keep_the_server_from_stopping"]
 
 [items.OP-12]
 title = "SIEM integration (syslog)"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = ["tests/integration/integrations.rs#events_and_the_audit_log_reach_a_siem_over_tls", "tests/integration/integrations.rs#an_unknown_syslog_server_gets_nothing", "tests/integration/integrations.rs#syslog_reconnects_and_works_without_a_database", "tests/integration/integrations.rs#syslog_over_udp"]
 
 [items.OP-13]
 title = "Cluster synchronization"
 milestone = "M7"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/cluster.rs#nodes_keep_serving_without_the_control_plane_and_catch_up",
+  "tests/integration/scale.rs#two_servers_count_one_limit_together",
+  "tests/integration/tui.rs#shows_the_cluster",
+  "web/tests/server-pages.test.ts#servers that are behind are counted",
+]
 
 [items.OP-14]
 title = "eBPF observability"
 milestone = "M7"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-ebpf/src/lib.rs#counts_connections_of_the_kernel",
+  ".github/workflows/ci.yml#cargo test -p rakitra-ebpf",
+]
 
 [items.SC-01]
 title = "No default password"
 milestone = "M4"
-status = "in_progress"
-evidence = ["crates/rakitra-control/src/accounts/tests.rs#the_first_account_needs_the_setup_token"]
+status = "done"
+evidence = [
+  "crates/rakitra-control/src/accounts/tests.rs#the_first_account_needs_the_setup_token",
+  "crates/rakitra-control/src/accounts/tests.rs#nothing_is_open_without_logging_in",
+  "tests/integration/accounts.rs#the_panel_needs_an_account_that_the_server_allowed",
+]
 
 [items.SC-02]
 title = "MFA (TOTP) for administrators"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = [
     "crates/rakitra-control/src/accounts/tests.rs#logging_in_needs_both_steps",
     "tests/integration/remote.rs#a_person_logs_in_with_a_code",
@@ -551,7 +808,7 @@ evidence = [
 [items.SC-03]
 title = "The admin panel is not exposed publicly by default"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = [
     "tests/integration/accounts.rs#the_panel_needs_an_account_that_the_server_allowed",
     "tests/integration/remote.rs#browsers_get_the_panel_only_over_tls_and_by_its_name",
@@ -560,7 +817,7 @@ evidence = [
 [items.SC-04]
 title = "Passwords, tokens, and cookies are masked in logs and replay recordings"
 milestone = "M1"
-status = "in_progress"
+status = "done"
 evidence = [
   "tests/integration/main.rs#logs_do_not_contain_secrets",
   "tests/integration/safety.rs#secrets_never_reach_the_database",
@@ -569,8 +826,12 @@ evidence = [
 [items.SC-05]
 title = "Audit log of administrator changes"
 milestone = "M4"
-status = "in_progress"
-evidence = ["crates/rakitra-control/src/accounts/tests.rs#the_audit_log_is_complete_and_has_no_secrets"]
+status = "done"
+evidence = [
+  "crates/rakitra-control/src/accounts/tests.rs#the_audit_log_is_complete_and_has_no_secrets",
+  "crates/rakitra-control/src/store/tests.rs#audit_entries_are_final",
+  "web/tests/settings.test.ts#the audit log reads as sentences",
+]
 
 [items.SC-06]
 title = "Signed releases and rule packages"
@@ -581,10 +842,11 @@ evidence = []
 [items.SC-07]
 title = "Role-based access control"
 milestone = "M4"
-status = "in_progress"
+status = "done"
 evidence = [
-    "crates/rakitra-control/src/accounts/tests.rs#roles_limit_what_people_can_do",
-    "crates/rakitra-control/src/accounts/tests.rs#people_only_see_the_applications_they_may_use",
+  "crates/rakitra-control/src/accounts/tests.rs#roles_limit_what_people_can_do",
+  "crates/rakitra-control/src/accounts/tests.rs#people_only_see_the_applications_they_may_use",
+  "web/tests/settings.test.ts#access is a role and the applications it counts for",
 ]
 
 [items.UI-01]
@@ -596,116 +858,181 @@ evidence = []
 [items.UI-02]
 title = "Light, dark, and follow-system themes"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "web/scripts/check-pages.js#does not follow the theme of the system",
+]
 
 [items.UI-03]
 title = "Status always uses a label, never color alone"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "web/tests/badges.test.ts#a status has a symbol and a word, and not only a color",
+]
 
 [items.UI-04]
 title = "Text on orange buttons is dark, for readable contrast"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "web/src/app.css#--primary-foreground: #1f2024",
+  "web/scripts/check-pages.js#contrast",
+]
 
 [items.UI-05]
 title = "Initial JavaScript under 200 KB (gzip), other pages load when opened (target)"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "web/scripts/check-size.js#const LIMIT = 200 * 1024",
+]
 
 [items.UI-06]
 title = "Fonts and assets ship inside the binary, without a CDN"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "web/scripts/check-pages.js#loads ${params.request.url}",
+  "crates/rakitra-control/src/panel.rs#default-src 'self'",
+]
 
 [items.UI-07]
 title = "The web UI works with a keyboard and on phone screens"
 milestone = "M4"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "web/scripts/check-pages.js#Tab does not reach",
+  "web/scripts/check-pages.js#wider than the window",
+  "web/tests/statistics.test.ts#charts can be read with the keyboard, without the period that is not over",
+]
 
 [items.UI-08]
 title = "The TUI works on an 80x24 terminal and supports NO_COLOR"
 milestone = "M4"
-status = "in_progress"
-evidence = ["tests/integration/tui.rs#works_without_colors_and_gives_the_terminal_back"]
+status = "done"
+evidence = [
+  "tests/integration/tui.rs#works_without_colors_and_gives_the_terminal_back",
+  "crates/rakitra-tui/src/app.rs#every_screen_fits_a_small_terminal_without_colors",
+]
 
 [items.BR-01]
 title = "Automation may suggest and tighten; loosening needs a person's approval"
 milestone = "M8"
-status = "in_progress"
-evidence = ["tests/integration/safety.rs#a_change_is_tried_applied_and_rolled_back_without_restart"]
+status = "done"
+evidence = [
+  "tests/integration/safety.rs#a_change_is_tried_applied_and_rolled_back_without_restart",
+  "crates/rakitra-rules/src/compare.rs#finds_what_protects_less",
+  "tests/integration/streams.rs#only_signed_patches_are_offered_and_a_person_applies_them",
+  "crates/rakitra-control/src/advisor/chat_tests.rs#a_model_has_nothing_to_change_things_with",
+]
 
 [items.BR-02]
 title = "Every exception has a scope, owner, reason, and expiry"
 milestone = "M8"
-status = "in_progress"
-evidence = ["tests/integration/safety.rs#exceptions_are_narrow_and_survive_a_restart"]
+status = "done"
+evidence = [
+  "tests/integration/safety.rs#exceptions_are_narrow_and_survive_a_restart",
+  "web/tests/activity.test.ts#exceptions say what gets through, and for how long",
+]
 
 [items.BR-03]
 title = "All security features are free"
 milestone = "M8"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  "LICENSE#GNU AFFERO GENERAL PUBLIC LICENSE",
+  "docs/license.md#there is no paid version with more functions",
+]
 
 [items.BR-04]
 title = "No telemetry without the user's consent"
 milestone = "M8"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  "xtask/src/outside.rs#only_servers_that_someone_chose_are_contacted",
+  "docs/tutorial/cli/data-and-privacy.md#Rakitra WAF sends no usage data to anybody",
+]
 
 [items.BR-05]
 title = "Code from other projects is used only when its license is compatible"
 milestone = "M8"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  "deny.toml#[licenses]",
+  ".github/workflows/ci.yml#cargo-deny-action",
+  "deploy/package/licenses.sh",
+]
 
 [items.NF-01]
 title = "The data plane keeps serving with the last configuration when the control plane or database is down"
 milestone = "M1"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "tests/integration/cluster.rs#nodes_keep_serving_without_the_control_plane_and_catch_up",
+  "tests/integration/scale.rs#traffic_is_inspected_while_the_database_is_down",
+  "tests/integration/safety.rs#protects_without_storage",
+]
 
 [items.NF-02]
 title = "Rule changes apply without a restart"
 milestone = "M1"
-status = "in_progress"
-evidence = ["tests/integration/reload.rs"]
+status = "done"
+evidence = [
+  "tests/integration/reload.rs#applies_changes_without_interrupting_requests",
+  "tests/integration/reload.rs#says_what_needs_a_restart",
+]
 
 [items.NF-03]
 title = "Rule evaluation has time and memory limits"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-engine/src/lib.rs#running_out_of_time_is_an_error",
+  "crates/rakitra-detect/src/lib.rs#time_is_linear",
+  "crates/rakitra-engine/src/input.rs#enforces_limits",
+  "crates/rakitra-engine/src/input.rs#decompresses_within_the_limit",
+  "crates/rakitra-plugin/src/lib.rs#a_plugin_that_never_ends_is_stopped",
+  "crates/rakitra-plugin/src/lib.rs#memory_stops_at_the_limit",
+]
 
 [items.NF-04]
 title = "Writing logs does not hold up requests"
 milestone = "M1"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-control/src/store/tests.rs#a_full_queue_drops_entries",
+  "crates/rakitra-control/src/syslog.rs#requests_never_wait_for_a_server_that_is_down",
+]
 
 [items.NF-05]
 title = "On WAF engine errors: fail closed by default, configurable per application"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "crates/rakitra-proxy/tests/fail_closed.rs#rejects_when_the_engine_panics",
+  "crates/rakitra-proxy/src/gateway.rs#engine_errors_fail_closed_unless_configured",
+]
 
 [items.NF-06]
 title = "Supports Linux x86_64 and arm64"
 milestone = "M4"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  ".github/workflows/ci.yml#ubuntu-24.04-arm",
+  "deploy/package/test.sh",
+]
 
 [items.NF-07]
 title = "Security features are the same in every install method"
 milestone = "M4"
-status = "planned"
-evidence = []
+status = "done"
+evidence = [
+  "deploy/package/test.sh#attack was not blocked",
+  "deploy/docker/test.sh#attack was not blocked",
+  "deploy/systemd/test.sh#an attack was not blocked",
+  "deploy/site/test.sh",
+]
 
 [items.NF-08]
 title = "The Lite data plane uses under 256 MB of RAM at 1,000 RPS (target)"
@@ -716,5 +1043,8 @@ evidence = ["tests/load.sh", "xtask/PROGRESS.md"]
 [items.NF-09]
 title = "Average inspection CPU under 0.5 ms per small GET request (target)"
 milestone = "M2"
-status = "in_progress"
-evidence = []
+status = "done"
+evidence = [
+  "docs/development/testing.md#Inspecting a small GET request took 9.1 µs on average",
+  "xtask/src/measure.rs",
+]
