@@ -134,6 +134,8 @@ The image and the Helm chart on `ghcr.io` are public (December 30, 2026), and ca
 
 There is a new page about [what an application knows about its visitors](../docs/configuration/visitor-information.md) (December 30, 2026). A test checks the headers that it promises. The examples for the frameworks have not been run yet.
 
+Every fact now has one place, and other pages link to it (December 30, 2026): how fast we answer a security report in [SECURITY.md](../SECURITY.md), and what the money of sponsors is for in [SPONSORS.md](../SPONSORS.md). Two pages outside of the repository have to match it by hand. They are listed in [Releasing](../docs/development/releasing.md#make-a-release).
+
 ## Next
 
 1. Ask someone new to install it, and repair what they stumble over.
