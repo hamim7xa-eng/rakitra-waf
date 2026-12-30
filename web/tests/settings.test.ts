@@ -196,3 +196,18 @@ test('the audit log reads as sentences', async () => {
     }),
   );
 });
+
+test('a file that was changed on the server is loaded again', async () => {
+  const sent = serve({
+    'GET /auth/me': me,
+    'GET /alerts': { body: [] },
+    'GET /config/versions': { body: [] },
+    'POST /config/reload': { body: { apps: 2, warnings: [] } },
+  });
+  router.go('/settings/configuration');
+  render(App);
+  await fireEvent.click(await screen.findByRole('button', { name: 'Load the file again' }));
+  expect(sent.some(({ path }) => path === '/config/reload')).toBe(false);
+  await fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+  expect(await screen.findByText('The file was loaded. Applications: 2.')).toBeTruthy();
+});

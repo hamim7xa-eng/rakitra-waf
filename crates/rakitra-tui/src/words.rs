@@ -195,7 +195,7 @@ pub fn setting_of(rule: &str) -> Option<Setting> {
 }
 
 /// `(action, what someone did)`, for a sentence that starts with their name.
-const ACTIONS: [(&str, &str); 62] = [
+const ACTIONS: [(&str, &str); 63] = [
     ("login", "signed in"),
     ("logout", "signed out"),
     ("denied", "tried something that is not allowed"),
@@ -241,6 +241,10 @@ const ACTIONS: [(&str, &str); 62] = [
     ("metrics.change", "changed monitoring"),
     ("notifications.change", "changed the notifications"),
     ("syslog.change", "changed the log server"),
+    (
+        "remote-access.change",
+        "changed access from other computers",
+    ),
     ("integrations.test", "sent a test message"),
     ("advisor.ask", "asked the AI Advisor"),
     ("advisor.chat", "asked the AI chat"),
@@ -274,7 +278,7 @@ pub fn did<'a>(action: &'a str, result: &str) -> &'a str {
 }
 
 /// The start of the actions, for the filter.
-pub const AREAS: [(&str, &str); 23] = [
+pub const AREAS: [(&str, &str); 24] = [
     ("", "Everything"),
     ("login", "Signing in"),
     ("denied", "Not allowed"),
@@ -292,6 +296,7 @@ pub const AREAS: [(&str, &str); 23] = [
     ("config.", "Configuration"),
     ("notifications.", "Notifications"),
     ("syslog.", "Log server"),
+    ("remote-access.", "Remote access"),
     ("metrics.", "Monitoring"),
     ("advisor.", "AI Advisor"),
     ("backup.", "Backups"),

@@ -20,6 +20,7 @@ pub mod home;
 pub mod incidents;
 pub mod integrations;
 pub mod packages;
+pub mod remote;
 pub mod replay;
 pub mod rules;
 pub mod scale;
@@ -75,6 +76,7 @@ pub const SERVERS: Place = (4, 1);
 pub const MONITORING: Place = (4, 2);
 pub const BACKUP: Place = (4, 3);
 pub const UPDATES: Place = (4, 4);
+pub const REMOTE: Place = (4, 5);
 pub const USERS: Place = (5, 0);
 pub const TOKENS: Place = (5, 1);
 pub const NOTIFICATIONS: Place = (5, 2);
@@ -136,6 +138,7 @@ pub fn section((index, tab): Place) -> Box<dyn Screen> {
                 ("Monitoring", Box::new(integrations::Metrics::default())),
                 ("Backup", Box::new(backup::Backup::default())),
                 ("Updates", Box::new(update::Update::default())),
+                ("Remote access", Box::new(remote::Remote::default())),
             ],
         ),
         _ => Tabs::boxed(

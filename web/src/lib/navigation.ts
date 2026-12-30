@@ -203,6 +203,12 @@ export const navigation: Section[] = [
         scope: "update:write",
         load: () => import("../pages/updates.svelte"),
       },
+      {
+        path: "/server/remote",
+        label: t('Remote access'),
+        scope: "config:write",
+        load: () => import("../pages/remote.svelte"),
+      },
     ],
   },
   {

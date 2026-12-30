@@ -284,7 +284,6 @@ Times are stored and sent in UTC. The browser, or `rakitra-client/src/text.rs` f
 - Wildcard certificates from Let's Encrypt are not possible.
 - A certificate file is read again on `reload`, and not by itself when it changes. The one for remote access is.
 - `admin.listen` accepts only addresses of the server itself, over HTTP. Other computers use `admin.remote` or an SSH tunnel.
-- The certificate for remote access cannot come from Let's Encrypt directly. Use a file that another tool renews.
 - HTTP/2 from visitors works only over TLS.
 - The metrics port has no TLS. Close it in the firewall for others, or use a private network.
 - Notifications and syslog cannot go through an outgoing proxy (`HTTPS_PROXY`).

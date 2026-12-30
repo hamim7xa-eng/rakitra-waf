@@ -32,7 +32,7 @@ const EXAMPLES: &str = "app shop mode detect | ip block 203.0.113.9 --expires 24
                         | backup | users";
 
 /// Names of the menu, and those of the commands of the CLI.
-const PLACES: [(&str, Place); 52] = [
+const PLACES: [(&str, Place); 54] = [
     ("home", screens::HOME),
     ("applications", screens::APPS),
     ("activity", screens::EVENTS),
@@ -72,6 +72,8 @@ const PLACES: [(&str, Place); 52] = [
     ("backup", screens::BACKUP),
     ("updates", screens::UPDATES),
     ("update", screens::UPDATES),
+    ("remote access", screens::REMOTE),
+    ("panel", screens::REMOTE),
     ("settings", screens::USERS),
     ("users", screens::USERS),
     ("tokens", screens::TOKENS),
