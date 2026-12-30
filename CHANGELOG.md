@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 ### Added
 
 - Documentation: [what your application knows about a visitor](docs/configuration/visitor-information.md), such as the IP address, with examples for web servers and frameworks.
+- [SPONSORS.md](SPONSORS.md) says what the money of sponsors is for.
+
+### Changed
+
+- The [security policy](SECURITY.md) gives us twice as much time to answer a report.
 
 ## [1.0.0] - 2026-12-30
 
