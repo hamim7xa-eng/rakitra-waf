@@ -130,12 +130,13 @@ Version [1.0.0](https://github.com/rakitra-apps/rakitra-waf/releases/tag/v1.0.0)
 
 The first attempt of the release workflow failed, because GitHub denied the first push of the new image. The second attempt, without a change, passed. The workflow now tries such a push again, and can run again without cleaning the draft by hand.
 
+The image and the Helm chart on `ghcr.io` are public (December 30, 2026), and can be read without signing in. They were not started from there yet.
+
 ## Next
 
-1. Make the packages `rakitra-waf` and `charts/rakitra-waf` on `ghcr.io` public. Until then, nobody else can download the image or the Helm chart.
-2. Ask someone new to install it, and repair what they stumble over.
-3. Require the other CI checks for `main` on GitHub too, not only `gitflow` ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)).
-4. Try notifications to a real Telegram and Discord, and a real Prometheus and SIEM.
+1. Ask someone new to install it, and repair what they stumble over.
+2. Require the other CI checks for `main` on GitHub too, not only `gitflow` ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)).
+3. Try notifications to a real Telegram and Discord, and a real Prometheus and SIEM.
 
 ## Where we are
 
