@@ -8,7 +8,7 @@ Other documents: [business requirements](BUSINESS-REQUIREMENTS.md) (what is bein
 
 Rakitra WAF is a gatekeeper for websites: it inspects every visitor and turns away the ones that are attacking.
 
-**The features work, but it is not ready for a real website,** because it has not been tested on real servers.
+**Version 1.0.0 is released (December 30, 2026).** It is new, and has not run for a long time on real servers yet.
 
 The whole project is now in English, and work follows [gitflow](../CONTRIBUTING.md).
 
@@ -126,9 +126,13 @@ The signatures of a release work (`SC-06`, December 30, 2026). [This run of CI](
 
 Every requirement that 1.0 needs is done now: 107 of 109. The AI Advisor and chat (`EZ-13`, `EZ-15`) may stay open. CAPTCHA, OIDC, LDAP, Telegram, and Discord were tested with stand-in servers, not with the real services.
 
+Version [1.0.0](https://github.com/rakitra-apps/rakitra-waf/releases/tag/v1.0.0) is released (December 30, 2026). The install line was run on a clean Ubuntu 24.04 (ARM) from the real `https://waf.rakitra.app`: it installed 1.0.0 from the signed `apt` repository, and an attack was blocked. The other systems were only tried from a copy of the website in CI.
+
+The first attempt of the release workflow failed, because GitHub denied the first push of the new image. The second attempt, without a change, passed. The workflow now tries such a push again, and can run again without cleaning the draft by hand.
+
 ## Next
 
-1. Release `1.0.0`. Then install from the real `https://waf.rakitra.app`, which stays empty until then.
+1. Make the packages `rakitra-waf` and `charts/rakitra-waf` on `ghcr.io` public. Until then, nobody else can download the image or the Helm chart.
 2. Ask someone new to install it, and repair what they stumble over.
 3. Require the other CI checks for `main` on GitHub too, not only `gitflow` ([how](../CONTRIBUTING.md#repository-settings-for-maintainers)).
 4. Try notifications to a real Telegram and Discord, and a real Prometheus and SIEM.
@@ -146,7 +150,7 @@ Every requirement that 1.0 needs is done now: 107 of 109. The AI Advisor and cha
 | 5 | Holding back bots and repeated login attempts | Done |
 | 6 | More kinds of applications and rules | Done |
 | 7 | Running on many servers at once | Done, tried on a `k3s` cluster of virtual machines |
-| 8 | Proof for every requirement, then the official release | 107 of 109 requirements proven |
+| 8 | Proof for every requirement, then the official release | Done: 1.0.0 is released, with 107 of 109 requirements proven |
 
 Last test run: 381 passed, 0 failed with Valkey for the scale test, plus the eBPF test on Ubuntu 24.04 (also through the installed service), and 33 web tests (Linux, December 28, 2026). The ACME test, which needs Pebble, was not run. Tests cannot guarantee that there are no bugs.
 
