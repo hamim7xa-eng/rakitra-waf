@@ -126,6 +126,9 @@ jobs:
         run: |
           gh release download "$GITHUB_REF_NAME" --dir files
           sh .github/scripts/check-release.sh files "${GITHUB_REF_NAME#v}"
+      # Before anybody sees the release, because Docker and Kubernetes could not install it.
+      - name: Check that everybody can download the image
+        run: sh .github/scripts/check-public.sh "$GITHUB_REPOSITORY" "${GITHUB_REF_NAME#v}"
       - name: Publish it, and update the website, the image "latest", and the Helm chart
         env:
           GH_TOKEN: ${{ github.token }}

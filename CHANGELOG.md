@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-31
+
+Documentation for private access, updates, and certain versions. The program works the same as 1.2.0.
+
 ### Added
 
 - Documentation: [Private or public access](docs/installation/private-or-public.md) for a panel or an application that only a VPN can open, and a [list of releases](docs/releases.md). Every page about installing now also shows how to update and how to install a certain version.
