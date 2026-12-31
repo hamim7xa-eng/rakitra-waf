@@ -14,7 +14,7 @@ A Helm chart installs Rakitra WAF in a cluster. It was tested on `kind` and on `
 
 ## Step 1: choose a version
 
-The chart is at `oci://ghcr.io/rakitra-apps/charts/rakitra-waf`, and uses the image `ghcr.io/rakitra-apps/rakitra-waf` of the same version. Take one from the [releases page](https://github.com/rakitra-apps/rakitra-waf/releases), without the `v`. For example:
+The chart is at `oci://ghcr.io/rakitra-apps/charts/rakitra-waf`, and uses the image `ghcr.io/rakitra-apps/rakitra-waf` of the same version. Take one from the [list of releases](../releases.md). For example:
 
 ```sh
 VERSION=1.2.0
@@ -161,6 +161,31 @@ config:
 - The status of an `Ingress` is not filled in.
 - From the Gateway API, only `HTTPRoute` is read.
 - With MetalLB in layer 2 mode and `externalTrafficPolicy: Local`, replacing the pod on the node that has the address stops requests for about a second. `Cluster` avoids that, but the firewall then sees the address of a node instead of the visitor, so deny lists and rate limits do not work as expected.
+
+## Update
+
+Read [Before an update](upgrade-and-uninstall.md#before-an-update) first. Then set the new version, and give the same values as before:
+
+```sh
+VERSION=1.2.0
+helm upgrade waf oci://ghcr.io/rakitra-apps/charts/rakitra-waf --version "$VERSION" \
+  --values my-values.yaml
+kubectl rollout status deploy/waf-rakitra-waf
+kubectl exec deploy/waf-rakitra-waf -- /usr/bin/rakitra-waf status
+```
+
+If you installed it with `--set` instead of a file, repeat those options.
+
+## Install a certain version
+
+`--version` always decides, for `helm install` and `helm upgrade`, so a version never changes by itself. Choose one from the [list of releases](../releases.md). To go back to what ran before, with the values from then:
+
+```sh
+helm history waf
+helm rollback waf
+```
+
+Before you go back, read [Go back to an old version](upgrade-and-uninstall.md#go-back-to-an-old-version).
 
 ## Remove it
 

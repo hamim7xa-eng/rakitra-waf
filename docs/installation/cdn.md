@@ -101,4 +101,4 @@ sudo rakitra-waf panel open waf.example.com --direct
 
 ---
 
-Previous: [First setup](first-setup.md) · Next: [Upgrade and uninstall](upgrade-and-uninstall.md)
+Previous: [First setup](first-setup.md) · Next: [Private or public access](private-or-public.md)

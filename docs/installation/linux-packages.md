@@ -89,6 +89,80 @@ Right after the start, `status` can say that it cannot connect. Wait a second, a
 
 Go on with [First setup](first-setup.md). To make the Tab key complete commands in your shell, see [completions](../tutorial/cli/getting-started.md#completions).
 
+## Update
+
+Read [Before an update](upgrade-and-uninstall.md#before-an-update) first. Then choose your system:
+
+```sh
+sudo apt update && sudo apt install --only-upgrade rakitra-waf   # Debian, Ubuntu
+sudo dnf upgrade --refresh rakitra-waf                           # Fedora
+apk add --update-cache --upgrade rakitra-waf                     # Alpine
+```
+
+The service restarts by itself when it runs, so visitors cannot reach your site for a moment. Your configuration and data stay. Check the result:
+
+```sh
+sudo rakitra-waf status
+sudo rakitra-waf app list
+```
+
+A normal update of all packages, such as `apt upgrade`, also takes the new version.
+
+## Install a certain version
+
+The repository only has the newest version. For another one, take the package from the [list of releases](../releases.md). The same steps install it for the first time, and go forward or back to it later. Before you go back, read [Go back to an old version](upgrade-and-uninstall.md#go-back-to-an-old-version).
+
+Set the version, without a `v`:
+
+```sh
+VERSION=1.1.0
+FILES="https://github.com/rakitra-apps/rakitra-waf/releases/download/v$VERSION"
+```
+
+### Certain version on Debian and Ubuntu
+
+```sh
+FILE="rakitra-waf_$VERSION-1_$(dpkg --print-architecture).deb"
+cd /tmp
+curl -fsSLO "$FILES/$FILE" -fsSLO "$FILES/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+sudo apt install --allow-downgrades "./$FILE"
+```
+
+Keep this version until you decide otherwise:
+
+```sh
+sudo apt-mark hold rakitra-waf
+```
+
+To update again, run `sudo apt-mark unhold rakitra-waf` first.
+
+### Certain version on Fedora
+
+```sh
+FILE="rakitra-waf-$VERSION-1.$(uname -m).rpm"
+cd /tmp
+curl -fsSLO "$FILES/$FILE" -fsSLO "$FILES/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+sudo dnf install "./$FILE"
+```
+
+If an older `dnf` refuses to go back, use `sudo dnf downgrade "./$FILE"` as the last line. To keep this version, run `sudo dnf versionlock add rakitra-waf`. To update again, run `sudo dnf versionlock delete rakitra-waf` first.
+
+### Certain version on Alpine
+
+As `root`:
+
+```sh
+FILE="rakitra-waf-$VERSION-r0.$(apk --print-arch).apk"
+cd /tmp
+wget "$FILES/$FILE" "$FILES/SHA256SUMS"
+grep " $FILE\$" SHA256SUMS | sha256sum -c
+apk add --allow-untrusted "./$FILE"
+```
+
+`--allow-untrusted` is needed because the file does not come from the repository. The line before it checks the file instead. Alpine keeps this version until you run `apk add --upgrade rakitra-waf`.
+
 ## Work with the service
 
 | Task | Command |

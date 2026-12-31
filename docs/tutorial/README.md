@@ -95,4 +95,4 @@ A program can do the same work through the [HTTP API](../api/README.md).
 
 ---
 
-Previous: [Upgrade and uninstall](../installation/upgrade-and-uninstall.md) · Next: [CLI tutorial](cli/README.md)
+Previous: [Releases](../releases.md) · Next: [CLI tutorial](cli/README.md)

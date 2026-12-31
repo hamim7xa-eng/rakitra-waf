@@ -159,6 +159,8 @@ Read the documentation at [waf.rakitra.app/docs](https://waf.rakitra.app/docs/),
 |---|---|
 | Know what it solves, and whether it fits me | [Background](docs/background.md) |
 | Install it and protect my first application | [Installation](docs/installation/README.md) |
+| Keep the panel or an application private, for example in a VPN | [Private or public access](docs/installation/private-or-public.md) |
+| See every version, and update | [Releases](docs/releases.md) |
 | Learn every function, step by step | [Tutorials](docs/tutorial/README.md) for the web panel, TUI, and command line |
 | Look up a setting | [Configuration](docs/configuration/README.md) |
 | Connect my own program | [HTTP API](docs/api/README.md) |

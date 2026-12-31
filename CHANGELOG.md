@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+### Added
+
+- Documentation: [Private or public access](docs/installation/private-or-public.md) for a panel or an application that only a VPN can open, and a [list of releases](docs/releases.md). Every page about installing now also shows how to update and how to install a certain version.
+
 ## [1.2.0] - 2026-12-31
 
 The web panel works behind Cloudflare and other CDNs, and a Quick start shows every step from an empty server to a protected website.

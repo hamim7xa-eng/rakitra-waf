@@ -26,6 +26,8 @@ enum Task {
         #[arg(long)]
         as_version: Option<Version>,
     },
+    /// Write the table of docs/releases.md again from CHANGELOG.md
+    Releases,
     /// Measure detection and false positives with raw requests in *.black and *.white files
     Dataset {
         directory: PathBuf,
@@ -111,6 +113,10 @@ fn main() -> Result<ExitCode> {
     let example = || root.join("examples/rakitra-waf.yaml");
     match Task::parse() {
         Task::ReleaseCheck { as_version } => release_check(root, as_version),
+        Task::Releases => {
+            std::fs::write(root.join(release::RELEASES), releases_page(root)?.1)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Task::Dataset {
             directory,
             config,
@@ -184,6 +190,14 @@ fn main() -> Result<ExitCode> {
     }
 }
 
+/// The page with all versions, as it is and as it should be.
+fn releases_page(root: &Path) -> Result<(String, String)> {
+    let page = std::fs::read_to_string(root.join(release::RELEASES))?;
+    let changelog = std::fs::read_to_string(root.join("CHANGELOG.md"))?;
+    let new = release::releases_page(&page, &changelog)?;
+    Ok((page, new))
+}
+
 fn release_check(root: &Path, as_version: Option<Version>) -> Result<ExitCode> {
     let version = match as_version {
         Some(version) => version,
@@ -198,6 +212,13 @@ fn release_check(root: &Path, as_version: Option<Version>) -> Result<ExitCode> {
         Ok(std::fs::read_to_string(root.join(path))?)
     })?;
     report.problems.extend(copies);
+    let (page, new) = releases_page(root)?;
+    if page != new {
+        report.problems.push(format!(
+            "{} does not fit CHANGELOG.md, run `cargo xtask releases`",
+            release::RELEASES
+        ));
+    }
 
     println!(
         "Version {version}: {} of {} items done.",
