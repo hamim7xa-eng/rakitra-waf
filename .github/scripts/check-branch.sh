@@ -8,8 +8,7 @@ branch=$1
 base=${2:-}
 
 case "$branch" in
-    # Dependabot chooses the names of its branches itself.
-    feature/* | bugfix/* | dependabot/*) allowed="develop" ;;
+    feature/* | bugfix/*) allowed="develop" ;;
     release/* | hotfix/*) allowed="main" ;;
     # Brings a release or hotfix back.
     main) allowed="develop" ;;
@@ -20,7 +19,7 @@ case "$branch" in
 esac
 
 case "$branch" in
-main | dependabot/*) ;;
+main) ;;
 *)
     printf '%s\n' "$branch" | grep -Eq '^(feature|bugfix|release|hotfix)/[a-z0-9][a-z0-9.-]*$' || {
         echo "Branch '$branch': use lowercase letters, digits, dots, and hyphens after the slash." >&2
