@@ -62,7 +62,7 @@ Choose one of two ways.
 5. Open `https://waf.example.com`, and sign in with your email address, your password, and a code from the app.
 
 > [!NOTE]
-> With a CDN such as Cloudflare, set the record to "DNS only". Otherwise `--allow` would see the addresses of the CDN.
+> With a CDN such as Cloudflare in front, the panel also needs the addresses of the CDN. Otherwise `--allow` refuses you. [Behind a CDN or proxy](cdn.md) has the command.
 
 If the page says `Your address ... may not open this panel`, you visit from another address than you allowed. Run the command again with the address on that page.
 
@@ -118,13 +118,7 @@ Your application now sees connections from Rakitra WAF. The address of the visit
 
 ### Behind a CDN or load balancer
 
-When a service such as a CDN stands in front of your server, every visitor seems to have the address of that service. Tell Rakitra WAF which addresses belong to it:
-
-```sh
-sudo rakitra-waf app set shop client_ip.trusted_proxies='["10.0.0.0/8"]'
-```
-
-Use the real address ranges of your provider. Do not add addresses that you do not know, because a trusted address can claim to be any visitor. [Client IP](../configuration/apps.md#client-ip) explains more.
+When a service such as a CDN stands in front of your server, every visitor seems to have the address of that service. [Behind a CDN or proxy](cdn.md) shows how to tell Rakitra WAF which addresses belong to it, for Cloudflare and others.
 
 ## Step 4: send visitors to it
 
@@ -226,4 +220,4 @@ Now choose how you want to work every day: with the [CLI](../tutorial/cli/README
 
 ---
 
-Previous: [From source](from-source.md) · Next: [Upgrade and uninstall](upgrade-and-uninstall.md)
+Previous: [From source](from-source.md) · Next: [Behind a CDN or proxy](cdn.md)

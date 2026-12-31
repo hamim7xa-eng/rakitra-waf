@@ -12,7 +12,9 @@ Rakitra WAF is a web application firewall that you run on your own server. It st
 | Know what problem this solves, and whether it fits me | [Background](background.md) |
 | Understand the words, such as mode, score, and exception | [Concepts](concepts.md) |
 | Install it | [Installation](installation/README.md) |
-| Protect my first application | [First setup](installation/first-setup.md) |
+| Get from an empty server to a protected website quickly | [Quick start](installation/quick-start.md) |
+| Protect my first application, with explanations | [First setup](installation/first-setup.md) |
+| Use Cloudflare or another CDN in front of it | [Behind a CDN or proxy](installation/cdn.md) |
 | Use the command line | [CLI tutorial](tutorial/cli/README.md) |
 | Use the terminal interface | [TUI tutorial](tutorial/tui/README.md) |
 | Use the web panel | [Web panel tutorial](tutorial/web/README.md) |

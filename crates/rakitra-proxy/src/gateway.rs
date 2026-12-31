@@ -629,20 +629,30 @@ impl Gateway {
         let Some(ip) = ctx.client.map(|ip| ip.to_canonical()) else {
             return refuse(session, 403).await;
         };
+        let headers = &session.req_header().headers;
+        let sources = &panel.remote.client_ip;
+        let ip = client_ip::resolve(ip, headers, sources);
         ctx.client = Some(ip);
-        if !panel.admits(ip) {
+        if !panel.remote.admits(ip) {
             tracing::info!(target: "rakitra_waf::panel", client = %ip,
                 "not in admin.remote.allow");
-            // Without the address, people cannot find out why they are not let in.
-            let text = format!(
-                "Your address {ip} may not open this panel.\n\
-                 An admin can add it to admin.remote.allow on the server.\n"
-            );
+            let text = client_ip::panel_refusal(ip, headers, sources);
             let kind = "text/plain; charset=utf-8";
             let status = StatusCode::FORBIDDEN;
             return respond(session, status, kind, text.into(), None, None).await;
         }
         if own_name.is_none() {
+            // The visitor uses HTTPS already, so a redirect would come back here forever.
+            let scheme = headers.get("x-forwarded-proto");
+            if scheme.is_some_and(|scheme| scheme.as_bytes() == b"https") {
+                let text = "The CDN or proxy in front of this panel connects to the server without \
+                            encryption.\nSet it to use HTTPS to the server. In Cloudflare, that is \
+                            the encryption mode Full (strict).\n\
+                            See https://waf.rakitra.app/docs/installation/cdn/\n";
+                let kind = "text/plain; charset=utf-8";
+                let status = StatusCode::FORBIDDEN;
+                return respond(session, status, kind, text.into(), None, None).await;
+            }
             let port = ctx.state.snapshot.https_port;
             let target = https_location(&ctx.host, port, session.req_header().raw_path());
             let Some(target) = target else {
@@ -1225,8 +1235,8 @@ impl ProxyHttp for Gateway {
         let secure = session
             .digest()
             .and_then(|digest| digest.ssl_digest.as_ref());
-        if secure.is_none()
-            && let Some(token) = header.raw_path().strip_prefix(CHALLENGE_PATH)
+        // Also over TLS, because a CDN in front may send the issuer on to HTTPS.
+        if let Some(token) = header.raw_path().strip_prefix(CHALLENGE_PATH)
             && let Some(answer) = std::str::from_utf8(token)
                 .ok()
                 .and_then(|token| self.challenges.answer(token))

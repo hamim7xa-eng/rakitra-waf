@@ -16,6 +16,7 @@
   import Option from '$lib/components/ui/option.svelte';
   import Section from '$lib/components/ui/section.svelte';
   import Switch from '$lib/components/ui/switch.svelte';
+  import Tags from '$lib/components/ui/tags.svelte';
   import { t } from '$lib/i18n';
   import { said } from '$lib/server-text';
 
@@ -31,6 +32,8 @@
   let names = $state(untrack(() => (remote?.urls ?? []).map((url) => new URL(url).hostname.replace(/^\[|\]$/g, '')).join(', ')));
   let allow = $state(untrack(() => (remote?.allow ?? []).join(', ')));
   let everyone = $state(untrack(() => remote?.allow.length === 0));
+  let trusted_proxies = $state(untrack(() => [...(remote?.trusted_proxies ?? [])]));
+  let client_ip_header = $state(untrack(() => remote?.client_ip_header || 'x-forwarded-for'));
   let listen = $state(untrack(() => remote?.listen ?? ''));
   let acme = $state(untrack(() => remote?.acme ?? true));
   let email = $state('');
@@ -50,6 +53,8 @@
       listen,
       names: enabled ? list(names) : [],
       allow: enabled && !everyone ? list(allow) : [],
+      trusted_proxies: enabled ? trusted_proxies : null,
+      client_ip_header: enabled ? client_ip_header : null,
       acme: enabled && acme,
       consent: enabled && asks ? { email, accept_terms } : null,
       ...step,
@@ -132,6 +137,21 @@
             hint={t('IPs or networks, such as 203.0.113.7 or 203.0.113.0/24. Include your own.')}
             required
             bind:value={allow}
+          />
+        {/if}
+        <Tags
+          label={t('Trusted proxies')}
+          hint={t('IP addresses or ranges of the CDN or proxy. Leave empty when visitors connect directly.')}
+          placeholder="10.0.0.0/8"
+          bind:value={trusted_proxies}
+        />
+        {#if trusted_proxies.length}
+          <Field
+            label={t("Header with the visitor's address")}
+            hint={t('Most proxies use x-forwarded-for. Cloudflare also sends cf-connecting-ip.')}
+            required
+            class="max-w-md"
+            bind:value={client_ip_header}
           />
         {/if}
         <Field

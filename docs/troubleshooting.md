@@ -41,6 +41,7 @@ docker compose logs rakitra-waf           # Docker
 | The browser cannot connect to `http://your-server:9180` | The panel only listens on the server itself | Open an [SSH tunnel](tutorial/web/getting-started.md#open-the-panel), or [open the panel on a domain](installation/first-setup.md#on-your-own-domain) |
 | The tunnel is open, and the page still does not load | `admin.web_ui` is `false`, or `admin.listen` has another port | Look at the `admin` section of the configuration file |
 | Remote access does not answer | Your address is not in `admin.remote.allow`, or a firewall blocks the port | Add your address, and open the port in the firewall |
+| The page says that the request came through a CDN or proxy, or the CDN shows an error | The panel does not know the CDN, or the CDN does not use HTTPS | See [Behind a CDN or proxy](installation/cdn.md#when-it-does-not-work) |
 | The page of remote access is refused for its name | The name in the address bar is not in `admin.remote.names` | Add it, then restart the service |
 
 ## You cannot sign in
@@ -116,7 +117,7 @@ sudo rakitra-waf app mode shop detect
 
 ## Every visitor has the same IP
 
-A CDN or load balancer is in front, and Rakitra WAF does not know that it may trust it. List its addresses under `client_ip.trusted_proxies`, as in [Behind a CDN or load balancer](installation/first-setup.md#behind-a-cdn-or-load-balancer). Until then, a rate limit or a refused IP counts for all visitors together.
+A CDN or load balancer is in front, and Rakitra WAF does not know that it may trust it. List its addresses under `client_ip.trusted_proxies`, as in [Behind a CDN or load balancer](installation/cdn.md). Until then, a rate limit or a refused IP counts for all visitors together.
 
 ## No certificate from Let's Encrypt
 

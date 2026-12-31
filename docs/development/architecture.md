@@ -154,8 +154,8 @@ The name of someone who uses the socket is what the CLI says. The user ID next t
 
 `admin.remote` opens a second address for the same API and panel (`remote.rs`), with TLS 1.2 or newer. Without it, no port is open.
 
-- An address outside `allow` is dropped before TLS starts. Only the names in `names` get an answer.
-- There can be 256 connections, 32 for each address. The handshake and the headers have 10 seconds each.
+- An address outside `allow` is dropped before TLS starts. A connection from `client_ip.trusted_proxies` is let in, and each request is checked for the visitor that it names. Only the names in `names` get an answer.
+- There can be 256 connections, 32 for each address that is not a trusted proxy. The handshake and the headers have 10 seconds each.
 - A certificate from a file is checked every minute, so a renewed one needs no restart. A broken new file is not used.
 - A certificate that the server made is in `remote/panel.pem` next to the database. It is valid for 10 years, and is made again when `names` changes.
 

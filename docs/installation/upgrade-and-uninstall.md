@@ -77,4 +77,4 @@ Removing everything also deletes certificates, backups on this server, and the a
 
 ---
 
-Previous: [First setup](first-setup.md) · Next: [Tutorials](../tutorial/README.md)
+Previous: [Behind a CDN or proxy](cdn.md) · Next: [Tutorials](../tutorial/README.md)

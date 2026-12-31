@@ -118,4 +118,4 @@ They are for the processor of your computer. Add `--platform linux/amd64` or `--
 
 ---
 
-Previous: [Installation](README.md) · Next: [Offline package](offline-package.md)
+Previous: [Quick start](quick-start.md) · Next: [Offline package](offline-package.md)

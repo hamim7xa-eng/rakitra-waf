@@ -66,6 +66,18 @@ fn form(present: Option<&RemoteAccess>, options: &AppOptions) -> FormWindow {
             }),
         )
         .text(
+            "CDN or proxy",
+            "IPs or networks of Cloudflare or another proxy in front of the panel. Empty if there is none.",
+            &present
+                .map(|remote| remote.trusted_proxies.join(", "))
+                .unwrap_or_default(),
+        )
+        .text(
+            "Header with the visitor's IP",
+            "Most proxies use x-forwarded-for. For Cloudflare, use cf-connecting-ip.",
+            present.map_or("x-forwarded-for", |remote| &remote.client_ip_header),
+        )
+        .text(
             "Address",
             "IP and port. Empty uses the HTTPS address of the proxy, so no other port has to be open.",
             present.map_or("", |remote| &remote.listen),
@@ -94,6 +106,8 @@ fn form(present: Option<&RemoteAccess>, options: &AppOptions) -> FormWindow {
             listen: form.get("Address").trim().to_owned(),
             names: form.list("Domains"),
             allow,
+            trusted_proxies: Some(form.list("CDN or proxy")),
+            client_ip_header: Some(form.get("Header with the visitor's IP").trim().to_owned()),
             acme,
             consent: (acme && agreed).then(|| AcmeConsent {
                 email: String::new(),
@@ -140,6 +154,8 @@ impl Screen for Remote {
                 listen: present.listen.clone(),
                 names: Vec::new(),
                 allow: Vec::new(),
+                trusted_proxies: None,
+                client_ip_header: None,
                 acme: false,
                 consent: None,
                 dry_run: true,
@@ -193,6 +209,10 @@ impl Screen for Remote {
             lines.push(pair(theme, "Address", clean(url)));
         }
         lines.push(pair(theme, "Allowed", allowed));
+        if !remote.trusted_proxies.is_empty() {
+            let proxies = remote.trusted_proxies.join(", ");
+            lines.push(pair(theme, "CDN or proxy", clean(&proxies)));
+        }
         lines.push(pair(theme, "Listens on", remote.listen.clone()));
         if let Some(days) = remote.days_left {
             lines.push(pair(theme, "Days left", days.to_string()));

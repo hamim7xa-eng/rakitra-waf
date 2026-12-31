@@ -31,6 +31,8 @@ It does not start the service, because ports 80 and 443 may still be in use. Run
 
 If you are not sure, take the Linux packages. They set up a service that starts with the server.
 
+In a hurry? The [Quick start](quick-start.md) has all commands from here to a protected website on one page.
+
 After installing, follow [First setup](first-setup.md). Later, [Upgrade and uninstall](upgrade-and-uninstall.md) helps you.
 
 ## What the server needs
@@ -70,4 +72,4 @@ Your application should only be reachable through Rakitra WAF. When it also list
 
 ---
 
-Previous: [Concepts](../concepts.md) · Next: [Linux packages](linux-packages.md)
+Previous: [Concepts](../concepts.md) · Next: [Quick start](quick-start.md)

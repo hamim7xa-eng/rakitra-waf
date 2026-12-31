@@ -18,21 +18,19 @@ use std::time::Duration;
 use arc_swap::ArcSwap;
 use axum::Router;
 use axum::extract::ConnectInfo;
-use axum::http::Request;
+use axum::http::{Request, StatusCode};
+use axum::response::IntoResponse;
 use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioIo, TokioTimer};
-use openssl::asn1::Asn1Time;
-use openssl::bn::{BigNum, MsbOption};
-use openssl::ec::{EcGroup, EcKey};
 use openssl::error::ErrorStack;
-use openssl::hash::MessageDigest;
-use openssl::nid::Nid;
 use openssl::pkey::PKey;
 use openssl::ssl::{Ssl, SslAcceptor, SslMethod};
-use openssl::x509::extension::{BasicConstraints, ExtendedKeyUsage, SubjectAlternativeName};
-use openssl::x509::{X509, X509NameBuilder};
-use rakitra_proxy::{CertificateInfo, check_certificate, panel_certificate};
+use openssl::x509::X509;
+use rakitra_proxy::{
+    CertificateInfo, check_certificate, client_ip, is_trusted, panel_certificate, panel_refusal,
+    self_signed,
+};
 use rakitra_rules::{Config, RemoteConfig};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -50,8 +48,6 @@ const PATIENCE: Duration = Duration::from_secs(10);
 const REFRESH: Duration = Duration::from_secs(60);
 /// The same behind the proxy, where the panel can be opened at any moment.
 const REFRESH_SHARED: Duration = Duration::from_secs(2);
-/// People compare the fingerprint of the server's own certificate once, so it stays for long.
-const DAYS: u32 = 3650;
 
 /// PEM of a certificate and its key.
 #[derive(Debug, PartialEq, Eq)]
@@ -113,46 +109,12 @@ fn prepare(config: &Config, remote: &RemoteConfig) -> Result<Pem, String> {
         let fits = inspect(config, remote)
             .is_ok_and(|(info, _)| info.uncovered.is_empty() && info.days_left > 0);
         if !fits {
-            let pem = generate(&remote.names).map_err(|error| error.to_string())?;
+            let pem = self_signed(&remote.names).map_err(|error| error.to_string())?;
             let path = own_path(config);
             store(&path, &pem).map_err(|error| format!("{}: {error}", path.display()))?;
         }
     }
     read(config, remote).map(|(pem, _)| pem)
-}
-
-fn generate(names: &[String]) -> Result<Vec<u8>, ErrorStack> {
-    let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1)?;
-    let key = PKey::from_ec_key(EcKey::generate(&group)?)?;
-    let mut name = X509NameBuilder::new()?;
-    name.append_entry_by_text("CN", "Rakitra WAF")?;
-    let name = name.build();
-    let mut serial = BigNum::new()?;
-    serial.rand(127, MsbOption::MAYBE_ZERO, false)?;
-    let mut builder = X509::builder()?;
-    builder.set_version(2)?;
-    builder.set_serial_number(&*serial.to_asn1_integer()?)?;
-    builder.set_subject_name(&name)?;
-    builder.set_issuer_name(&name)?;
-    builder.set_pubkey(&key)?;
-    builder.set_not_before(&*Asn1Time::days_from_now(0)?)?;
-    builder.set_not_after(&*Asn1Time::days_from_now(DAYS)?)?;
-    let mut alternatives = SubjectAlternativeName::new();
-    for name in names {
-        if name.parse::<IpAddr>().is_ok() {
-            alternatives.ip(name);
-        } else {
-            alternatives.dns(name);
-        }
-    }
-    let alternatives = alternatives.build(&builder.x509v3_context(None, None))?;
-    builder.append_extension(alternatives)?;
-    builder.append_extension(BasicConstraints::new().critical().build()?)?;
-    builder.append_extension(ExtendedKeyUsage::new().server_auth().build()?)?;
-    builder.sign(&key, MessageDigest::sha256())?;
-    let mut pem = builder.build().to_pem()?;
-    pem.extend(key.private_key_to_pem_pkcs8()?);
-    Ok(pem)
 }
 
 /// Only the service may read it. A half-written file never gets the final name.
@@ -198,10 +160,11 @@ struct Place {
 }
 
 impl Open {
-    fn enter(self: &Arc<Self>, ip: IpAddr) -> Option<Place> {
+    /// `most` is how many this address may have.
+    fn enter(self: &Arc<Self>, ip: IpAddr, most: usize) -> Option<Place> {
         let mut open = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let own = open.get(&ip).copied().unwrap_or(0);
-        if own >= CONNECTIONS_PER_ADDRESS || open.values().sum::<usize>() >= CONNECTIONS {
+        if own >= most || open.values().sum::<usize>() >= CONNECTIONS {
             return None;
         }
         open.insert(ip, own + 1);
@@ -268,6 +231,7 @@ pub(crate) async fn serve(
         .map_err(|error| format!("{}: {error}", remote.listen))?;
     tracing::info!(listen = %remote.listen, fingerprint = info.fingerprint, "remote access");
     let open = Arc::new(Open::default());
+    let access = Arc::new(remote.clone());
     // Everyone drops their half when their connection ends.
     let (alive, mut ended) = tokio::sync::mpsc::channel::<()>(1);
     let mut refresh = interval(REFRESH);
@@ -277,19 +241,20 @@ pub(crate) async fn serve(
             accepted = listener.accept() => match accepted {
                 Ok((stream, address)) => {
                     let ip = address.ip().to_canonical();
-                    let allowed = remote.allow.is_empty()
-                        || remote.allow.iter().any(|network| network.contains(&ip));
-                    if !allowed {
+                    // Behind a proxy, only the request says who the visitor is.
+                    let proxied = is_trusted(ip, &remote.client_ip);
+                    if !proxied && !remote.admits(ip) {
                         tracing::debug!(%ip, "remote access refused");
                         continue;
                     }
-                    let Some(place) = open.enter(ip) else { continue };
+                    let most = if proxied { CONNECTIONS } else { CONNECTIONS_PER_ADDRESS };
+                    let Some(place) = open.enter(ip, most) else { continue };
                     let ssl = Ssl::new(current.load().context());
                     let (router, shutdown) = (router.clone(), shutdown.clone());
-                    let alive = alive.clone();
+                    let (alive, access) = (alive.clone(), access.clone());
                     tokio::spawn(async move {
                         if let Ok(ssl) = ssl {
-                            connection(ssl, stream, address, router, shutdown).await;
+                            connection(ssl, stream, address, access, router, shutdown).await;
                         }
                         drop((place, alive));
                     });
@@ -330,6 +295,7 @@ async fn connection(
     ssl: Ssl,
     stream: TcpStream,
     address: SocketAddr,
+    access: Arc<RemoteConfig>,
     router: Router,
     shutdown: watch::Receiver<bool>,
 ) {
@@ -342,8 +308,18 @@ async fn connection(
         return;
     }
     let service = service_fn(move |mut request: Request<Incoming>| {
+        let sources = &access.client_ip;
+        let ip = client_ip(address.ip(), request.headers(), sources);
+        let refusal = (!access.admits(ip)).then(|| panel_refusal(ip, request.headers(), sources));
+        let address = SocketAddr::new(ip, address.port());
         request.extensions_mut().insert(ConnectInfo(address));
-        router.clone().oneshot(request)
+        let router = router.clone();
+        async move {
+            match refusal {
+                Some(text) => Ok((StatusCode::FORBIDDEN, text).into_response()),
+                None => router.oneshot(request).await,
+            }
+        }
     });
     let serving = hyper::server::conn::http1::Builder::new()
         .timer(TokioTimer::new())
@@ -366,12 +342,12 @@ mod tests {
         let open = Arc::new(Open::default());
         let ip = |last| IpAddr::from([203, 0, 113, last]);
         let mut places: Vec<_> = (0..CONNECTIONS_PER_ADDRESS)
-            .map(|_| open.enter(ip(1)).unwrap())
+            .map(|_| open.enter(ip(1), CONNECTIONS_PER_ADDRESS).unwrap())
             .collect();
-        assert!(open.enter(ip(1)).is_none());
-        assert!(open.enter(ip(2)).is_some());
+        assert!(open.enter(ip(1), CONNECTIONS_PER_ADDRESS).is_none());
+        assert!(open.enter(ip(2), CONNECTIONS_PER_ADDRESS).is_some());
         places.pop();
-        assert!(open.enter(ip(1)).is_some());
+        assert!(open.enter(ip(1), CONNECTIONS_PER_ADDRESS).is_some());
         drop(places);
         assert!(open.0.lock().unwrap().is_empty());
     }
@@ -379,7 +355,7 @@ mod tests {
     #[test]
     fn its_own_certificate_fits_the_names() {
         let names = ["waf.example.com", "203.0.113.5", "2001:db8::5"].map(String::from);
-        let pem = generate(&names).unwrap();
+        let pem = self_signed(&names).unwrap();
         let info = check_certificate(&pem, &pem, &names).unwrap();
         assert!(info.uncovered.is_empty(), "{info:?}");
         assert!(info.days_left > 3600);

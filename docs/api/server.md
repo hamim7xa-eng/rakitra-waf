@@ -67,6 +67,8 @@ Permission: `config:read`. The answer is `null` when the panel is closed for oth
 | `listen` | text | IP address and port. |
 | `urls` | list | Addresses to open in a browser. |
 | `allow` | list | Who may connect. Everyone when it is empty. |
+| `trusted_proxies` | list | Addresses of the CDN or proxy in front. |
+| `client_ip_header` | text | Header in which it sends the address of the visitor. |
 | `acme` | true or false | Whether the certificate comes from Let's Encrypt. |
 | `own_certificate` | true or false | Whether the server made the certificate itself. Browsers warn about it. |
 | `days_left` | number | Days until the certificate ends. |
@@ -95,6 +97,8 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 | `listen` | text | IP address and port. Required. When it is empty, the first of `proxy.listen_tls`, or `0.0.0.0:9443` when there is none or a name is an IP address. |
 | `names` | list | Domains or IP addresses that people use. Required. |
 | `allow` | list | Who may connect. Everyone when it is empty. |
+| `trusted_proxies` | list | Addresses of the CDN or proxy in front. When it is absent, they stay as they are. |
+| `client_ip_header` | text | Header with the address of the visitor. When it is absent, it stays as it is. |
 | `acme` | true or false | Get a certificate from Let's Encrypt. |
 | `consent` | object | `email` and `accept_terms`. Needed once per server for `acme`. |
 | `dry_run` | true or false | Only show what would change. |

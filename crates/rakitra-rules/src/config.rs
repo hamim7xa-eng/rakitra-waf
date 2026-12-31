@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use ipnet::IpNet;
@@ -206,6 +206,16 @@ pub struct RemoteConfig {
     /// Who may connect. Everyone when it is empty.
     #[serde(default)]
     pub allow: Vec<IpNet>,
+    /// A CDN or proxy in front of the panel.
+    #[serde(default)]
+    pub client_ip: ClientIpConfig,
+}
+
+impl RemoteConfig {
+    /// Whether an address may connect.
+    pub fn admits(&self, ip: IpAddr) -> bool {
+        self.allow.is_empty() || self.allow.iter().any(|network| network.contains(&ip))
+    }
 }
 
 impl AdminConfig {
@@ -679,7 +689,7 @@ impl Default for Timeouts {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct ClientIpConfig {
     /// Only requests from these addresses may tell who the client is.

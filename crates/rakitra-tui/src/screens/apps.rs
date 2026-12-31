@@ -254,7 +254,7 @@ pub fn check_lines(theme: Theme, check: &AppCheck) -> Vec<Line<'static>> {
                 "ℹ",
                 Tone::Note,
                 format!(
-                    "{}. Make sure that this is the public address of this server",
+                    "{}. Make sure that this is the public address of this server, or a CDN in front of it",
                     item.addresses.join(", ")
                 ),
             ),

@@ -31,6 +31,11 @@ fn served_certificate(waf: &Waf) -> Option<X509> {
     certificate_at(waf.tls, "shop.test")
 }
 
+/// Whether an authority made it, and not the server itself.
+fn is_issued(certificate: &X509) -> bool {
+    certificate.issued(certificate) != openssl::x509::X509VerifyResult::OK
+}
+
 fn certificate_at(address: SocketAddr, name: &str) -> Option<X509> {
     let mut connector = SslConnector::builder(SslMethod::tls()).unwrap();
     // Pebble makes up a new root each time. The names are checked below instead.
@@ -115,13 +120,12 @@ fn obtains_and_keeps_a_certificate() {
         },
     );
 
-    // Without a certificate the site stays reachable over HTTP.
-    assert!(served_certificate(&waf).is_none());
+    // Until there is a certificate, the site stays reachable over HTTP, and over HTTPS for a CDN.
     assert!(waf.get("shop.test", "/", "").starts_with("HTTP/1.1 200"));
 
     let list = || String::from_utf8(waf.cli(&["app", "list"]).stdout).unwrap();
     assert!(
-        eventually(|| served_certificate(&waf).is_some()),
+        eventually(|| served_certificate(&waf).as_ref().is_some_and(is_issued)),
         "{}\n{}",
         list(),
         waf.logs()
@@ -146,10 +150,7 @@ fn obtains_and_keeps_a_certificate() {
     assert_eq!(file.permissions().mode() & 0o777, 0o600);
 
     // The panel starts with its own certificate, and takes the issued one within a minute.
-    let issued = || {
-        let served = certificate_at(panel, "waf.test").unwrap();
-        served.issued(&served) != openssl::x509::X509VerifyResult::OK
-    };
+    let issued = || is_issued(&certificate_at(panel, "waf.test").unwrap());
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
     while !issued() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_secs(1));
