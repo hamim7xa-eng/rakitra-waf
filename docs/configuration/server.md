@@ -58,6 +58,8 @@ admin:
 | `remote.listen` | required | Address and port. When it is also in `proxy.listen_tls`, the proxy recognizes the panel by its domain, and no other port has to be open. Any other address is only for the panel |
 | `remote.names` | required | Domains that you use to open it, without a port. Other names are refused. They must not belong to an application. An IP address only works with a `listen` of its own |
 | `remote.allow` | `[]` | Addresses that may connect. Everyone when it is empty |
+| `remote.client_ip.trusted_proxies` | `[]` | Addresses of a [CDN or proxy](../installation/cdn.md) in front of the panel. Only they may say who the visitor is |
+| `remote.client_ip.header` | `x-forwarded-for` | Header in which they say it, as for [applications](apps.md#client-ip) |
 | `remote.acme` | `false` | Get and renew a certificate from Let's Encrypt. Needs [`acme`](#acme), full domains in `names`, and port 80 |
 | `remote.certificate` | absent | PEM file with a certificate and its intermediates |
 | `remote.key` | absent | PEM file with the private key |
@@ -68,7 +70,7 @@ The command [`panel open`](../tutorial/cli/getting-started.md#panel-open) writes
 2. Reload: `sudo rakitra-waf reload`
 3. Open `https://waf.example.com`.
 
-With an address that is only for the panel, such as `0.0.0.0:9443`, restart instead (`sudo systemctl restart rakitra-waf`), open that port in the firewall of the server, and add it to the address: `https://waf.example.com:9443`. Then addresses that are not in `allow` get no answer at all. At the address of the proxy they see a short page with their own address.
+With an address that is only for the panel, such as `0.0.0.0:9443`, restart instead (`sudo systemctl restart rakitra-waf`), open that port in the firewall of the server, and add it to the address: `https://waf.example.com:9443`. Then addresses that are not in `allow` get no answer at all. At the address of the proxy they see a short page with their own address. Behind a CDN, they see it at both.
 
 Without `acme`, `certificate`, and `key`, the server makes its own certificate. The browser warns about it, because nobody has confirmed it. `sudo rakitra-waf doctor` on the server shows its fingerprint, so you can compare it with the one in the browser. To avoid the warning, set `acme: true`, or use a certificate that another tool renews. The server notices a renewed file by itself.
 
@@ -134,7 +136,7 @@ acme:
 | `ca` | absent | PEM file with the root certificate of a private issuer |
 | `storage` | `/var/lib/rakitra-waf/acme` | Folder for the account and certificates |
 
-The issuer checks the domain over port 80, so port 80 must be open to the internet. Certificates are renewed when less than a third of their time is left. After a failure, it tries again after 5 minutes, then less often.
+The issuer checks the domain over port 80, so port 80 must be open to the internet, or to your [CDN](../installation/cdn.md#certificates). Certificates are renewed when less than a third of their time is left. After a failure, it tries again after 5 minutes, then less often.
 
 ## geoip
 

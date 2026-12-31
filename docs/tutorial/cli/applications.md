@@ -184,6 +184,7 @@ rakitra-waf app add [OPTIONS] --domain <DOMAIN> --upstream <UPSTREAM> <NAME> [SE
 | `--gate-password-file <FILE>` | not set | File containing the shared password for the access gate. |
 | `--gate-secret-file <FILE>` | not set | File that holds the OIDC client secret. |
 | `--captcha-secret-file <FILE>` | not set | File containing the CAPTCHA provider's secret key. |
+| `--trusted-proxy <LIST>` | not set | IPs or networks of the [CDN or proxy in front](../../installation/cdn.md), separated by spaces, commas, or lines. May be repeated. |
 | `--note <NOTE>` | empty | Note for the history. |
 | `--dry-run` | off | Only show the effect. Nothing changes. |
 | `--yes` | off | Do not ask for confirmation. |
@@ -303,6 +304,7 @@ rakitra-waf app set [OPTIONS] <NAME> [SETTINGS]...
 | `--gate-password-file <FILE>` | not set | File containing the shared password for the access gate. |
 | `--gate-secret-file <FILE>` | not set | File that holds the OIDC client secret. |
 | `--captcha-secret-file <FILE>` | not set | File containing the CAPTCHA provider's secret key. |
+| `--trusted-proxy <LIST>` | not set | IPs or networks of the [CDN or proxy in front](../../installation/cdn.md), separated by spaces, commas, or lines. May be repeated. |
 | `--block-html <FILE>` | not set | Your own block page. Must contain {{id}}, and may contain {{title}}, {{message}}, {{logo}}, {{contact}}. |
 | `--block-json <FILE>` | not set | Block response for clients that ask for JSON. Must contain {{id}}. |
 | `--logo <FILE>` | not set | PNG, JPEG, WebP, or SVG for the block page, up to 32 KB. |

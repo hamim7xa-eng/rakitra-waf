@@ -11,8 +11,8 @@ use serde_json::{Map, Value, json};
 use crate::ConfigError;
 use crate::advisor::AdvisorConfig;
 use crate::config::{
-    AcmeConfig, AdminConfig, AppConfig, BackupConfig, Config, GeoIpConfig, LoggingConfig,
-    RemoteConfig, RuleAction, RuleConfig, StorageConfig,
+    AcmeConfig, AdminConfig, AppConfig, BackupConfig, ClientIpConfig, Config, GeoIpConfig,
+    LoggingConfig, RemoteConfig, RuleAction, RuleConfig, StorageConfig,
 };
 use crate::integrations::{Integrations, MetricsConfig, NotificationsConfig, telegram_api};
 
@@ -233,7 +233,9 @@ pub fn edit_remote(yaml: &str, new: Option<&RemoteConfig>) -> Result<String, Con
     let wanted = wanted.check()?;
     let settings = |config: &Config| Ok::<_, ConfigError>(json!({"admin": value(&config.admin)?}));
     let mut defaults = json!({ "admin": value(&AdminConfig::default())? });
-    defaults["admin"]["remote"] = json!({ "acme": false, "allow": [] });
+    defaults["admin"]["remote"] = json!({
+        "acme": false, "allow": [], "client_ip": value(&ClientIpConfig::default())?
+    });
     let (before, after) = (settings(&old)?, settings(&wanted)?);
     let mut edits = Vec::new();
     let text = parse(yaml)
@@ -1205,6 +1207,7 @@ rules:
             certificate: None,
             key: None,
             allow: vec!["203.0.113.0/24".parse().unwrap()],
+            client_ip: ClientIpConfig::default(),
         };
         // Needs the agreement to the terms first.
         let refused = edit_remote(FILE, Some(&remote)).unwrap_err().to_string();
@@ -1221,6 +1224,12 @@ rules:
             assert_eq!(new.admin.remote.as_ref(), Some(&remote), "{text}");
             assert_eq!(text.contains("# Kept."), file.contains("# Kept."));
             assert!(!text.contains("certificate"), "{text}");
+            assert!(!text.contains("client_ip"), "{text}");
+            let mut behind = remote.clone();
+            behind.client_ip.trusted_proxies = vec!["198.51.100.0/24".parse().unwrap()];
+            let proxied = edit_remote(&text, Some(&behind)).unwrap();
+            let new = Config::parse(&proxied).unwrap();
+            assert_eq!(new.admin.remote.as_ref(), Some(&behind), "{proxied}");
             let closed = edit_remote(&text, None).unwrap();
             assert_eq!(Config::parse(&closed).unwrap().admin.remote, None);
         }

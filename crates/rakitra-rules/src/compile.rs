@@ -22,8 +22,8 @@ use rakitra_seclang::{Loader, Note, Options, RuleSetFile};
 use crate::ConfigError;
 use crate::api::RuleSetConfig;
 use crate::config::{
-    AccessDefault, AcmeConfig, AppConfig, Config, DetectorName, GeoIpConfig, ModeName, RuleAction,
-    RuleConfig, UploadConfig,
+    AccessDefault, AcmeConfig, AppConfig, Config, DetectorName, GeoIpConfig, ModeName,
+    RemoteConfig, RuleAction, RuleConfig, UploadConfig,
 };
 use crate::custom::CustomRule;
 use crate::day::Day;
@@ -49,17 +49,10 @@ pub struct Snapshot {
 
 /// The panel, when the proxy passes its requests on.
 pub struct Panel {
-    names: Vec<String>,
-    allow: Vec<IpNet>,
+    /// Who may connect, and through which proxies.
+    pub remote: RemoteConfig,
     /// Where the control plane waits for them.
     pub socket: std::path::PathBuf,
-}
-
-impl Panel {
-    /// Whether an address may connect.
-    pub fn admits(&self, ip: IpAddr) -> bool {
-        self.allow.is_empty() || self.allow.iter().any(|network| network.contains(&ip))
-    }
 }
 
 /// An exception and the application it is for.
@@ -130,8 +123,7 @@ impl Snapshot {
                 .map(|remote| remote.names.clone())
                 .unwrap_or_default(),
             panel: config.shared_panel().map(|remote| Panel {
-                names: remote.names.clone(),
-                allow: remote.allow.clone(),
+                remote: remote.clone(),
                 socket: config.admin.panel_socket(),
             }),
             masker: Masker::new(&config.logging.mask),
@@ -149,7 +141,7 @@ impl Snapshot {
     pub fn panel(&self, host: &str) -> Option<&Panel> {
         let known = |name: &String| name.eq_ignore_ascii_case(host);
         let panel = self.panel.as_ref();
-        panel.filter(|panel| panel.names.iter().any(known))
+        panel.filter(|panel| panel.remote.names.iter().any(known))
     }
 
     /// Index into [`Self::apps`] for a host name without port.

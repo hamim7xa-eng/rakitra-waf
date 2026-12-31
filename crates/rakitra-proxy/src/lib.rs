@@ -23,6 +23,7 @@ use std::net::{SocketAddr, TcpListener};
 
 pub use acme::panel_certificate;
 pub use block_page::{Logo, preview_block_page};
+pub use client_ip::{is_trusted, panel_refusal, resolve as client_ip};
 pub use gateway::{AppStatus, CertificateStatus, Gateway, PANEL_CLIENT_HEADER};
 pub use geo::{GeoDatabase, Origin, check_database};
 pub use observer::{Finished, Observation, Observer, Visitor};
@@ -32,7 +33,7 @@ pub use probe::{Answer, probe, visit};
 pub use rakitra_bot::Locked;
 use rakitra_rules::ProxyConfig;
 pub use state::StateError;
-pub use tls::{CertificateInfo, check_certificate};
+pub use tls::{CertificateInfo, check_certificate, self_signed};
 
 /// Checks that an address can be bound, because Pingora itself panics on a port conflict.
 pub fn check_address(address: SocketAddr) -> std::io::Result<()> {

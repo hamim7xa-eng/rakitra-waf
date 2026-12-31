@@ -47,6 +47,8 @@ The web panel, the command line, and the TUI can only be used on the server itse
    |---|---|
    | Domains | The name for the panel, such as `waf.example.com`. It has to point to this server |
    | Who may connect | IPs or networks, such as `203.0.113.0/24`. `everyone` allows all |
+   | CDN or proxy | The addresses of [a CDN or proxy in front](../../installation/cdn.md). Empty if there is none |
+   | Header with the visitor's IP | `x-forwarded-for` for most, `cf-connecting-ip` for Cloudflare |
    | Address | Empty for the HTTPS address of the proxy. Another IP and port needs a restart |
    | Use Let's Encrypt | A free certificate. Port 80 has to be open to the internet |
 

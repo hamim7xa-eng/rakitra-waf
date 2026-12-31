@@ -117,7 +117,7 @@ Point a domain to the server, and use your own IP address for `--allow`, not the
 sudo rakitra-waf panel open waf.example.com --accept-terms --allow 203.0.113.7
 ```
 
-The panel is then at `https://waf.example.com`. Without a domain, use an [SSH tunnel](docs/installation/first-setup.md#step-2-open-the-web-panel).
+The panel is then at `https://waf.example.com`. With Cloudflare or another CDN in front, [add its addresses](docs/installation/cdn.md). Without a domain, use an [SSH tunnel](docs/installation/first-setup.md#step-2-open-the-web-panel).
 
 **4. Start to block when you are ready**
 
@@ -128,6 +128,8 @@ sudo rakitra-waf app mode shop block       # go back with: app mode shop detect
 ```
 
 Read [Move from detect to block](docs/installation/first-setup.md#step-6-move-from-detect-to-block) before you do this, and [Turn on HTTPS](docs/installation/first-setup.md#step-5-turn-on-https) for certificates.
+
+The [Quick start in the documentation](docs/installation/quick-start.md) has every step from DNS to blocking.
 
 ### Other ways to install
 

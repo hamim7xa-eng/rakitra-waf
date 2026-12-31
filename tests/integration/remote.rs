@@ -4,12 +4,12 @@
 use std::net::SocketAddr;
 use std::process::{Command, Output};
 
-use openssl::ssl::SslVersion;
+use openssl::ssl::{SslConnector, SslMethod, SslVerifyMode, SslVersion};
 use rakitra_rules::{Config, RemoteConfig, edit_remote};
 
 use crate::accounts::{PASSWORD, enroll};
 use crate::certificates::{Authority, Client};
-use crate::harness::{BINARY, TRAVERSAL_RULE, Waf, eventually, exchange, free_addresses};
+use crate::harness::{BINARY, TRAVERSAL_RULE, Waf, connect, eventually, exchange, free_addresses};
 use crate::tui::Tty;
 
 /// Another computer, whose programs only know the address of the server.
@@ -422,4 +422,134 @@ fn the_panel_shares_the_address_of_the_proxy() {
     assert!(eventually(refused), "{}", ask("localhost", &host));
     assert!(waf.cli(&["panel", "close", "--yes"]).status.success());
     assert!(!ask("localhost", &host).starts_with("HTTP"));
+}
+
+/// A CDN in front of the panel, here on this computer.
+const BEHIND: [&str; 4] = [
+    "--trusted-proxy",
+    "127.0.0.0/8\n198.51.100.0/24",
+    "--client-ip-header",
+    "CF-Connecting-IP",
+];
+
+/// The start of a request for the panel that a CDN passes on.
+fn through_cdn(host: &str, visitor: &str) -> String {
+    format!(
+        "GET /api/v1/health HTTP/1.1\r\nHost: {host}\r\nX-Forwarded-For: 203.0.113.7\r\n\
+         X-Forwarded-Proto: https\r\nConnection: close\r\n{visitor}\r\n"
+    )
+}
+
+#[test]
+fn a_cdn_in_front_of_the_panel_says_who_the_visitor_is() {
+    let waf = Waf::launch(|setup| {
+        format!(
+            "apps: [{{name: shop, domains: [shop.test], upstreams: ['{}'], mode: block}}]\n\
+             {TRAVERSAL_RULE}",
+            setup.upstream
+        )
+    });
+    let open = |more: &[&str]| {
+        let arguments = ["panel", "open", "localhost", "--own-certificate", "--yes"];
+        let allow = ["--accept-loosening", "--allow", "203.0.113.0/24"];
+        waf.cli(&[&arguments[..], &allow[..], more].concat())
+    };
+    let ask = |visitor: &str| {
+        let mut connector = SslConnector::builder(SslMethod::tls()).unwrap();
+        connector.set_verify(SslVerifyMode::NONE);
+        let connector = connector.build();
+        match connector.connect("localhost", connect(waf.tls)) {
+            Ok(stream) => exchange(stream, through_cdn("localhost", visitor).as_bytes()),
+            Err(error) => error.to_string(),
+        }
+    };
+    let from_office = "CF-Connecting-IP: 203.0.113.7\r\n";
+
+    // Before the addresses of the CDN are known, the page says what is missing.
+    assert!(open(&[]).status.success());
+    let told = || ask(from_office).contains("CDN or proxy at 127.0.0.1");
+    assert!(eventually(told), "{}", ask(from_office));
+
+    let done = open(&BEHIND);
+    assert!(done.status.success(), "{done:?}");
+    let status = waf.ask(&["panel", "status"]);
+    assert_eq!(status["trusted_proxies"][1], "198.51.100.0/24", "{status}");
+    assert_eq!(status["client_ip_header"], "cf-connecting-ip");
+    let works = || ask(from_office).starts_with("HTTP/1.1 200");
+    assert!(eventually(works), "{}", ask(from_office));
+    // Only the header that was chosen counts.
+    let other = ask("CF-Connecting-IP: 192.0.2.1\r\n");
+    assert!(other.starts_with("HTTP/1.1 403"), "{other}");
+    assert!(other.contains("Your address 192.0.2.1"), "{other}");
+    assert!(ask("").starts_with("HTTP/1.1 403"));
+
+    // A CDN that comes without TLS would be sent in circles.
+    let plain = exchange(
+        connect(waf.proxy),
+        through_cdn("localhost", from_office).as_bytes(),
+    );
+    assert!(plain.starts_with("HTTP/1.1 403"), "{plain}");
+    assert!(plain.contains("without encryption"), "{plain}");
+
+    // They stay until someone says that there is no CDN any more.
+    assert!(open(&[]).status.success());
+    let status = waf.ask(&["panel", "status"]);
+    assert_eq!(status["trusted_proxies"].as_array().unwrap().len(), 2);
+    assert!(!open(&["--trusted-proxy", " "]).status.success());
+    assert!(open(&["--direct"]).status.success());
+    let status = waf.ask(&["panel", "status"]);
+    assert_eq!(status["trusted_proxies"].as_array().unwrap().len(), 0);
+    assert_eq!(status["client_ip_header"], "x-forwarded-for");
+}
+
+#[test]
+fn a_cdn_may_also_use_an_address_of_the_panel_alone() {
+    let [address] = free_addresses();
+    let waf = launch(address, |_| {
+        "allow: [203.0.113.0/24], client_ip: {trusted_proxies: [127.0.0.0/8]}".into()
+    });
+    let ask = |visitor: &str| {
+        let mut connector = SslConnector::builder(SslMethod::tls()).unwrap();
+        connector.set_verify(SslVerifyMode::NONE);
+        let stream = connector.build().connect("localhost", connect(address));
+        let request = format!(
+            "GET /api/v1/health HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-For: {visitor}\r\n\
+             Connection: close\r\n\r\n"
+        );
+        exchange(stream.unwrap(), request.as_bytes())
+    };
+    let answer = ask("203.0.113.7");
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}{}", waf.logs());
+    // The CDN adds the real address on the right.
+    let answer = ask("203.0.113.7, 192.0.2.1");
+    assert!(answer.starts_with("HTTP/1.1 403"), "{answer}");
+    assert!(answer.contains("Your address 192.0.2.1"), "{answer}");
+}
+
+#[test]
+fn a_cdn_can_connect_before_the_certificate_is_issued() {
+    let [nobody] = free_addresses();
+    let waf = Waf::launch(|setup| {
+        format!(
+            "acme: {{accept_terms: true, directory: 'https://{nobody}/dir', storage: '{}'}}\n\
+             apps:\n\
+             - {{name: shop, domains: [shop.test], upstreams: ['{up}'], tls: {{acme: true}}}}\n\
+             - {{name: blog, domains: [blog.test], upstreams: ['{up}']}}",
+            setup.directory.join("acme").display(),
+            up = setup.upstream
+        )
+    });
+    let open = |name: &str| {
+        let mut connector = SslConnector::builder(SslMethod::tls()).unwrap();
+        connector.set_verify(SslVerifyMode::NONE);
+        connector.build().connect(name, connect(waf.tls)).ok()
+    };
+    let request = b"GET / HTTP/1.1\r\nHost: shop.test\r\nConnection: close\r\n\r\n";
+    let answer = exchange(open("shop.test").unwrap(), request);
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    // Visitors are not sent to a certificate that browsers warn about.
+    assert!(waf.get("shop.test", "/", "").starts_with("HTTP/1.1 200"));
+    // Other names still learn nothing.
+    assert!(open("blog.test").is_none());
+    assert!(open("other.test").is_none());
 }

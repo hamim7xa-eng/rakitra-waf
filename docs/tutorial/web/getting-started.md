@@ -41,9 +41,10 @@ An admin does this once, through the tunnel. Later, everybody opens the panel at
 1. Choose Server, Remote access, and turn on `Allow other computers`.
 2. Fill in `Domains of this panel`, such as `waf.example.com`. It has to point to this server, and must not be a domain of an application.
 3. Fill in `Who may connect`: the addresses of your office or VPN, such as `203.0.113.0/24`. Include your own.
-4. Choose the certificate. `Automatic (Let's Encrypt)` is free and renewed for you, and needs port 80 to be open to the internet.
-5. Choose `Review and save`. You see the lines that change, and have to agree when more people can reach the panel.
-6. Go to `https://waf.example.com`. Leave `IP and port to listen on` empty for this. With another port, first restart the service, and open that port in the firewall.
+4. Is [a CDN or proxy in front](../../installation/cdn.md), such as Cloudflare? Paste its addresses in `Trusted proxies`, and fill in `Header with the visitor's address`. Otherwise leave it empty.
+5. Choose the certificate. `Automatic (Let's Encrypt)` is free and renewed for you, and needs port 80 to be open to the internet.
+6. Choose `Review and save`. You see the lines that change, and have to agree when more people can reach the panel.
+7. Go to `https://waf.example.com`. Leave `IP and port to listen on` empty for this. With another port, first restart the service, and open that port in the firewall.
 
 The page then shows whether the certificate is there and how long it is valid. To close the panel again, turn `Allow other computers` off. If you came in through that address, you can no longer use it.
 

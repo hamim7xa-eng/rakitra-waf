@@ -8,6 +8,7 @@ use clap::Subcommand;
 use rakitra_client::text::one_line;
 use rakitra_client::{AcmeConsent, RemoteAccess, RemoteChange};
 
+use crate::apps::networks;
 use crate::integrations::Agreed;
 use crate::manage::change;
 use crate::{Server, ask, print};
@@ -30,6 +31,16 @@ pub enum PanelCommand {
         /// Let every address connect
         #[arg(long, conflicts_with = "allow")]
         allow_everyone: bool,
+        /// IPs or networks of the CDN or proxy in front, separated by spaces, commas, or lines. If
+        /// empty, keeps the current ones
+        #[arg(long, value_name = "LIST")]
+        trusted_proxy: Vec<String>,
+        /// Header in which it sends the address of the visitor, e.g. cf-connecting-ip
+        #[arg(long, value_name = "HEADER")]
+        client_ip_header: Option<String>,
+        /// No CDN or proxy is in front any more
+        #[arg(long, conflicts_with_all = ["trusted_proxy", "client_ip_header"])]
+        direct: bool,
         /// IP and port. If empty, keeps the current one, or uses the HTTPS address of the proxy
         #[arg(long)]
         listen: Option<String>,
@@ -69,6 +80,9 @@ pub fn panel(command: &PanelCommand) -> Result<bool> {
             names,
             allow,
             allow_everyone,
+            trusted_proxy,
+            client_ip_header,
+            direct,
             listen,
             accept_terms,
             email,
@@ -89,6 +103,14 @@ pub fn panel(command: &PanelCommand) -> Result<bool> {
                     (false, true) => old_allow,
                     (false, false) => allow.clone(),
                 },
+                trusted_proxies: match direct {
+                    true => Some(Vec::new()),
+                    false => networks(trusted_proxy)?,
+                },
+                client_ip_header: match direct {
+                    true => Some(String::new()),
+                    false => client_ip_header.clone(),
+                },
                 // Nobody gives out certificates for an address that easily.
                 acme: !own_certificate && !names.iter().all(|name| name.parse::<IpAddr>().is_ok()),
                 consent: accept_terms.then(|| AcmeConsent {
@@ -106,6 +128,8 @@ pub fn panel(command: &PanelCommand) -> Result<bool> {
                 listen: String::new(),
                 names: Vec::new(),
                 allow: Vec::new(),
+                trusted_proxies: None,
+                client_ip_header: None,
                 acme: false,
                 consent: None,
                 dry_run: true,
@@ -139,6 +163,10 @@ fn describe(out: &mut dyn std::io::Write, remote: &RemoteAccess) -> std::io::Res
         some => some.join(", "),
     };
     writeln!(out, "Allowed      {allowed}")?;
+    if !remote.trusted_proxies.is_empty() {
+        writeln!(out, "Behind       {}", remote.trusted_proxies.join(", "))?;
+        writeln!(out, "Visitor in   {}", one_line(&remote.client_ip_header))?;
+    }
     let certificate = match (&remote.error, remote.own_certificate, remote.acme) {
         (Some(error), ..) => format!("✕ {}", one_line(error)),
         (None, true, true) => "waiting for Let's Encrypt, until then made by the server".into(),

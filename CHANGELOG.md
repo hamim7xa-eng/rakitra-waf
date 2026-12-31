@@ -4,6 +4,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-31
+
+The web panel works behind Cloudflare and other CDNs, and a Quick start shows every step from an empty server to a protected website.
+
+### Added
+
+- The web panel works behind Cloudflare and any other CDN or proxy, so that DNS does not show the address of your server. `panel open` has `--trusted-proxy`, `--client-ip-header`, and `--direct`, and the web panel and the TUI have the same fields ([how](docs/installation/cdn.md)).
+- `--trusted-proxy` for `app add` and `app set` takes a list as the provider publishes it.
+- Documentation: a [Quick start](docs/installation/quick-start.md) from an empty server to a protected website, and [Behind a CDN or proxy](docs/installation/cdn.md).
+
+### Changed
+
+- Until the first certificate from Let's Encrypt is there, an application answers over HTTPS with a temporary certificate that the server made. Before, a CDN that only uses HTTPS could not connect.
+- The security check no longer warns about networks as large as those of Cloudflare.
+
+### Fixed
+
+- Let's Encrypt can check a domain when a CDN in front sends all requests on to HTTPS.
+
 ## [1.1.0] - 2026-12-31
 
 The web panel opens on your own domain without a port or a restart, and the QR code for your phone can be scanned.

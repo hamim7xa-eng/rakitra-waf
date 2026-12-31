@@ -127,6 +127,17 @@ fn remote(old: Option<&RemoteConfig>, new: Option<&RemoteConfig>, found: &mut Ve
         ));
         return;
     };
+    // Each of them can say that a visitor has an address that is allowed.
+    let proxies = missing(
+        &new.client_ip.trusted_proxies,
+        &old.client_ip.trusted_proxies,
+    );
+    if !proxies.is_empty() {
+        found.push(format!(
+            "admin.remote.client_ip.trusted_proxies has more entries: {}",
+            proxies.join(", ")
+        ));
+    }
     if old.allow.is_empty() {
         return;
     }
@@ -455,12 +466,17 @@ rules:
         let desk = remote("0.0.0.0:9443", "203.0.113.7/32");
         let other = remote("0.0.0.0:9443", "203.0.113.0/24, 198.51.100.1/32");
         let everyone = remote("0.0.0.0:9443", "");
+        let proxied = config(
+            "remote: {listen: '0.0.0.0:9443', names: [a.test], allow: [203.0.113.0/24], \
+             client_ip: {trusted_proxies: [198.51.100.0/24]}}",
+        );
         for (old, new) in [
             (&closed, &office),
             (&local, &office),
             (&desk, &office),
             (&office, &other),
             (&office, &everyone),
+            (&office, &proxied),
         ] {
             assert_eq!(loosened(old, new).len(), 1);
             assert!(loosened(new, old).is_empty());
