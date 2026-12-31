@@ -2,48 +2,38 @@
 
 [Rakitra WAF documentation](../README.md) › [Installation](README.md)
 
-## Before an upgrade
+## Before an update
 
-1. Read what changed in [CHANGELOG.md](../../CHANGELOG.md).
+1. Read what changed in the [list of releases](../releases.md).
 2. Make a backup and copy it to another computer:
 
    ```sh
    sudo rakitra-waf backup create
    sudo rakitra-waf backup status
-   sudo rakitra-waf backup download NAME --output waf-before-upgrade.rkbak
+   sudo rakitra-waf backup download NAME --output waf-before-update.rkbak
    ```
 
    This needs a [backup passphrase](../tutorial/cli/backup-and-restore.md#backup-settings).
 
-## Upgrade a Linux package
+3. Choose a quiet time. Visitors cannot reach your site for a moment.
 
-Run the [install script](README.md) again, or use the tool of your system:
+## Update
 
-```sh
-sudo apt update && sudo apt install --only-upgrade rakitra-waf   # Debian, Ubuntu
-sudo dnf upgrade --refresh rakitra-waf                           # Fedora
-apk add --update-cache --upgrade rakitra-waf                     # Alpine
-sudo rakitra-waf status
-```
+The steps depend on how you installed it:
 
-A normal update of all packages, such as `apt upgrade`, also takes the new version. To decide yourself, hold it with `sudo apt-mark hold rakitra-waf`.
-
-The installation restarts the service when it runs. Your configuration file and data stay. Visitors cannot reach your site for a moment.
-
-## Upgrade the offline package
-
-Unpack the new archive and run `sudo ./install.sh` in it. This also restarts the service.
-
-## Upgrade Docker or Kubernetes
-
-- [Docker](docker.md#data-and-updates): `docker compose pull`, then `docker compose up --detach`.
-- [Kubernetes](kubernetes.md): run `helm upgrade` with the new `--version`.
+| Installed with | Update | Certain version |
+|---|---|---|
+| Install script, `apt`, `dnf`, or `apk` | [Update](linux-packages.md#update) | [Install](linux-packages.md#install-a-certain-version) |
+| Offline package | [Update](offline-package.md#update) | [Install](offline-package.md#install-a-certain-version) |
+| Docker | [Update](docker.md#update) | [Install](docker.md#install-a-certain-version) |
+| Kubernetes | [Update](kubernetes.md#update) | [Install](kubernetes.md#install-a-certain-version) |
+| From source | [Update](from-source.md#update) | [Build](from-source.md#build-a-certain-version) |
 
 ## Signed updates
 
 Rakitra WAF can also install [signed update packages](../tutorial/cli/updates.md) by itself. There is no official source for them yet, so this only works with [your own release key](../development/releasing.md).
 
-## Go back to the old version
+## Go back to an old version
 
 After a signed update, the previous program is still there:
 
@@ -52,11 +42,11 @@ sudo /usr/bin/rakitra-waf.previous update rollback
 sudo systemctl restart rakitra-waf
 ```
 
-After an upgrade with a package, download the old package from the [releases page](https://github.com/rakitra-apps/rakitra-waf/releases) and install it. With `apt`, add `--allow-downgrades`. When the old version does not start with the new database, restore your backup:
+In all other cases, [install the old version](#update). When it does not start with the new database, restore your backup:
 
 ```sh
 sudo systemctl stop rakitra-waf
-sudo rakitra-waf restore waf-before-upgrade.rkbak
+sudo rakitra-waf restore waf-before-update.rkbak
 sudo systemctl start rakitra-waf
 ```
 
@@ -77,4 +67,4 @@ Removing everything also deletes certificates, backups on this server, and the a
 
 ---
 
-Previous: [Behind a CDN or proxy](cdn.md) · Next: [Tutorials](../tutorial/README.md)
+Previous: [Private or public access](private-or-public.md) · Next: [Releases](../releases.md)

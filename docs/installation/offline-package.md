@@ -39,6 +39,32 @@ sudo rakitra-waf status
 
 Go on with [First setup](first-setup.md).
 
+## Update
+
+Read [Before an update](upgrade-and-uninstall.md#before-an-update) first. Then get the newest archive as in step 1, copy it to the server, and run the same script:
+
+```sh
+tar -xzf rakitra-waf-1.2.1-linux-x86_64-musl.tar.gz
+cd rakitra-waf-1.2.1-linux-x86_64-musl
+sudo ./install.sh
+sudo rakitra-waf status
+```
+
+The service restarts by itself when it runs. Your configuration and data stay.
+
+## Install a certain version
+
+Every version in the [list of releases](../releases.md) has its own archive. Download it on a computer with internet access:
+
+```sh
+VERSION=1.1.0
+FILES="https://github.com/rakitra-apps/rakitra-waf/releases/download/v$VERSION"
+curl -fsSLO "$FILES/rakitra-waf-$VERSION-linux-x86_64-musl.tar.gz" -fsSLO "$FILES/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+For a server with an ARM processor, write `aarch64` instead of `x86_64`. Then go on with step 2. The script installs exactly this version, also when a newer one is there. Before you go back, read [Go back to an old version](upgrade-and-uninstall.md#go-back-to-an-old-version).
+
 ## All options of the script
 
 | Command | What it does |

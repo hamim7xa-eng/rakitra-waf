@@ -66,6 +66,8 @@ Choose one of two ways.
 
 If the page says `Your address ... may not open this panel`, you visit from another address than you allowed. Run the command again with the address on that page.
 
+To open the panel only in a VPN, or in a VPN and through a CDN, follow [Private or public access](private-or-public.md).
+
 A VPN that ends on this same server is a special case. Your computer may reach the public address of the server outside the VPN, so the panel sees your ordinary address. To come in through the VPN, let the domain lead to the address that the server has inside the VPN, for example with a line in the `hosts` file of your computer.
 
 [All options](../tutorial/cli/getting-started.md#panel-open), for example for your own certificate, are in the CLI tutorial.

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use semver::Version;
 use serde::Deserialize;
 
@@ -136,6 +136,47 @@ pub fn outdated_copies(
     Ok(problems)
 }
 
+/// The page of the documentation with a table of all versions.
+pub const RELEASES: &str = "docs/releases.md";
+const TABLE: &str = "| Version | Date | In short | Files |\n|---|---|---|---|\n";
+
+/// That page with a row for each version in `CHANGELOG.md`: its date and first paragraph.
+pub fn releases_page(page: &str, changelog: &str) -> Result<String> {
+    let (before, rest) = page
+        .split_once(TABLE)
+        .with_context(|| format!("{RELEASES} has no table of versions"))?;
+    // The rows end where a line does not start with `|`.
+    let after: String = rest
+        .split_inclusive('\n')
+        .skip_while(|line| line.starts_with('|'))
+        .collect();
+    let mut rows = String::new();
+    for part in changelog.split("\n## [").skip(1) {
+        let (heading, text) = part.split_once('\n').unwrap_or((part, ""));
+        let Some((version, date)) = heading.split_once("] - ") else {
+            continue;
+        };
+        let short = text
+            .trim_start()
+            .split("\n\n")
+            .next()
+            .unwrap_or_default()
+            .trim_end();
+        ensure!(
+            !short.is_empty() && !short.starts_with(['#', '-']),
+            "CHANGELOG.md: version {version} has to start with a sentence about it"
+        );
+        let short = short.replace('\n', " ").replace('|', "\\|");
+        // The way GitHub makes the address of a heading.
+        let anchor = version.replace('.', "");
+        rows += &format!(
+            "| [{version}](../CHANGELOG.md#{anchor}---{date}) | {date} | {short} | \
+             [Files](https://github.com/rakitra-apps/rakitra-waf/releases/tag/v{version}) |\n"
+        );
+    }
+    Ok(format!("{before}{TABLE}{rows}{after}"))
+}
+
 const CHART: &str = "deploy/helm/rakitra-waf/Chart.yaml";
 
 /// Items that version 1.0 does not wait for: the AI Advisor and the AI chat, which are optional.
@@ -225,6 +266,27 @@ mod tests {
         // Only the image has the last number.
         assert_eq!(outdated("1.0.1", "1.100.2"), 1);
         assert_eq!(outdated("1.0.1", "1.101.0"), 3);
+    }
+
+    #[test]
+    fn lists_every_version() {
+        let page = format!("Intro\n\n{TABLE}\nMore\n");
+        let old =
+            "# Changelog\n\n## [Unreleased]\n\n- x\n\n## [1.0.0] - 2026-12-30\n\nFirst | one.\n";
+        let first = releases_page(&page, old).unwrap();
+        assert!(first.contains(
+            "| [1.0.0](../CHANGELOG.md#100---2026-12-30) | 2026-12-30 | First \\| one. | [Files]("
+        ));
+        assert!(first.ends_with("|\n\nMore\n"), "{first}");
+        assert_eq!(releases_page(&first, old).unwrap(), first);
+        let new = old.replace(
+            "## [1.0.0]",
+            "## [1.1.0] - 2027-01-01\n\nNext.\n\n### Added\n\n- y\n\n## [1.0.0]",
+        );
+        let second = releases_page(&first, &new).unwrap();
+        assert_eq!(second.lines().count(), first.lines().count() + 1);
+        assert!(releases_page(&first, "\n## [1.0.0] - 2026-12-30\n\n- x\n").is_err());
+        assert!(releases_page("No table", old).is_err());
     }
 
     #[test]
