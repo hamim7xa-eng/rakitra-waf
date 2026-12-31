@@ -78,7 +78,7 @@ When a workflow fails, GitHub sends you an email, and nothing after that step ha
 
 The workflow `release` stops when the tag is not on `main`, differs from the version in `Cargo.toml`, when `CHANGELOG.md` has no text for the version, or when the variable with the release key is missing.
 
-When the workflow `tag` cannot make the tag, for example because `main` got another change, wait until CI has passed on `main`, and make it by hand. This starts `release` too:
+When the workflow `tag` cannot make the tag, for example because `main` got another change, start CI by hand with `gh workflow run ci.yml --ref main`, because only then it also builds the packages. When it has passed, make the tag by hand. This starts `release` too:
 
 ```sh
 git switch main && git pull

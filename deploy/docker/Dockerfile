@@ -5,7 +5,7 @@
 #   Alpine  : docker build -f deploy/docker/Dockerfile --target apk --output dist/apk .
 # The libraries are built in stages of their own (*-dependencies), which CI keeps in a cache. A
 # release does not use that cache.
-# The images are pinned by digest, and Dependabot updates them.
+# The images are pinned by digest. For a newer image, change the version and the digest together.
 # For a release, add --build-arg RAKITRA_WAF_RELEASE_KEY="$(cat release.pub)".
 
 FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS web

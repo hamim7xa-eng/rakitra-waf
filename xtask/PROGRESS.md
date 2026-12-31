@@ -148,6 +148,10 @@ In CI for 1.0.1, the installation test on ARM failed once, because another proce
 
 The next release needs one decision only: merging its pull request into `main` (December 30, 2026). Workflows then make the tag, check that every file is there, publish the release, and open the pull request back into `develop`. The two scripts were tried on a computer with a stand-in for GitHub. The workflows themselves can only run at the next release.
 
+Dependabot no longer makes commits or pull requests (December 31, 2026). It only reports known vulnerabilities, and a person updates the libraries. Its one commit now has the maintainer as author, so the history from that commit on was written again: `main`, `develop`, and the tags `v1.0.1`, `v1.0.2`, and `v1.1.0` have new commit IDs with the same files. The releases were not built again, so their signatures name the old IDs. Whoever has a copy of the repository has to clone it again.
+
+CI only builds and tries the packages for a new version (December 31, 2026). Before, every pull request into `main` and every merge took over 30 minutes, and the workflow `release` built everything once more. The other checks take about 5 minutes. The new check `packages-ready` is required for `main` instead of the jobs that can be skipped.
+
 ## Next
 
 1. Ask someone new to install it, and repair what they stumble over.

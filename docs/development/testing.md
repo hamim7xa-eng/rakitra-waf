@@ -36,7 +36,7 @@ Some checks need more than your computer has. The script says at the end what it
 | eBPF | Only on Linux. Start CI by hand: `gh workflow run ci.yml --ref <branch>` |
 | Signing a release | Only on GitHub, when CI is started by hand. The job `signing` signs the files and an image named `rakitra-waf-trial`, and checks that a wrong signer or a changed list is refused. Every signature stays in the public log of Sigstore |
 
-CI on GitHub only runs for releases and hotfixes. Two more workflows look at security, also once a week:
+CI on GitHub only runs for releases and hotfixes, and only builds the packages for a new version. Two more workflows look at security, also once a week:
 
 | Workflow | What it does |
 |---|---|
