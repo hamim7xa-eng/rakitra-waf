@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-31
+
+The web panel works behind Cloudflare and other CDNs, and a Quick start shows every step from an empty server to a protected website.
+
 ### Added
 
 - The web panel works behind Cloudflare and any other CDN or proxy, so that DNS does not show the address of your server. `panel open` has `--trusted-proxy`, `--client-ip-header`, and `--direct`, and the web panel and the TUI have the same fields ([how](docs/installation/cdn.md)).
