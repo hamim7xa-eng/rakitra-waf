@@ -6,7 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
-- Documentation: a Go example on the visitor address page ([how](docs/configuration/visitor-information.md)).
+- Documentation: a Go example on the page about [the visitor's address](docs/configuration/visitor-information.md#go), by [@hamim7xa-eng](https://github.com/hamim7xa-eng) (#52).
+
+## [1.2.1] - 2026-12-31
+
+Documentation for private access, updates, and certain versions. The program works the same as 1.2.0.
+
+### Added
+
+- Documentation: [Private or public access](docs/installation/private-or-public.md) for a panel or an application that only a VPN can open, and a [list of releases](docs/releases.md). Every page about installing now also shows how to update and how to install a certain version.
 
 ## [1.2.0] - 2026-12-31
 

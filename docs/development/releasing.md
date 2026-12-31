@@ -43,7 +43,7 @@ In the settings of the GitHub repository, add two Actions secrets: `RAKITRA_WAF_
 2. Under Environments, open `github-pages` and add a deployment rule for tags with the name `v*`. The workflow runs from the tag of a release, and GitHub only allows the default branch at first.
 3. At the DNS provider, add a `CNAME` record from `waf` to `rakitra-apps.github.io`. With Cloudflare, choose "DNS only", so that GitHub can get a certificate.
 4. When GitHub has the certificate, turn on "Enforce HTTPS".
-5. After the first release, make the packages `rakitra-waf` and `charts/rakitra-waf` public in the settings of the packages of the organization.
+5. After the first release, make the packages `rakitra-waf` and `charts/rakitra-waf` public in the settings of the packages of the organization. They have to stay public: the workflow `release` does not publish a version while people cannot download its image without signing in, and `publish` fails when the image or the chart is not public.
 
 ## Make a release
 
@@ -55,7 +55,7 @@ This example releases version 0.2.0.
    git switch -c release/0.2.0 develop
    ```
 
-2. Set `version = "0.2.0"` in `Cargo.toml`, and write the API description again with `UPDATE_OPENAPI=1 cargo test -p rakitra-control openapi`. Step 3 finds other files that still have the old version. In `CHANGELOG.md`, move the lines under `Unreleased` to a heading for the new version, such as `## [0.2.0] - 2027-01-31`. This text becomes the release notes. See them first with `sh .github/scripts/release-notes.sh 0.2.0`.
+2. Set `version = "0.2.0"` in `Cargo.toml`, and write the API description again with `UPDATE_OPENAPI=1 cargo test -p rakitra-control openapi`. Step 3 finds other files that still have the old version. In `CHANGELOG.md`, move the lines under `Unreleased` to a heading for the new version, such as `## [0.2.0] - 2027-01-31`. This text becomes the release notes. See them first with `sh .github/scripts/release-notes.sh 0.2.0`. Start the text with one sentence that says what is new, because `cargo xtask releases` copies it into the [list of releases](../releases.md). Run that too.
 3. Check that the features are ready for it, and that every file has the same version of the program and of Rust:
 
    ```sh
@@ -71,7 +71,7 @@ Everything else happens by itself:
 | Workflow | What it does |
 |---|---|
 | `tag` | Makes the tag `v0.2.0` on `main`, but only when CI has passed for the release branch and `main` has no other changes. Then it starts `release` |
-| `release` | Builds the packages for Intel, AMD, and ARM, signs their checksums, and pushes the image to `ghcr.io/rakitra-apps/rakitra-waf`, under the version. It collects the files in a draft release with the notes of this version, checks that the draft is complete, and publishes it. A version such as `0.2.0-rc.1` is marked as a pre-release |
+| `release` | Builds the packages for Intel, AMD, and ARM, signs their checksums, and pushes the image to `ghcr.io/rakitra-apps/rakitra-waf`, under the version. It collects the files in a draft release with the notes of this version, checks that the draft is complete and that everybody can download the image, and publishes it. A version such as `0.2.0-rc.1` is marked as a pre-release |
 | `publish` | Makes the website with the package repositories, moves the tag `latest` of the image, and pushes the Helm chart. They have the newest stable version, or the newest pre-release as long as there is no stable one |
 
 When a workflow fails, GitHub sends you an email, and nothing after that step happens. Look at the reason, then choose "Re-run failed jobs". The draft is not published before every file is there.

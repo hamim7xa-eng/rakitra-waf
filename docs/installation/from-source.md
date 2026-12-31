@@ -8,7 +8,7 @@ For trying Rakitra WAF on your own computer, or for changing the code. It runs o
 
 | Tool | Version |
 |---|---|
-| Rust | 1.100.0. `rustup` reads the version from `rust-toolchain.toml` and installs it by itself |
+| Rust | `rustup` reads the version from `rust-toolchain.toml` and installs it by itself |
 | C compiler, Perl, and `cmake` | Any recent version |
 | Node.js | 24 |
 | pnpm | 12.11.2 |
@@ -67,6 +67,33 @@ target/release/rakitra-waf init
 ```
 
 [First setup](first-setup.md#step-1-create-your-account) explains the questions.
+
+## Update
+
+In the folder with the code, get the newest code and build it again:
+
+```sh
+git switch main
+git pull
+cd web && pnpm install && pnpm build && cd ..
+cargo build --release
+```
+
+Then stop the program with Ctrl+C, and start it as in step 3. The data in `dev-run` stays.
+
+## Build a certain version
+
+Each version in the [list of releases](../releases.md) has a tag, with a `v`:
+
+```sh
+git fetch --tags
+git switch --detach v1.1.0
+cd web && pnpm install && pnpm build && cd ..
+cargo build --release
+target/release/rakitra-waf --version
+```
+
+An older version may not start with data of a newer one. Then use another folder instead of `dev-run`.
 
 To work on the code, go on with [Development](../development/README.md).
 

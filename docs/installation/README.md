@@ -17,7 +17,7 @@ It needs an amd64 or arm64 processor. The [script](../../deploy/site/install.sh)
 | Alpine | Adds the `apk` repository and installs the package |
 | Any other Linux, also older ones | Installs a program that needs no other libraries, and checks its checksum |
 
-It does not start the service, because ports 80 and 443 may still be in use. Run it again to upgrade.
+It does not start the service, because ports 80 and 443 may still be in use. Run it again to update.
 
 ## Choose a way to install
 
@@ -33,7 +33,9 @@ If you are not sure, take the Linux packages. They set up a service that starts 
 
 In a hurry? The [Quick start](quick-start.md) has all commands from here to a protected website on one page.
 
-After installing, follow [First setup](first-setup.md). Later, [Upgrade and uninstall](upgrade-and-uninstall.md) helps you.
+Each of these pages also shows how to update, and how to install a certain version from the [list of releases](../releases.md).
+
+After installing, follow [First setup](first-setup.md). Then decide who can open the panel and your applications: [Private or public access](private-or-public.md). Later, [Upgrade and uninstall](upgrade-and-uninstall.md) helps you.
 
 ## What the server needs
 

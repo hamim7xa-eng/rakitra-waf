@@ -4,7 +4,7 @@
 
 The Docker image has only the program, without a shell or a C library. The download is about 25 MB. It runs as a normal user (uid 65532) with a read-only file system. The same setup works with Podman.
 
-The image is `ghcr.io/rakitra-apps/rakitra-waf`, for amd64 and arm64. `latest` is the newest version. On a server, use a version such as the ones on the [releases page](https://github.com/rakitra-apps/rakitra-waf/releases), without the `v`, so that you decide when to upgrade.
+The image is `ghcr.io/rakitra-apps/rakitra-waf`, for amd64 and arm64. `latest` is the newest version. On a server, use [a certain version](#install-a-certain-version), so that you decide when to update.
 
 ## Step 1: get the Compose file
 
@@ -92,20 +92,37 @@ The panel only accepts connections from inside the container. To open it from yo
 
 Docker can hide the address of the visitor. Test from a computer that is not in `allow` that it cannot connect.
 
-## Data and updates
+## Data
 
 The volume `data` holds the database, certificates, and secrets. `docker compose down` keeps it. `docker compose down --volumes` deletes it.
-
-To update, change the version in `compose.yaml` if you use one, then:
-
-```sh
-docker compose pull
-docker compose up --detach
-```
 
 To run your own code instead, build the image in the repository with `docker build -f deploy/docker/Dockerfile -t rakitra-waf .`, and use `image: rakitra-waf`.
 
 The `update` commands do not work in a container, because its file system is read-only.
+
+## Update
+
+Read [Before an update](upgrade-and-uninstall.md#before-an-update) first. If `compose.yaml` names a version, change it to the new one, such as `rakitra-waf:1.2.1`. Then:
+
+```sh
+docker compose pull
+docker compose up --detach
+docker compose exec rakitra-waf rakitra-waf status
+```
+
+Compose replaces the container, so visitors cannot reach your site for a moment. The data stays in the volume.
+
+## Install a certain version
+
+Every version in the [list of releases](../releases.md) has an image with its number, without the `v`. Set it in `compose.yaml`:
+
+```sh
+VERSION=1.1.0
+sed -i "s|apps/rakitra-waf:.*|apps/rakitra-waf:$VERSION|" compose.yaml
+grep image: compose.yaml
+```
+
+The second command shows `ghcr.io/rakitra-apps/rakitra-waf:1.1.0`. Then run the commands from [Update](#update). Compose stays on this version until you change it. Before you go back, read [Go back to an old version](upgrade-and-uninstall.md#go-back-to-an-old-version).
 
 ## Logs
 
