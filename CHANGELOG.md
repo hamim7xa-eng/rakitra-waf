@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+### Added
+
+- Documentation: a Go example on the visitor address page ([how](docs/configuration/visitor-information.md)).
+
 ## [1.2.0] - 2026-12-31
 
 The web panel works behind Cloudflare and other CDNs, and a Quick start shows every step from an empty server to a protected website.
