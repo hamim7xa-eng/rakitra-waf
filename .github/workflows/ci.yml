@@ -140,9 +140,23 @@ jobs:
         with: { persist-credentials: false }
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
 
+  # The packages take most of the time, so they are only built for a new version: a version in
+  # Cargo.toml without a tag. Also for a tag that a person pushes, and when started by hand.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: version
+        run: sh .github/scripts/new-version.sh >>"$GITHUB_OUTPUT"
+
   # The program is built twice, for two C libraries, so at the same time in two jobs. Only the
   # libraries come from a cache. The workflow "release" builds everything from the start.
   packages:
+    needs: version
+    if: needs.version.outputs.new == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -178,6 +192,8 @@ jobs:
 
   # The static program: the image, the offline package, and the package for Alpine.
   static:
+    needs: version
+    if: needs.version.outputs.new == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -266,6 +282,24 @@ jobs:
           sh deploy/site/test.sh files
       - name: Run it as a service of systemd
         run: sh deploy/systemd/test.sh files
+
+  # The rules of main require this job instead of the three above. GitHub does not report a matrix
+  # job for each system when it is skipped, so a pull request would wait for them forever.
+  packages-ready:
+    if: always()
+    needs: [version, packages, static, install]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Everything passed, or there is no new version
+        env:
+          NEW: ${{ needs.version.outputs.new }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "New version: $NEW. Results: $RESULTS"
+          case "$NEW:$RESULTS" in
+            "true:success success success success" | "false:success skipped skipped skipped") ;;
+            *) exit 1 ;;
+          esac
 
   # Signs the files and the image like the workflow "release", without making a release. Only when
   # started by hand, because every signature stays in the public log of Sigstore.

@@ -22,9 +22,7 @@ esac
 types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 printf '%s\n' "$subject" | grep -Eq "^($types)(\([a-z0-9._-]+\))?!?: .+" ||
     fail "use 'type(scope): summary', with a type from: $types"
-# Dependabot writes the names of the packages in the first line, and cannot shorten it.
-printf '%s\n' "$message" | grep -Fq 'Signed-off-by: dependabot[bot] <support@github.com>' ||
-    [ "${#subject}" -le 72 ] || fail "the first line is longer than 72 characters"
+[ "${#subject}" -le 72 ] || fail "the first line is longer than 72 characters"
 case "$subject" in
     *.) fail "the first line ends with a period" ;;
 esac

@@ -45,7 +45,7 @@ develop      ●──●──●──●──●───●─────�
 - Never force push to `main` or `develop`.
 - Delete a branch after it is merged.
 
-- Dependabot makes branches named `dependabot/...` for newer versions of libraries. They also go into `develop`. CI does not run there, so start it by hand before you merge one: `gh workflow run ci.yml --ref <branch>`.
+- No bot makes branches or commits. For newer versions of libraries, images, and actions, a person makes a normal branch, such as `feature/newer-libraries`.
 
 ## Commits
 
@@ -63,7 +63,6 @@ Signed-off-by: Your Name <you@example.com>
 - **Scope** is optional, for example `proxy`, `engine`, `web`, `tui`.
 - The first line is at most 72 characters and does not end with a period.
 - A breaking change has `!` after the type or scope: `feat(rules)!: rename threshold`.
-- Only commits of Dependabot may have a longer first line.
 
 ## Developer Certificate of Origin
 
@@ -87,7 +86,7 @@ This runs the checks of CI on your machine, with the same tests. Commit first, b
 
 Add `--packages` to also build and try the packages with Docker. The eBPF test only runs on Linux, so only CI runs it, see [ebpf/README.md](ebpf/README.md).
 
-CI on GitHub only runs for releases and hotfixes, apart from two weekly [security checks](docs/development/testing.md#all-checks-at-once): on pull requests into `main`, on `main` itself, and on version tags that a person pushes. For a change that your machine cannot check, such as eBPF or packages, start it by hand: `gh workflow run ci.yml --ref <branch>`.
+CI on GitHub only runs for releases and hotfixes, apart from two weekly [security checks](docs/development/testing.md#all-checks-at-once): on pull requests into `main`, on `main` itself, and on version tags that a person pushes. The packages take about half an hour, so CI only builds them for a new version, not for every pull request into `main`. For a change that your machine cannot check, such as eBPF or packages, start it by hand: `gh workflow run ci.yml --ref <branch>`.
 
 Releases are described in [docs/development/releasing.md](docs/development/releasing.md).
 
@@ -107,11 +106,11 @@ Releases are described in [docs/development/releasing.md](docs/development/relea
 Git hooks can be skipped, so the rules are also enforced on GitHub. Set this up once under **Settings › Branches** (or **Rules**) for both `main` and `develop`:
 
 - Require a pull request with at least one approval.
-- For `main` only, require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `ebpf`, `web`, `website`, `dependencies`, `packages`, `static`, `install`, and `release-check` (matrix jobs appear once per system). Do not require them for `develop`: CI does not run there, so its pull requests could never be merged.
+- For `main` only, require the status checks of the CI workflow: `gitflow`, `lint`, `test`, `ebpf`, `web`, `website`, `dependencies`, `release-check`, and `packages-ready` (`test` appears once per system). Do not require `packages`, `static`, and `install` themselves: they are skipped when there is no new version, and `packages-ready` looks at their results. Do not require them for `develop`: CI does not run there, so its pull requests could never be merged.
 - Block force pushes and deletions.
 
-Under **Settings › General**, allow merge commits only, and set `main` as the default branch. GitHub shows it to visitors, reads the settings of Dependabot and the issue forms from it, and runs the weekly checks on it, so a change to those files works after it reaches `main`. Dependabot opens security updates against `main` too: change their target to `develop`.
+Under **Settings › General**, allow merge commits only, and set `main` as the default branch. GitHub shows it to visitors, reads the issue forms from it, and runs the weekly checks on it, so a change to those files works after it reaches `main`.
 
 Under **Settings › General › Features**, keep Discussions on. Under **Social preview**, upload [`.github/social-preview.png`](.github/social-preview.png).
 
-Under **Settings › Advanced Security**, turn on private vulnerability reporting, Dependabot alerts and security updates, secret scanning, and push protection.
+Under **Settings › Advanced Security**, turn on private vulnerability reporting, Dependabot alerts, secret scanning, and push protection. Keep the security updates and version updates of Dependabot off: it only reports, and a person makes the fix.
