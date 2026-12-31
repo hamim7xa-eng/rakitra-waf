@@ -12,7 +12,7 @@ Rakitra WAF is a gatekeeper for websites: it inspects every visitor and turns aw
 
 Two problems from a first real server are repaired (December 30, 2026), for version 1.1.0. The QR code of `rakitra-waf init` was cut into pieces in some terminals, so it is now drawn with colors instead of characters where possible. The panel for other computers no longer needs port 9443 or a restart: the proxy recognizes it by its domain on port 443. All Rust tests (3 were skipped: Let's Encrypt, shared limits, and eBPF) and 99 web tests passed on macOS. The scanner of macOS read the QR code in both sizes, and the panel was opened over HTTP/2 at the address of the proxy with `curl`. Not tried: a phone, a real browser, and the first real server itself.
 
-The panel now works behind Cloudflare and other CDNs (December 31, 2026), not released yet. It learns the address of the visitor from the CDN, as applications already did, and Let's Encrypt also works when the CDN sends everything to HTTPS. There are two new pages in the documentation: Quick start, and Behind a CDN or proxy. It was tested with requests like those of a CDN, not with a real one yet.
+The panel now works behind Cloudflare and other CDNs (December 31, 2026), for version 1.2.0. It learns the address of the visitor from the CDN, as applications already did, and Let's Encrypt also works when the CDN sends everything to HTTPS. There are two new pages in the documentation: Quick start, and Behind a CDN or proxy. It was tested with requests like those of a CDN, not with a real one yet.
 
 The whole project is now in English, and work follows [gitflow](../CONTRIBUTING.md).
 
