@@ -137,6 +137,8 @@ Deny and allow lists in the configuration file. The panel, TUI, and [`rakitra-wa
 
 Countries need `geoip.country`, and networks need `geoip.asn`.
 
+These lists only refuse visitors in `block` mode. In `detect` mode, the refusal is only recorded, and in `off` mode nothing happens. [Make an application private](../installation/private-or-public.md#make-an-application-private) shows all steps for an internal site.
+
 ## Endpoints
 
 Another mode for some paths, or for some rules on those paths. The first one that fits counts.
