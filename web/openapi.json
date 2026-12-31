@@ -9944,6 +9944,10 @@
             },
             "description": "Who may connect. Everyone when it is empty."
           },
+          "client_ip_header": {
+            "type": "string",
+            "description": "Header in which they say it."
+          },
           "days_left": {
             "type": [
               "integer",
@@ -9970,6 +9974,13 @@
           "own_certificate": {
             "type": "boolean",
             "description": "Browsers warn about a certificate that the server made itself."
+          },
+          "trusted_proxies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Addresses of the CDN or proxy in front. Only they may say who the visitor is."
           },
           "urls": {
             "type": "array",
@@ -10001,6 +10012,13 @@
               "type": "string"
             }
           },
+          "client_ip_header": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Header with the address of the visitor. When it is absent, it stays as it is."
+          },
           "consent": {
             "oneOf": [
               {
@@ -10029,6 +10047,16 @@
               "type": "string"
             },
             "description": "Domains or IPs that people use to open the panel."
+          },
+          "trusted_proxies": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Addresses of the CDN or proxy in front. When it is absent, they stay as they are."
           }
         }
       },

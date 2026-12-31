@@ -48,6 +48,12 @@ pub struct RemoteAccess {
     pub urls: Vec<String>,
     /// Who may connect. Everyone when it is empty.
     pub allow: Vec<String>,
+    /// Addresses of the CDN or proxy in front. Only they may say who the visitor is.
+    #[serde(default)]
+    pub trusted_proxies: Vec<String>,
+    /// Header in which they say it.
+    #[serde(default)]
+    pub client_ip_header: String,
     /// Whether the certificate comes from Let's Encrypt.
     pub acme: bool,
     /// Browsers warn about a certificate that the server made itself.
@@ -68,6 +74,12 @@ pub struct RemoteChange {
     pub names: Vec<String>,
     #[serde(default)]
     pub allow: Vec<String>,
+    /// Addresses of the CDN or proxy in front. When it is absent, they stay as they are.
+    #[serde(default)]
+    pub trusted_proxies: Option<Vec<String>>,
+    /// Header with the address of the visitor. When it is absent, it stays as it is.
+    #[serde(default)]
+    pub client_ip_header: Option<String>,
     /// Get a certificate from Let's Encrypt.
     #[serde(default)]
     pub acme: bool,

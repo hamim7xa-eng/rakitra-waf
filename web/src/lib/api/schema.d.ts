@@ -3818,6 +3818,8 @@ export interface components {
             acme: boolean;
             /** @description Who may connect. Everyone when it is empty. */
             allow: string[];
+            /** @description Header in which they say it. */
+            client_ip_header?: string;
             /** Format: int32 */
             days_left?: number | null;
             error?: string | null;
@@ -3826,6 +3828,8 @@ export interface components {
             listen: string;
             /** @description Browsers warn about a certificate that the server made itself. */
             own_certificate: boolean;
+            /** @description Addresses of the CDN or proxy in front. Only they may say who the visitor is. */
+            trusted_proxies?: string[];
             /** @description What people open in the browser. */
             urls: string[];
         };
@@ -3834,6 +3838,8 @@ export interface components {
             /** @description Get a certificate from Let's Encrypt. */
             acme?: boolean;
             allow?: string[];
+            /** @description Header with the address of the visitor. When it is absent, it stays as it is. */
+            client_ip_header?: string | null;
             consent?: components["schemas"]["AcmeConsent"] | null;
             /** @description Only show what would change. */
             dry_run?: boolean;
@@ -3845,6 +3851,8 @@ export interface components {
             listen: string;
             /** @description Domains or IPs that people use to open the panel. */
             names: string[];
+            /** @description Addresses of the CDN or proxy in front. When it is absent, they stay as they are. */
+            trusted_proxies?: string[] | null;
         };
         /** @description Recorded requests under the active and another configuration. No request is sent anywhere. */
         Replay: {

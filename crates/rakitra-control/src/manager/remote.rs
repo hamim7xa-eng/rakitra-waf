@@ -4,7 +4,7 @@
 use std::net::{IpAddr, SocketAddr};
 
 use rakitra_client::{Plan, RemoteAccess, RemoteChange};
-use rakitra_rules::{ClusterRole, Config, RemoteConfig, edit_acme, edit_remote};
+use rakitra_rules::{ClientIpConfig, ClusterRole, Config, RemoteConfig, edit_acme, edit_remote};
 
 use super::{Manager, Outcome, Refusal, Target, running};
 
@@ -41,6 +41,10 @@ impl Manager {
             listen: remote.listen.to_string(),
             urls: remote.names.iter().map(url).collect(),
             allow: remote.allow.iter().map(ToString::to_string).collect(),
+            trusted_proxies: (remote.client_ip.trusted_proxies.iter())
+                .map(ToString::to_string)
+                .collect(),
+            client_ip_header: remote.client_ip.header.clone(),
             acme: remote.acme,
             own_certificate: certificate.as_ref().is_some_and(|(_, own)| *own),
             days_left: certificate.as_ref().map(|(info, _)| info.days_left),
@@ -131,6 +135,16 @@ fn remote(
             ))
         })
     };
+    let mut client_ip = old.map(|old| old.client_ip.clone()).unwrap_or_default();
+    if let Some(proxies) = &change.trusted_proxies {
+        client_ip.trusted_proxies = proxies.iter().map(network).collect::<Outcome<_>>()?;
+    }
+    if let Some(header) = &change.client_ip_header {
+        client_ip.header = match header.trim() {
+            "" => ClientIpConfig::default().header,
+            header => header.to_ascii_lowercase(),
+        };
+    }
     // Files that a person chose stay, unless Let's Encrypt takes over.
     let files = old.filter(|_| !change.acme);
     Ok(RemoteConfig {
@@ -144,5 +158,6 @@ fn remote(
         certificate: files.and_then(|old| old.certificate.clone()),
         key: files.and_then(|old| old.key.clone()),
         allow: change.allow.iter().map(network).collect::<Outcome<_>>()?,
+        client_ip,
     })
 }

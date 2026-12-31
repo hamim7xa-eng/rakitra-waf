@@ -92,6 +92,21 @@ impl Tls {
     }
 }
 
+/// Lists as providers publish them, with an entry per line. Absent when there is no list, and an
+/// error when there is nothing in it, for example because a download failed.
+pub(crate) fn networks(lists: &[String]) -> Result<Option<Vec<String>>> {
+    let mut all = Vec::new();
+    for list in lists {
+        let before = all.len();
+        let entries = list.split(|c: char| c == ',' || c.is_whitespace());
+        all.extend(entries.filter(|entry| !entry.is_empty()).map(str::to_owned));
+        if all.len() == before {
+            bail!("--trusted-proxy is empty. Did the download of the list fail?");
+        }
+    }
+    Ok((!all.is_empty()).then_some(all))
+}
+
 /// Secrets are read from files, so that they stay out of the history of the shell.
 #[derive(Debug, Args)]
 pub struct Secrets {
@@ -189,6 +204,9 @@ pub enum AppCommand {
         tls: Tls,
         #[command(flatten)]
         secrets: Secrets,
+        /// IPs or networks of the CDN or proxy in front, separated by spaces, commas, or lines
+        #[arg(long, value_name = "LIST")]
+        trusted_proxy: Vec<String>,
         /// Other settings, as in `app set`
         #[arg(value_parser = assignment)]
         settings: Vec<Assignment>,
@@ -205,7 +223,7 @@ pub enum AppCommand {
         #[arg(
             value_parser = assignment,
             required_unless_present_any = [
-                "acme", "certificate", "block_html", "block_json", "logo",
+                "acme", "certificate", "trusted_proxy", "block_html", "block_json", "logo",
                 "gate_password_file", "gate_secret_file", "captcha_secret_file"
             ]
         )]
@@ -214,6 +232,9 @@ pub enum AppCommand {
         tls: Tls,
         #[command(flatten)]
         secrets: Secrets,
+        /// IPs or networks of the CDN or proxy in front, separated by spaces, commas, or lines
+        #[arg(long, value_name = "LIST")]
+        trusted_proxy: Vec<String>,
         #[command(flatten)]
         page: BlockPage,
         /// Note for the history
@@ -337,6 +358,7 @@ pub fn execute(command: &AppCommand) -> Result<bool> {
             profile,
             tls,
             secrets,
+            trusted_proxy,
             settings,
             note,
             consent,
@@ -349,6 +371,9 @@ pub fn execute(command: &AppCommand) -> Result<bool> {
                 .collect();
             let mut new = json!({ "name": name, "domains": domain, "upstreams": upstreams });
             tls.choose(&mut new);
+            if let Some(proxies) = networks(trusted_proxy)? {
+                new["client_ip"]["trusted_proxies"] = proxies.into();
+            }
             assign(&mut new, settings)?;
             let upload = tls.upload()?;
             return change(server, consent, &Loosening::none(), async |client, step| {
@@ -372,6 +397,7 @@ pub fn execute(command: &AppCommand) -> Result<bool> {
             settings,
             tls,
             secrets,
+            trusted_proxy,
             page,
             note,
             loosening,
@@ -382,6 +408,9 @@ pub fn execute(command: &AppCommand) -> Result<bool> {
             let detail = ask(server, async |client| client.app(name).await)?;
             let mut new = serde_json::to_value(&detail.settings)?;
             tls.choose(&mut new);
+            if let Some(proxies) = networks(trusted_proxy)? {
+                new["client_ip"]["trusted_proxies"] = proxies.into();
+            }
             page.choose(&mut new)?;
             assign(&mut new, settings)?;
             let logo = page.upload()?;
@@ -478,7 +507,8 @@ pub fn execute(command: &AppCommand) -> Result<bool> {
                     } else {
                         writeln!(
                             out,
-                            "? DNS {domain}: {found}. Make sure this is this server's public address"
+                            "? DNS {domain}: {found}. Make sure this is this server's public address, or a \
+                             CDN in front of it"
                         )?;
                     }
                 }

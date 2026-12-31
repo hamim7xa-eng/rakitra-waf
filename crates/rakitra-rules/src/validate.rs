@@ -6,8 +6,8 @@ use std::net::IpAddr;
 use ipnet::IpNet;
 
 use crate::config::{
-    AccessDefault, AppConfig, BackupSchedule, Config, DetectorName, RemoteConfig, RuleAction,
-    RuleConfig, TlsConfig,
+    AccessDefault, AppConfig, BackupSchedule, ClientIpConfig, Config, DetectorName, RemoteConfig,
+    RuleAction, RuleConfig, TlsConfig,
 };
 use crate::custom::CustomRule;
 use crate::standard::{ClusterConfig, ClusterRole};
@@ -327,6 +327,7 @@ fn general(config: &Config, problems: &mut Vec<String>) {
         if remote.certificate.is_some() != remote.key.is_some() {
             problems.push("admin.remote: set both certificate and key, or neither".into());
         }
+        client_ip(&remote.client_ip, "admin.remote: ", problems);
         if remote.acme {
             remote_acme(remote, config, problems);
         }
@@ -467,23 +468,26 @@ fn application(app: &AppConfig, config: &Config, problems: &mut Vec<String>) {
         problems.push("timeouts are at least 1 second".into());
     }
 
-    for network in app
-        .client_ip
-        .trusted_proxies
-        .iter()
-        .filter(|network| is_too_wide(network))
-    {
-        problems.push(format!(
-            "trusted_proxies {network} is too wide, anyone could fake the client IP"
-        ));
-    }
-    if http::HeaderName::from_bytes(app.client_ip.header.as_bytes()).is_err() {
-        problems.push("client_ip.header is not a valid header name".into());
-    }
+    client_ip(&app.client_ip, "", problems);
     protection(app, config, problems);
     problems.extend(app.block_page.problems());
     if let Some(tls) = &app.tls {
         certificate(tls, config, problems);
+    }
+}
+
+/// `place` is what comes before the name of the setting in messages.
+fn client_ip(sources: &ClientIpConfig, place: &str, problems: &mut Vec<String>) {
+    let networks = sources.trusted_proxies.iter();
+    for network in networks.filter(|network| is_too_wide(network)) {
+        problems.push(format!(
+            "{place}trusted_proxies {network} is too wide, anyone could fake the client IP"
+        ));
+    }
+    if http::HeaderName::from_bytes(sources.header.as_bytes()).is_err() {
+        problems.push(format!(
+            "{place}client_ip.header is not a valid header name"
+        ));
     }
 }
 

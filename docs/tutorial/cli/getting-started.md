@@ -318,6 +318,9 @@ rakitra-waf panel open [OPTIONS] <NAMES>...
 | `<NAMES>...` | required | Domains that point to this server. An IP address works too, but then without Let's Encrypt |
 | `--allow <ALLOW>` | the current ones | IP or network that may connect. Can be used more than once |
 | `--allow-everyone` | off | Let every address connect |
+| `--trusted-proxy <LIST>` | the current ones | IPs or networks of the [CDN or proxy in front](../../installation/cdn.md), separated by spaces, commas, or lines. Can be used more than once |
+| `--client-ip-header <HEADER>` | the current one, or `x-forwarded-for` | Header in which it sends the address of the visitor, such as `cf-connecting-ip` |
+| `--direct` | off | No CDN or proxy is in front any more |
 | `--listen <LISTEN>` | the current one, or the first of `proxy.listen_tls` | IP and port. Without `proxy.listen_tls`, or with an IP address as name, it is `0.0.0.0:9443` |
 | `--accept-terms` | off | Accept the terms of Let's Encrypt. Needed once per server |
 | `--email <EMAIL>` | empty | Email address for Let's Encrypt |

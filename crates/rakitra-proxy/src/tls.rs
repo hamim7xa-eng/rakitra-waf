@@ -4,15 +4,19 @@
 use std::any::Any;
 use std::net::IpAddr;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use async_trait::async_trait;
 use openssl::asn1::Asn1Time;
+use openssl::bn::{BigNum, MsbOption};
+use openssl::ec::{EcGroup, EcKey};
 use openssl::error::ErrorStack;
 use openssl::hash::MessageDigest;
+use openssl::nid::Nid;
 use openssl::pkey::{PKey, Private};
 use openssl::ssl::{NameType, SslVersion};
-use openssl::x509::X509;
+use openssl::x509::extension::{BasicConstraints, ExtendedKeyUsage, SubjectAlternativeName};
+use openssl::x509::{X509, X509NameBuilder};
 use pingora::listeners::TlsAccept;
 use pingora::listeners::tls::TlsSettings;
 use pingora::prelude::Result;
@@ -21,6 +25,16 @@ use pingora::tls::ext;
 use rakitra_rules::TlsVersion;
 
 use crate::gateway::Gateway;
+
+/// People compare the fingerprint of the panel's own certificate once, so it stays for long.
+const DAYS: u32 = 3650;
+
+/// For applications whose certificate has not been issued yet. A CDN that only talks HTTPS to the
+/// server could otherwise not pass on the check of the issuer, and there would never be one.
+static TEMPORARY: LazyLock<Option<Certificate>> = LazyLock::new(|| {
+    let pem = self_signed(&["temporary.invalid".into()]).ok()?;
+    Certificate::from_pem(&pem, &pem).ok()
+});
 
 pub(crate) struct Certificate {
     /// The certificate itself, followed by its intermediates.
@@ -144,6 +158,41 @@ pub fn check_certificate(
     })
 }
 
+/// A certificate that nobody has confirmed, and its key, both PEM in one text.
+pub fn self_signed(names: &[String]) -> Result<Vec<u8>, ErrorStack> {
+    let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1)?;
+    let key = PKey::from_ec_key(EcKey::generate(&group)?)?;
+    let mut name = X509NameBuilder::new()?;
+    name.append_entry_by_text("CN", "Rakitra WAF")?;
+    let name = name.build();
+    let mut serial = BigNum::new()?;
+    serial.rand(127, MsbOption::MAYBE_ZERO, false)?;
+    let mut builder = X509::builder()?;
+    builder.set_version(2)?;
+    builder.set_serial_number(&*serial.to_asn1_integer()?)?;
+    builder.set_subject_name(&name)?;
+    builder.set_issuer_name(&name)?;
+    builder.set_pubkey(&key)?;
+    builder.set_not_before(&*Asn1Time::days_from_now(0)?)?;
+    builder.set_not_after(&*Asn1Time::days_from_now(DAYS)?)?;
+    let mut alternatives = SubjectAlternativeName::new();
+    for name in names {
+        if name.parse::<IpAddr>().is_ok() {
+            alternatives.ip(name);
+        } else {
+            alternatives.dns(name);
+        }
+    }
+    let alternatives = alternatives.build(&builder.x509v3_context(None, None))?;
+    builder.append_extension(alternatives)?;
+    builder.append_extension(BasicConstraints::new().critical().build()?)?;
+    builder.append_extension(ExtendedKeyUsage::new().server_auth().build()?)?;
+    builder.sign(&key, MessageDigest::sha256())?;
+    let mut pem = builder.build().to_pem()?;
+    pem.extend(key.private_key_to_pem_pkcs8()?);
+    Ok(pem)
+}
+
 /// Name the client asked for during the handshake.
 pub(crate) struct ServerName(pub Option<String>);
 
@@ -177,7 +226,12 @@ impl TlsAccept for Gateway {
         if requires_1_3 && ssl.version2() != Some(SslVersion::TLS1_3) {
             return;
         }
-        if let Some(certificate) = app.runtime.certificate.load_full()
+        let issued = app.runtime.certificate.load_full();
+        let waiting = || {
+            let acme = app.config.tls.as_ref().is_some_and(|tls| tls.acme);
+            TEMPORARY.as_ref().filter(|_| acme)
+        };
+        if let Some(certificate) = issued.as_deref().or_else(waiting)
             && let Err(error) = certificate.apply(ssl)
         {
             tracing::error!(target: "rakitra_waf::tls", app = app.config.name, %error,

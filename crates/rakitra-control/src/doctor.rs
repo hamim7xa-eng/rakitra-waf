@@ -152,7 +152,8 @@ async fn client_address(app: &AppConfig, store: Option<&Store>) -> Vec<Finding> 
         .iter()
         .filter(|network| {
             let length = network.prefix_len();
-            length < if network.addr().is_ipv4() { 16 } else { 32 }
+            // Cloudflare has networks of /13 and /29.
+            length < if network.addr().is_ipv4() { 13 } else { 29 }
         })
         .map(ToString::to_string)
         .collect();
@@ -360,8 +361,8 @@ fn remote(config: &Config) -> Vec<Finding> {
                     "The panel has no certificate from Let's Encrypt yet",
                     format!("Waiting for {}", remote.names.join(", ")),
                     "Browsers show a warning until it is there.",
-                    "Point the domain to this server and open port 80 to the internet. The log \
-                     says why the last attempt failed. After a failure, the next attempt is at \
+                    "Point the domain to this server, directly or through a CDN, and open port 80. \
+                     The log says why the last attempt failed. After a failure, the next attempt is at \
                      least 5 minutes later, or after a restart.",
                 ));
             }

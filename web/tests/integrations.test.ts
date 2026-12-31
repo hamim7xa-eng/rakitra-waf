@@ -133,6 +133,9 @@ test('the panel is opened on a domain after agreeing to the terms', async () => 
   await fireEvent.click(screen.getByLabelText('Allow other computers'));
   await change('Domains of this panel', 'waf.shop.test');
   await change('Who may connect', '203.0.113.7, 203.0.113.0/24');
+  const proxies = screen.getByLabelText('Trusted proxies');
+  await fireEvent.paste(proxies, { clipboardData: { getData: () => '198.51.100.0/24\n2001:db8::/32' } });
+  await change("Header with the visitor's address", 'cf-connecting-ip');
   await fireEvent.click(screen.getByLabelText(/I accept/));
   await press('Review and save');
   const apply = await screen.findByRole('button', { name: 'Apply' });
@@ -146,6 +149,8 @@ test('the panel is opened on a domain after agreeing to the terms', async () => 
     listen: '',
     names: ['waf.shop.test'],
     allow: ['203.0.113.7', '203.0.113.0/24'],
+    trusted_proxies: ['198.51.100.0/24', '2001:db8::/32'],
+    client_ip_header: 'cf-connecting-ip',
     acme: true,
     consent: { email: '', accept_terms: true },
     dry_run: false,
