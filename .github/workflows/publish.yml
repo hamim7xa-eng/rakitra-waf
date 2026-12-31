@@ -59,6 +59,23 @@ jobs:
           helm package deploy/helm/rakitra-waf --version "${TAG#v}" --app-version "${TAG#v}"
           helm push "rakitra-waf-${TAG#v}.tgz" "oci://ghcr.io/$GITHUB_REPOSITORY_OWNER/charts"
 
+  # Without an account, like the people who install it.
+  public:
+    needs: [version, image]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Check that everybody can download the image and the Helm chart
+        run: |
+          status=0
+          sh .github/scripts/check-public.sh "$GITHUB_REPOSITORY" "${TAG#v}" || status=1
+          sh .github/scripts/check-public.sh "$GITHUB_REPOSITORY" latest || status=1
+          sh .github/scripts/check-public.sh "$GITHUB_REPOSITORY_OWNER/charts/rakitra-waf" "${TAG#v}" || status=1
+          exit "$status"
+
   # Has no access to the keys of the package repositories, because it runs code of many libraries.
   website:
     runs-on: ubuntu-latest
